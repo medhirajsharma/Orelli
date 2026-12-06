@@ -2,6 +2,7 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Edit, Plus, RotateCcw, Search, Trash2 } from '@lucide/vue';
 import { reactive, ref, watch } from 'vue';
+import ConfirmDialog from '@/components/admin/ConfirmDialog.vue';
 import PaginationBar from '@/components/admin/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -169,11 +170,18 @@ function submitForm(): void {
     }
 }
 
+const deleteTarget = ref<CouponRow | null>(null);
+
 function removeCoupon(c: CouponRow): void {
-    if (!confirm(`Delete coupon "${c.code}"?`)) {
+    deleteTarget.value = c;
+}
+
+function confirmDeleteCoupon(): void {
+    if (!deleteTarget.value) {
         return;
     }
-    router.delete(destroy.url(c.id), { preserveScroll: true });
+    router.delete(destroy.url(deleteTarget.value.id), { preserveScroll: true });
+    deleteTarget.value = null;
 }
 </script>
 
@@ -469,5 +477,14 @@ function removeCoupon(c: CouponRow): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <ConfirmDialog
+            :open="deleteTarget !== null"
+            title="Delete Coupon"
+            :description="`Are you sure you want to delete coupon &quot;${deleteTarget?.code ?? ''}&quot;?`"
+            confirm-text="Delete"
+            @update:open="(v) => { if (!v) deleteTarget = null; }"
+            @confirm="confirmDeleteCoupon"
+        />
     </div>
 </template>
