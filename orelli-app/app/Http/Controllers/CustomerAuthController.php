@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SiteSetting;
+use App\Models\Subscription;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -266,6 +268,18 @@ class CustomerAuthController extends Controller
             'pincode' => (string) ($defaultAddr['pincode'] ?? $customer->pincode),
         ]);
 
+        if ($makeDefault) {
+            Subscription::query()
+                ->where('customer_id', $customer->id)
+                ->whereIn('status', ['Active', 'Paused'])
+                ->update([
+                    'customer_name' => (string) ($defaultAddr['name'] ?? $customer->name ?? 'Customer'),
+                    'shipping_address' => (string) ($defaultAddr['address_line'] ?? ''),
+                    'city' => (string) ($defaultAddr['city'] ?? ''),
+                    'pincode' => (string) ($defaultAddr['pincode'] ?? ''),
+                ]);
+        }
+
         return response()->json([
             'ok' => true,
             'customer' => $customer->fresh()?->toAccountPayload() ?? $customer->toAccountPayload(),
@@ -310,27 +324,44 @@ class CustomerAuthController extends Controller
         }
 
         $validated = $request->validate([
-            'id' => ['required', 'string', 'max:80'],
+            'id' => ['required', 'string', 'max:100'],
+            'action' => ['nullable', 'in:skip'],
             'status' => ['nullable', 'in:Active,Paused,Cancelled'],
             'frequency' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $subs = is_array($customer->subscriptions_json) ? $customer->subscriptions_json : [];
-        foreach ($subs as &$sub) {
-            if (($sub['id'] ?? '') === $validated['id']) {
-                if (! empty($validated['status'])) {
-                    $sub['status'] = $validated['status'];
-                }
-                if (! empty($validated['frequency'])) {
-                    $sub['frequency'] = $validated['frequency'];
-                }
-                $sub['updated_at'] = now()->timezone('Asia/Kolkata')->format('d M Y');
-                break;
-            }
-        }
-        unset($sub);
+        self::ensureSubscriptionsFromOrders($customer);
 
-        $customer->update(['subscriptions_json' => array_values($subs)]);
+        $sub = Subscription::query()
+            ->where('customer_id', $customer->id)
+            ->where('subscription_key', $validated['id'])
+            ->first();
+
+        if (! $sub) {
+            return response()->json(['ok' => false, 'message' => 'Subscription not found.'], 404);
+        }
+
+        $updates = [];
+        if (($validated['action'] ?? null) === 'skip' && $sub->status !== 'Cancelled') {
+            $updates['next_dispatch_date'] = $sub->next_dispatch_date->copy()->addDays(max(1, $sub->interval_days))->format('Y-m-d');
+            $updates['status'] = 'Active';
+        }
+        if (! empty($validated['status'])) {
+            $updates['status'] = $validated['status'];
+        }
+        if (! empty($validated['frequency'])) {
+            $days = Subscription::parseIntervalDays($validated['frequency']);
+            $updates['frequency'] = $validated['frequency'];
+            $updates['interval_days'] = $days;
+            $baseDate = $sub->last_dispatched_at ?? $sub->started_at;
+            $nextCandidate = $baseDate->copy()->addDays($days);
+            $today = Carbon::today('Asia/Kolkata');
+            $updates['next_dispatch_date'] = ($nextCandidate->lt($today) ? $today->addDays(1) : $nextCandidate)->format('Y-m-d');
+        }
+
+        if ($updates !== []) {
+            $sub->update($updates);
+        }
 
         return response()->json([
             'ok' => true,
@@ -365,10 +396,15 @@ class CustomerAuthController extends Controller
             'notes' => trim(($order->notes ? $order->notes."\n" : '').$note),
         ]);
 
+        Subscription::query()
+            ->where('source_order_id', $order->id)
+            ->update(['status' => 'Cancelled']);
+
         return response()->json([
             'ok' => true,
             'message' => 'Order '.$order->order_number.' cancelled.',
             'orders' => self::ordersForCustomerPayload($customer),
+            'customer' => $customer->fresh()?->toAccountPayload() ?? $customer->toAccountPayload(),
         ]);
     }
 
@@ -488,27 +524,53 @@ class CustomerAuthController extends Controller
     }
 
     /**
-     * Ensure subscription plans ordered by the customer appear in their Manage Subscriptions ledger.
+     * Ensure subscription plans ordered by the customer appear as trackable rows in subscriptions table.
      *
      * @param  array<int, array<string, mixed>>|null  $itemsOverride
      */
     public static function ensureSubscriptionsFromOrders(Customer $customer, ?array $itemsOverride = null, ?string $sourceOrderNumber = null): void
     {
-        $subs = is_array($customer->subscriptions_json) ? $customer->subscriptions_json : [];
-        $byKey = [];
-        foreach ($subs as $s) {
-            if (! empty($s['id'])) {
-                $byKey[(string) $s['id']] = $s;
+        $legacyMap = [];
+        if (is_array($customer->subscriptions_json)) {
+            foreach ($customer->subscriptions_json as $legacy) {
+                if (! empty($legacy['id'])) {
+                    $legacyMap[(string) $legacy['id']] = $legacy;
+                }
             }
         }
 
         $ordersToScan = [];
         if ($itemsOverride !== null) {
-            $ordersToScan[] = [
-                'order_number' => $sourceOrderNumber ?? 'Recent',
-                'date' => now()->timezone('Asia/Kolkata')->format('d M Y'),
-                'items' => $itemsOverride,
-            ];
+            $ord = $sourceOrderNumber
+                ? Order::query()->where('order_number', $sourceOrderNumber)->first()
+                : null;
+            if ($ord instanceof Order) {
+                $ordersToScan[] = [
+                    'order_id' => $ord->id,
+                    'order_number' => $ord->order_number,
+                    'date_carbon' => $ord->created_at?->copy()->timezone('Asia/Kolkata') ?? now('Asia/Kolkata'),
+                    'name' => $ord->customer_name,
+                    'phone' => $ord->customer_phone,
+                    'email' => $ord->customer_email,
+                    'address' => $ord->shipping_address,
+                    'city' => $ord->city,
+                    'pincode' => $ord->pincode,
+                    'items' => $itemsOverride,
+                ];
+            } else {
+                $ordersToScan[] = [
+                    'order_id' => null,
+                    'order_number' => $sourceOrderNumber ?: 'Recent',
+                    'date_carbon' => now('Asia/Kolkata'),
+                    'name' => $customer->name ?: 'Customer',
+                    'phone' => $customer->phone,
+                    'email' => $customer->email,
+                    'address' => $customer->shipping_address ?? '',
+                    'city' => $customer->city ?? '',
+                    'pincode' => $customer->pincode ?? '',
+                    'items' => $itemsOverride,
+                ];
+            }
         } else {
             $recentOrders = Order::query()
                 ->where(function ($q) use ($customer) {
@@ -517,19 +579,25 @@ class CustomerAuthController extends Controller
                 })
                 ->where('status', '!=', 'Cancelled')
                 ->latest()
-                ->limit(25)
+                ->limit(30)
                 ->get();
 
             foreach ($recentOrders as $ord) {
                 $ordersToScan[] = [
+                    'order_id' => $ord->id,
                     'order_number' => $ord->order_number,
-                    'date' => $ord->created_at?->timezone('Asia/Kolkata')->format('d M Y') ?? 'Recent',
+                    'date_carbon' => $ord->created_at?->copy()->timezone('Asia/Kolkata') ?? now('Asia/Kolkata'),
+                    'name' => $ord->customer_name,
+                    'phone' => $ord->customer_phone,
+                    'email' => $ord->customer_email,
+                    'address' => $ord->shipping_address,
+                    'city' => $ord->city,
+                    'pincode' => $ord->pincode,
                     'items' => $ord->items_json,
                 ];
             }
         }
 
-        $changed = false;
         foreach ($ordersToScan as $entry) {
             foreach ($entry['items'] as $it) {
                 if (empty($it['isSub'])) {
@@ -538,31 +606,73 @@ class CustomerAuthController extends Controller
                 $title = (string) ($it['title'] ?? 'Orelli Capsules');
                 $variant = (string) ($it['variant'] ?? '');
                 $subKey = 'sub-'.Str::slug($title.'-'.$entry['order_number'].'-'.substr(md5($variant), 0, 6));
-                if (! isset($byKey[$subKey])) {
-                    $freq = (string) ($it['subFreq'] ?? '');
-                    if ($freq === '' && preg_match('/Every\s+\d+\s+weeks(?:\s*\([^)]+\))?/i', $variant, $m)) {
-                        $freq = $m[0];
-                    }
-                    $byKey[$subKey] = [
-                        'id' => $subKey,
-                        'title' => $title,
-                        'variant' => $variant,
-                        'frequency' => $freq !== '' ? $freq : 'Every 4 weeks (Most Popular)',
-                        'price' => (int) ($it['price'] ?? 499),
-                        'qty' => max(1, (int) ($it['qty'] ?? 1)),
-                        'color' => (string) ($it['color'] ?? '#154734'),
-                        'status' => 'Active',
-                        'source_order' => $entry['order_number'],
-                        'started_at' => $entry['date'],
-                        'updated_at' => $entry['date'],
-                    ];
-                    $changed = true;
+
+                if (Subscription::query()->where('subscription_key', $subKey)->exists()) {
+                    continue;
                 }
+
+                $legacy = $legacyMap[$subKey] ?? null;
+                $freq = (string) (($legacy['frequency'] ?? null) ?: ($it['subFreq'] ?? ''));
+                if ($freq === '' && preg_match('/Every\s+\d+\s+(?:week|day|month)s?(?:\s*\([^)]+\))?/i', $variant, $m)) {
+                    $freq = $m[0];
+                }
+                if ($freq === '') {
+                    $freq = 'Every 4 weeks (Most Popular)';
+                }
+
+                $intervalDays = Subscription::parseIntervalDays($freq);
+                $startedAt = $entry['date_carbon']->copy()->startOfDay();
+                $nextDispatch = $startedAt->copy()->addDays($intervalDays);
+
+                Subscription::query()->create([
+                    'subscription_key' => $subKey,
+                    'customer_id' => $customer->id,
+                    'source_order_id' => $entry['order_id'],
+                    'source_order_number' => $entry['order_number'],
+                    'customer_name' => (string) $entry['name'],
+                    'customer_phone' => (string) $entry['phone'],
+                    'customer_email' => $entry['email'],
+                    'shipping_address' => (string) $entry['address'],
+                    'city' => (string) $entry['city'],
+                    'pincode' => (string) $entry['pincode'],
+                    'title' => $title,
+                    'variant' => $variant,
+                    'color' => (string) ($it['color'] ?? '#154734'),
+                    'qty' => max(1, (int) ($it['qty'] ?? 1)),
+                    'unit_price' => (int) ($it['price'] ?? 499),
+                    'frequency' => $freq,
+                    'interval_days' => $intervalDays,
+                    'status' => (string) ($legacy['status'] ?? 'Active'),
+                    'started_at' => $startedAt->format('Y-m-d'),
+                    'last_dispatched_at' => $startedAt->format('Y-m-d'),
+                    'next_dispatch_date' => $nextDispatch->format('Y-m-d'),
+                    'total_dispatches' => 1,
+                ]);
             }
         }
+    }
 
-        if ($changed) {
-            $customer->update(['subscriptions_json' => array_values($byKey)]);
+    public static function syncAllSubscriptionsFromOrders(): void
+    {
+        $orders = Order::query()
+            ->where('status', '!=', 'Cancelled')
+            ->whereNotNull('customer_id')
+            ->latest()
+            ->limit(250)
+            ->get();
+
+        foreach ($orders as $ord) {
+            if (! $ord->customer_id) {
+                continue;
+            }
+            $hasSub = collect($ord->items_json)->contains(fn (array $it): bool => ! empty($it['isSub']));
+            if (! $hasSub) {
+                continue;
+            }
+            $customer = Customer::query()->find($ord->customer_id);
+            if ($customer) {
+                self::ensureSubscriptionsFromOrders($customer, $ord->items_json, $ord->order_number);
+            }
         }
     }
 

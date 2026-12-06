@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    CalendarClock,
     Coffee,
     ExternalLink,
     Globe,
@@ -38,6 +39,7 @@ import {
     origins,
     quiz,
     settings,
+    subscriptions,
 } from '@/routes/admin';
 import type { NavItem } from '@/types';
 
@@ -88,9 +90,14 @@ const mainNavItems: NavItem[] = [
         icon: Ticket,
     },
     {
-        title: 'Orders',
+        title: 'Orders & Invoices',
         href: orders(),
         icon: ShoppingBag,
+    },
+    {
+        title: 'Dispatch Schedule',
+        href: subscriptions(),
+        icon: CalendarClock,
     },
     {
         title: 'Inquiries & Leads',

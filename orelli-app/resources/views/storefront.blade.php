@@ -2934,6 +2934,8 @@ body {
 
       var invoiceHref = ord.invoice_url || (ORELLI_CONFIG.endpoints.orderInvoiceBase + '/' + encodeURIComponent(ord.id) + '/invoice');
       var canCancel = ord.can_cancel !== undefined ? !!ord.can_cancel : (ord.status === 'Processing (Express 1-2 Days)');
+      var ordHasSub = ordItems.some(function(it) { return !!it.isSub; });
+      var helpWaUrl = 'https://wa.me/' + ORELLI_CONFIG.whatsappNumber + '?text=' + encodeURIComponent('Hi Orelli Support, I need help with Order #' + ord.id);
 
       return '<article class="rounded-3xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">' +
         '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">' +
@@ -2978,6 +2980,8 @@ body {
           '<div class="flex flex-wrap gap-2">' +
             '<a href="' + invoiceHref + '" target="_blank" class="inline-flex items-center gap-1.5 border border-line bg-bg hover:border-brand text-ink px-4 py-2 rounded-full text-xs font-bold transition">📄 View / Print Invoice</a>' +
             '<button type="button" onclick="window.reorderFromAccount(\'' + escHtml(ord.id) + '\')" class="inline-flex items-center gap-1.5 bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold shadow-xs hover:opacity-95 transition">🔄 Buy Again</button>' +
+            (ordHasSub ? '<button type="button" onclick="window.switchAccountTab(\'subs\')" class="inline-flex items-center gap-1.5 border border-brand/40 bg-brand/5 text-brand px-3.5 py-2 rounded-full text-xs font-bold hover:bg-brand/10 transition">📅 Auto-Refill Schedule →</button>' : '') +
+            '<a href="' + helpWaUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 border border-line bg-surface hover:border-brand text-ink px-3.5 py-2 rounded-full text-xs font-bold transition">💬 Order Help</a>' +
           '</div>' +
           (canCancel ? '<button type="button" onclick="window.cancelCustomerOrder(\'' + escHtml(ord.id) + '\')" class="text-xs font-bold text-brandred hover:underline px-3 py-1.5">✕ Cancel Order</button>' : '') +
         '</div>' +
@@ -3002,29 +3006,59 @@ body {
         return '<option value="' + escHtml(f) + '"' + (f === sub.frequency ? ' selected' : '') + '>' + escHtml(f) + '</option>';
       }).join('');
 
-      return '<div class="rounded-2xl border border-line bg-surface p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">' +
-        '<div class="flex items-start gap-3.5 min-w-0">' +
-          '<div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold shrink-0 shadow-xs" style="background:' + escHtml(sub.color || '#154734') + '">☕</div>' +
-          '<div class="min-w-0">' +
-            '<div class="flex flex-wrap items-center gap-2">' +
-              '<h3 class="font-bold text-sm text-ink">' + escHtml(sub.title) + '</h3>' +
-              '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ' + badgeCls + '">' + escHtml(st) + '</span>' +
-              '<span class="text-[10px] font-bold text-mute font-mono">From #' + escHtml(sub.source_order || '') + '</span>' +
+      var daysLeft = Number(sub.days_until_next);
+      var dueText = st !== 'Active'
+        ? (st === 'Paused' ? 'Paused (Auto-dispatch on hold)' : 'Cancelled')
+        : (daysLeft <= 0 ? 'Due for dispatch today' : (daysLeft === 1 ? 'Tomorrow' : 'In ' + daysLeft + ' days'));
+
+      var upcomingHtml = (st === 'Active' && Array.isArray(sub.upcoming_dates) && sub.upcoming_dates.length > 0)
+        ? '<div class="mt-3 pt-3 border-t border-line">' +
+            '<p class="text-[10px] font-extrabold uppercase tracking-wider text-mute mb-1.5">Upcoming Refill Schedule (Kab Kab Aayegi):</p>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              sub.upcoming_dates.map(function(dt, i) {
+                return '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold ' + (i === 0 ? 'bg-brand text-brandink shadow-2xs' : 'bg-bg border border-line text-ink') + '">' +
+                  (i === 0 ? 'Next: ' : '') + escHtml(dt) +
+                '</span>';
+              }).join('') +
             '</div>' +
-            '<p class="text-xs text-mute mt-0.5">' + escHtml(sub.variant) + '</p>' +
-            '<p class="text-xs font-bold text-brand mt-1">Qty: ' + (sub.qty || 1) + ' &times; ' + inr(sub.price || 499) + '</p>' +
+          '</div>'
+        : '';
+
+      return '<article class="rounded-3xl border border-line bg-surface p-5 shadow-xs space-y-3">' +
+        '<div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">' +
+          '<div class="flex items-start gap-3.5 min-w-0">' +
+            '<div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold shrink-0 shadow-xs text-lg" style="background:' + escHtml(sub.color || '#154734') + '">☕</div>' +
+            '<div class="min-w-0 space-y-1">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<h3 class="font-display font-bold text-base sm:text-lg text-ink">' + escHtml(sub.title) + '</h3>' +
+                '<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ' + badgeCls + '">' + escHtml(st) + '</span>' +
+                '<span class="text-[10px] font-bold text-mute font-mono">Orig #' + escHtml(sub.source_order || '') + '</span>' +
+              '</div>' +
+              '<p class="text-xs text-mute">' + escHtml(sub.variant) + '</p>' +
+              '<p class="text-xs font-bold text-brand">' +
+                'Qty ' + (sub.qty || 1) + ' &times; ' + inr(sub.price || 499) + ' • ' + escHtml(sub.frequency || '') +
+              '</p>' +
+              '<p class="text-[11px] text-ink/80 font-medium">' +
+                '📅 Next Dispatch: <strong>' + escHtml(sub.next_dispatch_date || 'Scheduled') + '</strong> (' + escHtml(dueText) + ')' +
+                (sub.shipping_summary ? ' • 📍 ' + escHtml(sub.shipping_summary) : '') +
+              '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
+            (st !== 'Cancelled'
+              ? '<select onchange="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { frequency: this.value })" class="rounded-xl border border-line bg-bg px-3 py-1.5 text-xs font-bold text-ink" aria-label="Change cadence">' + freqOptions + '</select>'
+              : '') +
+            (st === 'Active'
+              ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { action: \'skip\' })" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold transition">⏭ Skip Next</button>' +
+                '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Paused\' })" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold transition">⏸ Pause</button>'
+              : (st === 'Paused'
+                ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Active\' })" class="bg-brand text-brandink px-4 py-1.5 rounded-full text-xs font-bold shadow-xs">▶ Resume Plan</button>'
+                : '')) +
+            (st !== 'Cancelled' ? '<button type="button" onclick="window.cancelCustomerSubscription(\'' + escHtml(sub.id) + '\', \'' + escHtml(sub.title) + '\')" class="text-xs font-bold text-brandred hover:underline px-2.5 py-1.5">✕ Cancel Plan</button>' : '') +
           '</div>' +
         '</div>' +
-        '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
-          '<select onchange="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { frequency: this.value })" class="rounded-xl border border-line bg-bg px-3 py-1.5 text-xs font-bold text-ink">' + freqOptions + '</select>' +
-          (st === 'Active'
-            ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Paused\' })" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold">Pause</button>'
-            : (st === 'Paused'
-              ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Active\' })" class="bg-brand text-brandink px-3.5 py-1.5 rounded-full text-xs font-bold">Resume</button>'
-              : '')) +
-          (st !== 'Cancelled' ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Cancelled\' })" class="text-xs font-bold text-brandred hover:underline px-2 py-1">Cancel</button>' : '') +
-        '</div>' +
-      '</div>';
+        upcomingHtml +
+      '</article>';
     }).join('');
   }
 
@@ -3153,9 +3187,14 @@ body {
           state.user = Object.assign({}, res.data.customer, { orders: (state.user && state.user.orders) || [] });
           saveAuth();
           renderAccountView();
-          showToast('✓ Subscription updated!');
+          showToast(changes.action === 'skip' ? '✓ Next delivery skipped cleanly!' : '✓ Subscription schedule updated!');
         }
       });
+  };
+
+  window.cancelCustomerSubscription = function(subId, title) {
+    if (!confirm('Cancel your auto-refill subscription for "' + (title || 'capsules') + '"? Future automatic dispatches will stop immediately.')) return;
+    window.updateCustomerSub(subId, { status: 'Cancelled' });
   };
 
   window.reorderFromAccount = function(orderNum) {
@@ -3184,7 +3223,11 @@ body {
     postJson(ORELLI_CONFIG.endpoints.authOrderCancelBase + '/' + encodeURIComponent(orderNum) + '/cancel', {})
       .then(function(res) {
         if (res.ok && res.data && res.data.ok) {
-          state.user.orders = res.data.orders || state.user.orders;
+          if (res.data.customer) {
+            state.user = Object.assign({}, res.data.customer, { orders: res.data.orders || state.user.orders });
+          } else {
+            state.user.orders = res.data.orders || state.user.orders;
+          }
           saveAuth();
           renderAccountView();
           showToast('Order #' + orderNum + ' cancelled.');

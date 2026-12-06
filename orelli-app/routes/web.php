@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OriginController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\SiteSettingController;
+use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\CustomerAuthController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
@@ -77,6 +78,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('orders/bulk-status', [OrderController::class, 'bulkStatus'])->name('orders.bulk-status');
         Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+
+        Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions');
+        Route::get('subscriptions/export', [SubscriptionController::class, 'exportCsv'])->name('subscriptions.export');
+        Route::patch('subscriptions/bulk-status', [SubscriptionController::class, 'bulkStatus'])->name('subscriptions.bulk-status');
+        Route::post('subscriptions/{subscription}/dispatch', [SubscriptionController::class, 'dispatchCycle'])->name('subscriptions.dispatch');
+        Route::patch('subscriptions/{subscription}/skip', [SubscriptionController::class, 'skipCycle'])->name('subscriptions.skip');
+        Route::patch('subscriptions/{subscription}', [SubscriptionController::class, 'update'])->name('subscriptions.update');
 
         Route::get('inquiries', [InquiryController::class, 'index'])->name('inquiries');
         Route::get('inquiries/export', [InquiryController::class, 'exportCsv'])->name('inquiries.export');

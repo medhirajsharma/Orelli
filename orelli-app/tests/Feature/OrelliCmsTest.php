@@ -9,6 +9,7 @@ use App\Models\Inquiry;
 use App\Models\Order;
 use App\Models\Origin;
 use App\Models\QuizQuestion;
+use App\Models\Subscription;
 use App\Models\User;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -606,14 +607,102 @@ class OrelliCmsTest extends TestCase
         $this->postJson(route('storefront.auth.logout'))->assertOk();
         $this->get(route('storefront.orders.invoice', ['orderNumber' => $orderNumber]))->assertForbidden();
 
-        // Re-auth and verify Customer can cancel Processing order
+        // Re-auth and verify Skip Next Delivery + Order cancellation -> cancels order and linked subscription
         $otp2 = (string) $this->postJson(route('storefront.auth.send'), ['phone' => '9795164872'])->json('demo_otp');
         $this->postJson(route('storefront.auth.verify'), ['phone' => '9795164872', 'otp' => $otp2])->assertOk();
+
+        $this->postJson(route('storefront.auth.subscriptions.update'), [
+            'id' => $subId,
+            'action' => 'skip',
+        ])
+            ->assertOk()
+            ->assertJsonPath('customer.subscriptions.0.status', 'Active')
+            ->assertJsonCount(4, 'customer.subscriptions.0.upcoming_dates');
 
         $this->postJson(route('storefront.auth.orders.cancel', ['orderNumber' => $orderNumber]), [
             'reason' => 'Changed delivery city',
         ])
             ->assertOk()
-            ->assertJsonPath('orders.0.status', 'Cancelled');
+            ->assertJsonPath('orders.0.status', 'Cancelled')
+            ->assertJsonPath('customer.subscriptions.0.status', 'Cancelled');
+    }
+
+    public function test_admin_subscription_dispatch_schedule_management_and_cycle_generation(): void
+    {
+        $this->seed(OrelliDataSeeder::class);
+        $admin = User::factory()->create();
+
+        // Place a real subscription order via OTP-logged customer
+        $otp = (string) $this->postJson(route('storefront.auth.send'), ['phone' => '9811122233'])->json('demo_otp');
+        $this->postJson(route('storefront.auth.verify'), ['phone' => '9811122233', 'otp' => $otp])->assertOk();
+
+        $this->postJson(route('storefront.orders'), [
+            'customer_name' => 'Kabir Rao',
+            'customer_phone' => '9811122233',
+            'customer_email' => 'kabir@example.com',
+            'shipping_address' => '22 Indiranagar',
+            'city' => 'Bengaluru',
+            'pincode' => '560038',
+            'payment_method' => 'COD',
+            'items' => [
+                [
+                    'title' => 'Torino Cacao',
+                    'variant' => '30 pods (10/13 Intensity) (Every 3 weeks • 10% Off)',
+                    'price' => 1212,
+                    'qty' => 1,
+                    'isSub' => true,
+                    'subFreq' => 'Every 3 weeks',
+                ],
+            ],
+        ])->assertOk();
+
+        $sub = Subscription::query()->where('customer_name', 'Kabir Rao')->firstOrFail();
+        $this->assertSame(21, $sub->interval_days);
+        $this->assertSame('Active', $sub->status);
+
+        // Set next_dispatch_date to today so it appears in Due Today queue
+        $sub->update(['next_dispatch_date' => now('Asia/Kolkata')->format('Y-m-d')]);
+
+        // Guest cannot access admin subscriptions schedule
+        $this->get(route('admin.subscriptions'))->assertRedirect(route('login'));
+
+        // Admin views dispatch schedule & Due Today queue
+        $this->actingAs($admin)
+            ->get(route('admin.subscriptions', ['queue' => 'due_today', 'search' => 'Kabir']))
+            ->assertOk()
+            ->assertSee('Kabir Rao')
+            ->assertSee('Torino Cacao');
+
+        // Export Packing CSV
+        $csv = $this->actingAs($admin)
+            ->get(route('admin.subscriptions.export', ['queue' => 'due_today']))
+            ->streamedContent();
+        $this->assertStringContainsString('Kabir Rao', $csv);
+        $this->assertStringContainsString('Every 3 weeks', $csv);
+
+        // Dispatch Cycle generates real refill order & advances next_dispatch_date by +21 days
+        $beforeOrdersCount = Order::query()->count();
+        $this->actingAs($admin)
+            ->post(route('admin.subscriptions.dispatch', $sub))
+            ->assertRedirect();
+
+        $this->assertSame($beforeOrdersCount + 1, Order::query()->count());
+        $sub->refresh();
+        $this->assertSame(2, $sub->total_dispatches);
+        $this->assertSame(now('Asia/Kolkata')->addDays(21)->format('Y-m-d'), $sub->next_dispatch_date->format('Y-m-d'));
+
+        // Skip Cycle advances +21 more days
+        $this->actingAs($admin)->patch(route('admin.subscriptions.skip', $sub))->assertRedirect();
+        $this->assertSame(now('Asia/Kolkata')->addDays(42)->format('Y-m-d'), $sub->fresh()?->next_dispatch_date->format('Y-m-d'));
+
+        // Admin bulk status update
+        $this->actingAs($admin)
+            ->patch(route('admin.subscriptions.bulk-status'), [
+                'ids' => [$sub->id],
+                'status' => 'Paused',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Paused', $sub->fresh()?->status);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_login_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Collection<int, Subscription> $subscriptions
  */
 class Customer extends Model
 {
@@ -70,6 +72,14 @@ class Customer extends Model
     }
 
     /**
+     * @return HasMany<Subscription, $this>
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function resolvedAddresses(): array
@@ -111,7 +121,13 @@ class Customer extends Model
             'city' => $this->city ?? '',
             'pincode' => $this->pincode ?? '',
             'addresses' => $this->resolvedAddresses(),
-            'subscriptions' => is_array($this->subscriptions_json) ? array_values($this->subscriptions_json) : [],
+            'subscriptions' => $this->subscriptions()
+                ->orderByRaw("CASE status WHEN 'Active' THEN 0 WHEN 'Paused' THEN 1 ELSE 2 END")
+                ->orderBy('next_dispatch_date')
+                ->get()
+                ->map(fn (Subscription $s): array => $s->toCustomerPayload())
+                ->values()
+                ->all(),
             'beans_balance' => $this->beans_balance,
             'member_since' => $this->created_at?->format('M Y') ?? 'Now',
         ];
