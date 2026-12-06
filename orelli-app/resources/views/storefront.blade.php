@@ -539,100 +539,15 @@ body {
     </div>
   </section>
 
-    <!-- ========================================== -->
-  <!-- 3 SEPARATE UI VARIANT SECTIONS (FOR COMPARISON) -->
-  <!-- ========================================== -->
-
-  <!-- Sticky / Quick Jump Bar for the 3 Variants -->
-  @if($sBool('show_variant_1', true) || $sBool('show_variant_2', true) || $sBool('show_variant_3', true))
-  <div class="bg-surface/95 backdrop-blur border-y border-line sticky top-16 z-20 py-2 sm:py-3 shadow-xs">
-    <div class="max-w-6xl mx-auto px-4 sm:px-5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap scroll-smooth">
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span class="w-2 h-2 rounded-full bg-accent animate-ping"></span>
-        <span class="font-bold text-[11px] sm:text-xs uppercase tracking-wider text-ink">Variants:</span>
-      </div>
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        @if($sBool('show_variant_1', true))
-        <a href="#variant-1-section" class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border border-line bg-bg hover:border-brand text-ink transition shrink-0">
-          1️⃣ Variant 1 (Wrap)
-        </a>
-        @endif
-        @if($sBool('show_variant_2', true))
-        <a href="#variant-2-section" class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border-2 border-brand bg-brand/10 text-brand transition shadow-xs shrink-0">
-          2️⃣ Variant 2 (Scroll Strip) ★
-        </a>
-        @endif
-        @if($sBool('show_variant_3', true))
-        <a href="#variant-3-section" class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border border-line bg-bg hover:border-brand text-ink transition shrink-0">
-          3️⃣ Variant 3 (Boutique Luxe)
-        </a>
-        @endif
-      </div>
-    </div>
-  </div>
-  @endif
-
-  @if($sBool('show_variant_1', true))
-  <!-- SECTION 1: VARIANT 1 (STANDARD MULTI-LINE WRAP) -->
-  <section id="variant-1-section" class="bg-surface border-b border-line py-16 scroll-mt-28">
+  <!-- SHOP CAPSULES (BOUTIQUE LUXE) -->
+  <section id="variant-3-section" class="bg-surface border-y border-line py-16 scroll-mt-28">
     <div class="max-w-6xl mx-auto px-5">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-4 border-b border-line">
         <div>
-          <div class="inline-flex items-center gap-2 bg-bg border border-line px-3 py-1 rounded-full text-xs font-bold text-mute mb-2">
-            <span>UI Option 1</span> • <span>Standard Wrap</span>
-          </div>
-          <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-ink">{{ $s('variant_1_title') }}</h2>
-          <p class="mt-1 text-xs sm:text-sm text-mute">{{ $s('variant_1_subtitle') }}</p>
+          <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-ink">{{ $s('variant_3_title', 'Shop Signature Capsules') }}</h2>
+          <p class="mt-1 text-xs sm:text-sm text-mute">{{ $s('variant_3_subtitle', 'Calibrated intensity, single-origin precision, and Subscribe & Save convenience.') }}</p>
         </div>
         <a href="#builder" class="text-xs font-bold text-brand hover:underline shrink-0">Build custom pack &rarr;</a>
-      </div>
-
-      <div id="homeProductsGrid-v1" class="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-5 overflow-x-auto sm:overflow-visible no-scrollbar pb-3 sm:pb-0 snap-x snap-mandatory items-start px-1 sm:px-0">
-        <!-- Rendered by JS -->
-      </div>
-    </div>
-  </section>
-  @endif
-
-  @if($sBool('show_variant_2', true))
-  <!-- SECTION 2: VARIANT 2 (FIXED HEIGHT & HORIZONTAL SCROLL STRIP) -->
-  <section id="variant-2-section" class="bg-bg border-b border-line py-16 scroll-mt-28">
-    <div class="max-w-6xl mx-auto px-5">
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-4 border-b border-line">
-        <div>
-          <div class="inline-flex items-center gap-2 bg-brand/10 border border-brand/20 px-3 py-1 rounded-full text-xs font-bold text-brand mb-2">
-            <span>UI Option 2</span> • <span>Aapke Request Par (Fixed Height & Scroll Strip)</span>
-          </div>
-          <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-ink">{{ $s('variant_2_title') }}</h2>
-          <p class="mt-1 text-xs sm:text-sm text-mute">{{ $s('variant_2_subtitle') }}</p>
-        </div>
-        <span class="text-xs font-bold bg-brand text-brandink px-3 py-1.5 rounded-full shrink-0">
-          ★ Uniform Height & Baseline
-        </span>
-      </div>
-
-      <div id="homeProductsGrid-v2" class="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-5 overflow-x-auto sm:overflow-visible no-scrollbar pb-3 sm:pb-0 snap-x snap-mandatory items-stretch px-1 sm:px-0">
-        <!-- Rendered by JS -->
-      </div>
-    </div>
-  </section>
-  @endif
-
-  @if($sBool('show_variant_3', true))
-  <!-- SECTION 3: VARIANT 3 (BOUTIQUE LUXE & SEGMENTED CONTROL) -->
-  <section id="variant-3-section" class="bg-surface border-b border-line py-16 scroll-mt-28">
-    <div class="max-w-6xl mx-auto px-5">
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-4 border-b border-line">
-        <div>
-          <div class="inline-flex items-center gap-2 bg-accent/20 border border-accent/40 px-3 py-1 rounded-full text-xs font-bold text-ink mb-2">
-            <span>UI Option 3</span> • <span>Boutique Luxe (Segmented Control & Smart CTA)</span>
-          </div>
-          <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-ink">{{ $s('variant_3_title') }}</h2>
-          <p class="mt-1 text-xs sm:text-sm text-mute">{{ $s('variant_3_subtitle') }}</p>
-        </div>
-        <span class="text-xs font-bold bg-accent text-ink px-3 py-1.5 rounded-full shrink-0">
-          ✨ Luxury Boutique Style
-        </span>
       </div>
 
       <div id="homeProductsGrid-v3" class="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-5 overflow-x-auto sm:overflow-visible no-scrollbar pb-3 sm:pb-0 snap-x snap-mandatory items-stretch px-1 sm:px-0">
@@ -640,7 +555,6 @@ body {
       </div>
     </div>
   </section>
-  @endif
 
   <!-- Build Your Own Banner -->
   <section id="buildPromo" class="max-w-6xl mx-auto px-5 py-16">
@@ -3218,18 +3132,15 @@ body {
   // -------------------------------------------------------------
   // Separate state tracking for each of the 3 variant sections
   var homeCardState = {
-    v1: BLENDS.map(function() { return { pk: 0, sub: false }; }),
-    v2: BLENDS.map(function() { return { pk: 0, sub: false }; }),
     v3: BLENDS.map(function() { return { pk: 0, sub: false }; })
   };
 
   window.updateHomeCardPack = function(e, variantKey, bIdx, pkIdx) {
     if (e && e.stopPropagation) e.stopPropagation();
-    // Allow backwards compatibility if called with (e, bIdx, pkIdx)
     if (pkIdx === undefined && typeof variantKey === 'number') {
       pkIdx = bIdx;
       bIdx = variantKey;
-      variantKey = 'v1';
+      variantKey = 'v3';
     }
     if (!homeCardState[variantKey]) {
       homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false }; });
@@ -3245,19 +3156,9 @@ body {
       container.querySelectorAll('button').forEach(function(btn, i) {
         var isSelected = (i === pkIdx);
         btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-        if (variantKey === 'v3') {
-          btn.className = isSelected 
-            ? 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition bg-brand text-brandink shadow-xs' 
-            : 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition text-mute hover:text-ink';
-        } else if (variantKey === 'v2') {
-          btn.className = isSelected
-            ? 'chip text-[11px] shrink-0 whitespace-nowrap bg-brand text-brandink border-brand font-bold'
-            : 'chip text-[11px] shrink-0 whitespace-nowrap';
-        } else {
-          btn.className = isSelected
-            ? 'chip text-[11px] bg-brand text-brandink border-brand font-bold'
-            : 'chip text-[11px]';
-        }
+        btn.className = isSelected
+          ? 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition bg-brand text-brandink shadow-xs'
+          : 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition text-mute hover:text-ink';
       });
     }
     window.updateHomeCardPrice(variantKey, bIdx);
@@ -3340,11 +3241,9 @@ body {
   };
 
   // -------------------------------------------------------------
-  // RENDER ALL 3 UI VARIANT SECTIONS CONCURRENTLY
+  // RENDER BOUTIQUE LUXE PRODUCT GRID
   // -------------------------------------------------------------
   function renderAllHomeProductVariants() {
-    renderVariantGrid('v1', $('homeProductsGrid-v1'));
-    renderVariantGrid('v2', $('homeProductsGrid-v2'));
     renderVariantGrid('v3', $('homeProductsGrid-v3'));
   }
 
@@ -3359,296 +3258,95 @@ body {
 
       var shortRoast = b.r.replace(' Roast', '').replace('Medium-Light', 'Med-Light').replace('Light-Medium', 'Light-Med');
 
-      // ========================================================
-      // VARIANT 2: COMPACT FIXED-HEIGHT CARD (NO DEAD SPACE) & HORIZONTAL SCROLL
-      // ========================================================
-      if (variantKey === 'v2') {
-        return `
-          <article class="w-[80vw] max-w-[285px] sm:w-auto shrink-0 snap-start rounded-2xl border-2 border-line hover:border-brand bg-surface p-3.5 flex flex-col justify-between shadow-sm hover:shadow-md transition">
-            <div>
-              <div class="aspect-square rounded-xl bg-bg relative overflow-hidden cursor-pointer shrink-0" onclick="window.selectBlendAndGo(${idx})">
-                <div class="${b.bgClass} w-full h-full rounded-xl transition-transform duration-300 hover:scale-105" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
-                <div class="absolute top-2 left-2 flex items-center gap-1.5">
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand text-brandink shadow-sm">
-                    ${b.tag}
-                  </span>
-                  <span class="w-4 h-4 bg-surface border border-green-600 rounded flex items-center justify-center p-0.5 shadow-sm" title="100% Vegetarian">
-                    <span class="w-2 h-2 rounded-full bg-green-600"></span>
-                  </span>
-                </div>
-              </div>
-
-              <div class="mt-2.5">
-                <div class="flex items-baseline justify-between gap-1">
-                  <h3 class="font-display font-bold text-base text-ink cursor-pointer hover:underline leading-snug leading-tight" onclick="window.selectBlendAndGo(${idx})">${b.n}</h3>
-                  <span class="text-[10px] font-bold text-mute bg-bg px-1.5 py-0.2 rounded border border-line shrink-0">${shortRoast}</span>
-                </div>
-                <p class="text-[11px] text-mute mt-0.5 line-clamp-1">${b.t}</p>
-
-                <!-- Intensity Scale 13-Point Indicator -->
-                <div class="mt-2">
-                  <div class="flex justify-between items-center text-[10px] text-mute font-bold mb-1">
-                    <span>Intensity Scale</span>
-                    <span class="text-brand font-extrabold">${b.i}/13</span>
-                  </div>
-                  <div class="flex gap-0.5">${miniBar}</div>
-                </div>
-
-                <!-- Serving Suggestions: Single Line Horizontal Scroll -->
-                <div class="mt-2.5 pt-2 border-t border-line">
-                  <div class="flex items-center justify-between text-[10px] text-mute font-bold mb-1">
-                    <span class="uppercase tracking-wider">Serving Suggestions:</span>
-                    <span class="text-[9px] text-mute font-normal flex items-center gap-0.5"><span>⇄</span> scroll</span>
-                  </div>
-                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 whitespace-nowrap scroll-smooth">
-                    ${b.serveIcons.map(function(sKey) {
-                      var sObj = SERVING_TYPES.find(function(s) { return s.key === sKey; });
-                      if (!sObj) return '';
-                      return `
-                        <span class="inline-flex items-center gap-1 bg-bg border border-line text-ink text-[10px] font-bold px-2 py-0.5 rounded-md shadow-2xs hover:border-brand shrink-0 transition" title="${sObj.name} (${sObj.vol}) - ${sObj.desc}">
-                          <span class="text-brand shrink-0">
-                            ${sObj.iconSvg.replace('w-6 h-6 mx-auto', 'w-3 h-3')}
-                          </span>
-                          <span>${sObj.name}</span>
-                          <span class="text-mute font-medium text-[9px]">(${sObj.vol})</span>
-                        </span>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Pack Selection: Single Line Horizontal Scroll -->
-              <div class="mt-2">
-                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 whitespace-nowrap scroll-smooth" id="homePacks-v2-${idx}">
-                  ${PACKS.map(function(p, pkIdx) {
-                    return `
-                      <button type="button" class="chip text-[11px] shrink-0 whitespace-nowrap ${pkIdx === 0 ? 'bg-brand text-brandink border-brand' : ''}" 
-                        onclick="window.updateHomeCardPack(event, 'v2', ${idx}, ${pkIdx})">
-                        ${p.n} pods
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-
-              ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg/70 border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v2-${idx}">
-                <span class="flex items-center gap-1.5 text-ink font-semibold">
-                  <input type="checkbox" id="homeSub-v2-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v2', ${idx})">
-                  <span>${ORELLI_CONFIG.subTitle}</span>
-                </span>
-                <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
-              </label>` : ''}
-            </div>
-
-            <!-- Compact Bottom Price & Action Row (Zero Dead Space) -->
-            <div class="mt-3 pt-2.5 border-t border-line flex items-center justify-between shrink-0">
-              <div>
-                <span id="homePrice-v2-${idx}" class="font-bold text-base text-ink">${inr(b.p)}</span>
-                <span id="homePer-v2-${idx}" class="block text-[10px] text-mute">${inr(b.p / 10)} / pod</span>
-              </div>
-              ${b.s ? `
-                <button type="button" onclick="window.addHomeCardToCart('v2', ${idx})" class="bg-brand text-brandink text-xs font-bold rounded-full px-4 py-2 hover:opacity-90 shadow-sm transition">
-                  + Add
-                </button>
-              ` : `
-                <button type="button" onclick="window.notifySoldOut('${b.n}')" class="bg-mute text-white text-[11px] font-bold rounded-full px-3 py-2">
-                  Notify
-                </button>
-              `}
-            </div>
-          </article>
-        `;
-      }
-
-      // ========================================================
-      // VARIANT 3: BOUTIQUE LUXE & COMPACT INTEGRATED PILL (NO DEAD SPACE)
-      // ========================================================
-      if (variantKey === 'v3') {
-        return `
-          <article class="w-[80vw] max-w-[285px] sm:w-auto shrink-0 snap-start rounded-3xl border border-line bg-surface/70 hover:bg-surface p-3.5 flex flex-col justify-between shadow-sm hover:shadow-xl hover:border-brand transition-all duration-300 group">
-            <div>
-              <div class="aspect-square rounded-2xl bg-bg relative overflow-hidden cursor-pointer shrink-0" onclick="window.selectBlendAndGo(${idx})">
-                <div class="${b.bgClass} w-full h-full rounded-2xl transition-transform duration-500 group-hover:scale-108" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
-                <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                  <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-brand text-brandink shadow">
-                    ${b.tag}
-                  </span>
-                  <span class="w-4 h-4 bg-surface border border-green-600 rounded flex items-center justify-center p-0.5 shadow-xs" title="100% Vegetarian">
-                    <span class="w-2 h-2 rounded-full bg-green-600"></span>
-                  </span>
-                </div>
-              </div>
-
-              <div class="mt-2.5">
-                <div class="flex items-baseline justify-between gap-1">
-                  <h3 class="font-display font-bold text-base sm:text-lg text-ink cursor-pointer hover:text-brand transition leading-tight" onclick="window.selectBlendAndGo(${idx})">${b.n}</h3>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-brand/10 text-brand shrink-0">${shortRoast}</span>
-                </div>
-                <p class="text-[11px] text-mute mt-0.5 line-clamp-1 italic">${b.t}</p>
-
-                <!-- Intensity Scale Minimal Strip -->
-                <div class="mt-2 flex items-center justify-between">
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-mute">Intensity:</span>
-                  <div class="flex items-center gap-1">
-                    <div class="flex gap-0.5 w-20">${miniBar}</div>
-                    <span class="text-[10px] font-extrabold text-brand bg-bg px-1.5 py-0.2 rounded border border-line">${b.i}/13</span>
-                  </div>
-                </div>
-
-                <!-- Extraction Icons Row (Visual Bar) -->
-                <div class="mt-2.5 pt-2 border-t border-line">
-                  <span class="text-[10px] font-bold text-mute uppercase tracking-wider block mb-1">Extraction Profile:</span>
-                  <div class="grid grid-cols-4 gap-1">
-                    ${SERVING_TYPES.map(function(s) {
-                      var isRec = b.serveIcons.includes(s.key);
-                      var label = s.key === 'milk' ? 'Milk' : (s.key === 'ristretto' ? 'Ristretto' : (s.key === 'espresso' ? 'Espresso' : 'Lungo'));
-                      return `
-                        <div class="p-1 rounded-lg border text-center transition ${isRec ? 'border-brand bg-brand/10 text-brand font-bold shadow-2xs' : 'border-line/60 bg-bg/50 text-mute opacity-40'}" title="${s.name} (${s.vol})">
-                          <div class="w-4 h-4 mx-auto">${s.iconSvg.replace('w-6 h-6 mx-auto', 'w-3.5 h-3.5 mx-auto')}</div>
-                          <span class="text-[8px] block font-semibold mt-0.5 truncate">${label}</span>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Segmented Pack Controller (Apple / Boutique style single-row) -->
-              <div class="mt-2.5">
-                <div class="bg-bg border border-line p-0.5 rounded-xl flex items-center justify-between text-xs" id="homePacks-v3-${idx}">
-                  ${PACKS.map(function(p, pkIdx) {
-                    return `
-                      <button type="button" class="flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition ${pkIdx === 0 ? 'bg-brand text-brandink shadow-xs' : 'text-mute hover:text-ink'}"
-                        onclick="window.updateHomeCardPack(event, 'v3', ${idx}, ${pkIdx})">
-                        ${p.n} pods
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-
-              ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v3-${idx}">
-                <span class="flex items-center gap-1.5 text-ink font-semibold">
-                  <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
-                  <span>${ORELLI_CONFIG.subTitle}</span>
-                </span>
-                <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
-              </label>` : ''}
-            </div>
-
-            <!-- Integrated Luxury Buy CTA Button (Zero Dead Space) -->
-            <div class="mt-2.5 pt-2.5 border-t border-line shrink-0">
-              ${b.s ? `
-                <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">
-                  <span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>
-                  <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">
-                    ${inr(b.p)}
-                  </span>
-                </button>
-              ` : `
-                <button type="button" onclick="window.notifySoldOut('${b.n}')" class="w-full bg-mute text-white py-2.5 rounded-xl text-xs font-bold">
-                  Sold Out • Notify Me
-                </button>
-              `}
-              <span id="homePer-v3-${idx}" class="block text-center text-[10px] text-mute mt-1 font-medium">
-                ${inr(b.p / 10)} / pod • 1-2 day express
-              </span>
-            </div>
-          </article>
-        `;
-      }
-
-      // ========================================================
-      // VARIANT 1: STANDARD (MULTI-LINE WRAP)
-      // ========================================================
       return `
-        <article class="w-[80vw] max-w-[285px] sm:w-auto shrink-0 snap-start rounded-2xl border border-line bg-bg p-3.5 flex flex-col justify-between shadow-sm hover:shadow-md transition">
+        <article class="w-[80vw] max-w-[285px] sm:w-auto shrink-0 snap-start rounded-3xl border border-line bg-surface/70 hover:bg-surface p-3.5 flex flex-col justify-between shadow-sm hover:shadow-xl hover:border-brand transition-all duration-300 group">
           <div>
-            <div class="aspect-square rounded-xl bg-surface relative overflow-hidden cursor-pointer" onclick="window.selectBlendAndGo(${idx})">
-              <div class="${b.bgClass} w-full h-full rounded-xl transition-transform duration-300 hover:scale-105" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
-              <div class="absolute top-2 left-2 flex items-center gap-1.5">
-                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand text-brandink shadow-sm">
+            <div class="aspect-square rounded-2xl bg-bg relative overflow-hidden cursor-pointer shrink-0" onclick="window.selectBlendAndGo(${idx})">
+              <div class="${b.bgClass} w-full h-full rounded-2xl transition-transform duration-500 group-hover:scale-108" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-brand text-brandink shadow">
                   ${b.tag}
                 </span>
-                <span class="w-4 h-4 bg-surface border border-green-600 rounded flex items-center justify-center p-0.5 shadow-sm" title="100% Vegetarian">
+                <span class="w-4 h-4 bg-surface border border-green-600 rounded flex items-center justify-center p-0.5 shadow-xs" title="100% Vegetarian">
                   <span class="w-2 h-2 rounded-full bg-green-600"></span>
                 </span>
               </div>
             </div>
-            
+
             <div class="mt-2.5">
               <div class="flex items-baseline justify-between gap-1">
-                <h3 class="font-display font-bold text-base text-ink cursor-pointer hover:underline leading-snug leading-tight" onclick="window.selectBlendAndGo(${idx})">${b.n}</h3>
-                <span class="text-[10px] font-bold text-mute bg-surface px-1.5 py-0.2 rounded border border-line shrink-0">${shortRoast}</span>
+                <h3 class="font-display font-bold text-base sm:text-lg text-ink cursor-pointer hover:text-brand transition leading-tight" onclick="window.selectBlendAndGo(${idx})">${b.n}</h3>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-brand/10 text-brand shrink-0">${shortRoast}</span>
               </div>
-              <p class="text-[11px] text-mute mt-0.5 line-clamp-1">${b.t}</p>
+              <p class="text-[11px] text-mute mt-0.5 line-clamp-1 italic">${b.t}</p>
 
-              <!-- Intensity Scale 13-Point Indicator -->
-              <div class="mt-2">
-                <div class="flex justify-between items-center text-[10px] text-mute font-bold mb-1">
-                  <span>Intensity Scale</span>
-                  <span class="text-brand font-extrabold">${b.i}/13</span>
+              <!-- Intensity Scale Minimal Strip -->
+              <div class="mt-2 flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-mute">Intensity:</span>
+                <div class="flex items-center gap-1">
+                  <div class="flex gap-0.5 w-20">${miniBar}</div>
+                  <span class="text-[10px] font-extrabold text-brand bg-bg px-1.5 py-0.2 rounded border border-line">${b.i}/13</span>
                 </div>
-                <div class="flex gap-0.5">${miniBar}</div>
               </div>
 
-              <!-- Serving Suggestions Icons (Wrap) -->
+              <!-- Extraction Icons Row (Visual Bar) -->
               <div class="mt-2.5 pt-2 border-t border-line">
-                <span class="block text-[10px] font-bold text-mute uppercase tracking-wider mb-1">Serving Suggestions:</span>
-                <div class="flex flex-wrap gap-1">
-                  ${b.serveIcons.map(function(sKey) {
-                    var sObj = SERVING_TYPES.find(function(s) { return s.key === sKey; });
-                    if (!sObj) return '';
+                <span class="text-[10px] font-bold text-mute uppercase tracking-wider block mb-1">Extraction Profile:</span>
+                <div class="grid grid-cols-4 gap-1">
+                  ${SERVING_TYPES.map(function(s) {
+                    var isRec = b.serveIcons.includes(s.key);
+                    var label = s.key === 'milk' ? 'Milk' : (s.key === 'ristretto' ? 'Ristretto' : (s.key === 'espresso' ? 'Espresso' : 'Lungo'));
                     return `
-                      <span class="inline-flex items-center gap-1 bg-surface border border-line text-ink text-[10px] font-bold px-2 py-0.5 rounded-md shadow-2xs hover:border-brand transition" title="${sObj.name} (${sObj.vol}) - ${sObj.desc}">
-                        <span class="text-brand shrink-0">
-                          ${sObj.iconSvg.replace('w-6 h-6 mx-auto', 'w-3 h-3')}
-                        </span>
-                        <span>${sObj.name}</span>
-                        <span class="text-mute font-medium text-[9px]">(${sObj.vol})</span>
-                      </span>
+                      <div class="p-1 rounded-lg border text-center transition ${isRec ? 'border-brand bg-brand/10 text-brand font-bold shadow-2xs' : 'border-line/60 bg-bg/50 text-mute opacity-40'}" title="${s.name} (${s.vol})">
+                        <div class="w-4 h-4 mx-auto">${s.iconSvg.replace('w-6 h-6 mx-auto', 'w-3.5 h-3.5 mx-auto')}</div>
+                        <span class="text-[8px] block font-semibold mt-0.5 truncate">${label}</span>
+                      </div>
                     `;
                   }).join('')}
                 </div>
               </div>
             </div>
 
-            <!-- Pack Selection Chips (Wrap) -->
-            <div class="mt-2 flex flex-wrap gap-1" id="homePacks-v1-${idx}">
-              ${PACKS.map(function(p, pkIdx) {
-                return `
-                  <button type="button" class="chip text-[11px] ${pkIdx === 0 ? 'bg-brand text-brandink border-brand' : ''}" 
-                    onclick="window.updateHomeCardPack(event, 'v1', ${idx}, ${pkIdx})">
-                    ${p.n} pods
-                  </button>
-                `;
-              }).join('')}
+            <!-- Segmented Pack Controller -->
+            <div class="mt-2.5">
+              <div class="bg-bg border border-line p-0.5 rounded-xl flex items-center justify-between text-xs" id="homePacks-v3-${idx}">
+                ${PACKS.map(function(p, pkIdx) {
+                  return `
+                    <button type="button" class="flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition ${pkIdx === 0 ? 'bg-brand text-brandink shadow-xs' : 'text-mute hover:text-ink'}"
+                      onclick="window.updateHomeCardPack(event, 'v3', ${idx}, ${pkIdx})">
+                      ${p.n} pods
+                    </button>
+                  `;
+                }).join('')}
+              </div>
             </div>
 
-            ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-surface border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v1-${idx}">
+            ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v3-${idx}">
               <span class="flex items-center gap-1.5 text-ink font-semibold">
-                <input type="checkbox" id="homeSub-v1-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v1', ${idx})">
+                <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
                 <span>${ORELLI_CONFIG.subTitle}</span>
               </span>
               <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
             </label>` : ''}
           </div>
 
-          <div class="mt-3 pt-2.5 border-t border-line flex items-center justify-between">
-            <div>
-              <span id="homePrice-v1-${idx}" class="font-bold text-base text-ink">${inr(b.p)}</span>
-              <span id="homePer-v1-${idx}" class="block text-[10px] text-mute">${inr(b.p / 10)} / pod</span>
-            </div>
+          <!-- Integrated Luxury Buy CTA Button -->
+          <div class="mt-2.5 pt-2.5 border-t border-line shrink-0">
             ${b.s ? `
-              <button type="button" onclick="window.addHomeCardToCart('v1', ${idx})" class="bg-brand text-brandink text-xs font-bold rounded-full px-4 py-2 hover:opacity-90 shadow-sm transition">
-                + Add
+              <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">
+                <span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>
+                <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">
+                  ${inr(b.p)}
+                </span>
               </button>
             ` : `
-              <button type="button" onclick="window.notifySoldOut('${b.n}')" class="bg-mute text-white text-[11px] font-bold rounded-full px-3 py-2">
-                Notify
+              <button type="button" onclick="window.notifySoldOut('${b.n}')" class="w-full bg-mute text-white py-2.5 rounded-xl text-xs font-bold">
+                Sold Out • Notify Me
               </button>
             `}
+            <span id="homePer-v3-${idx}" class="block text-center text-[10px] text-mute mt-1 font-medium">
+              ${inr(b.p / 10)} / pod • 1-2 day express
+            </span>
           </div>
         </article>
       `;

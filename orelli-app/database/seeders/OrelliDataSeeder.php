@@ -92,15 +92,8 @@ class OrelliDataSeeder extends Seeder
             // Catalog & Sections
             ['key' => 'series_title', 'value' => 'Our 5 Signature Blends', 'type' => 'text', 'group' => 'sections', 'label' => 'Series Section Title'],
             ['key' => 'series_subtitle', 'value' => 'Crafted for distinct flavour notes, exact intensity scales (1 to 13), and optimal serving extractions.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Series Section Subtitle'],
-            ['key' => 'show_variant_1', 'value' => '1', 'type' => 'boolean', 'group' => 'sections', 'label' => 'Show Variant 1 Card Section'],
-            ['key' => 'show_variant_2', 'value' => '1', 'type' => 'boolean', 'group' => 'sections', 'label' => 'Show Variant 2 Card Section'],
-            ['key' => 'show_variant_3', 'value' => '1', 'type' => 'boolean', 'group' => 'sections', 'label' => 'Show Variant 3 Card Section'],
-            ['key' => 'variant_1_title', 'value' => 'Shop Capsules — Variant 1 (Wrap)', 'type' => 'text', 'group' => 'sections', 'label' => 'Variant 1 Section Heading'],
-            ['key' => 'variant_1_subtitle', 'value' => 'Pehle wala default layout: Isme serving suggestions aur pack sizes normal wrap hote hain, jis wajah se card height dynamic rehti hai.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Variant 1 Section Subtitle'],
-            ['key' => 'variant_2_title', 'value' => 'Shop Capsules — Variant 2 (Fixed & Scroll Strip)', 'type' => 'text', 'group' => 'sections', 'label' => 'Variant 2 Section Heading'],
-            ['key' => 'variant_2_subtitle', 'value' => 'Compact uniform cards without empty gaps. Serving suggestions aur pack size single-line horizontal scroll strip mein smoothly scroll hote hain.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Variant 2 Section Subtitle'],
-            ['key' => 'variant_3_title', 'value' => 'Shop Capsules — Variant 3 (Boutique Luxe)', 'type' => 'text', 'group' => 'sections', 'label' => 'Variant 3 Section Heading'],
-            ['key' => 'variant_3_subtitle', 'value' => 'Modern luxury coffee boutique design: Apple-style segmented slider for pack sizes (10 | 30 | 55 pods), extraction icons grid, and full-width smart Add-to-Cart pill button.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Variant 3 Section Subtitle'],
+            ['key' => 'variant_3_title', 'value' => 'Shop Signature Capsules', 'type' => 'text', 'group' => 'sections', 'label' => 'Shop Capsules Section Heading'],
+            ['key' => 'variant_3_subtitle', 'value' => 'Calibrated intensity, single-origin precision, and Subscribe & Save convenience.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Shop Capsules Section Subtitle'],
             ['key' => 'build_promo_badge', 'value' => 'Save up to 15%', 'type' => 'text', 'group' => 'sections', 'label' => 'Custom Pack Banner Badge'],
             ['key' => 'build_promo_title', 'value' => 'Build your custom capsule box', 'type' => 'text', 'group' => 'sections', 'label' => 'Custom Pack Banner Heading'],
             ['key' => 'build_promo_subtitle', 'value' => 'Pick any 20, 30 or 50 capsules across Torino Cacao, Nordic Biscotti, Lisboa Glaze, Sidamo Berry and Andes Tostado.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Custom Pack Banner Description'],
@@ -320,15 +313,34 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'footer_copyright', 'value' => '© 2026 Orelli Coffee (orellicoffee.com). All rights reserved. Nespresso® is a registered trademark of Société des Produits Nestlé S.A. Orelli is not affiliated with Nestlé.', 'type' => 'textarea', 'group' => 'legal', 'label' => 'Footer Copyright Line'],
         ];
 
+        SiteSetting::query()
+            ->whereIn('key', [
+                'show_variant_1',
+                'show_variant_2',
+                'show_variant_3',
+                'variant_1_title',
+                'variant_1_subtitle',
+                'variant_2_title',
+                'variant_2_subtitle',
+            ])
+            ->delete();
+
         foreach ($settings as $idx => $s) {
             $existing = SiteSetting::query()->where('key', $s['key'])->first();
             if ($existing) {
-                $existing->update([
+                $updates = [
                     'type' => $s['type'],
                     'group' => $s['group'],
                     'label' => $s['label'],
                     'sort_order' => $idx + 1,
-                ]);
+                ];
+                if (
+                    ($s['key'] === 'variant_3_title' && str_contains((string) $existing->value, 'Variant 3'))
+                    || ($s['key'] === 'variant_3_subtitle' && (str_contains((string) $existing->value, 'Editorial rounded showcase') || str_contains((string) $existing->value, 'Modern luxury coffee boutique design')))
+                ) {
+                    $updates['value'] = $s['value'];
+                }
+                $existing->update($updates);
             } else {
                 SiteSetting::query()->create([
                     'key' => $s['key'],
