@@ -93,32 +93,9 @@ class StorefrontController extends Controller
         $customer = CustomerAuthController::currentCustomerFromSession(request());
         $authOrders = [];
         if ($customer) {
-            $authOrders = Order::query()
-                ->where(function ($q) use ($customer) {
-                    $q->where('customer_id', $customer->id)
-                        ->orWhere('customer_phone', 'like', '%'.$customer->phone.'%');
-                })
-                ->latest()
-                ->limit(25)
-                ->get()
-                ->map(function (Order $ord): array {
-                    $itemsSummary = collect($ord->items_json)
-                        ->map(fn (array $it) => ($it['qty'] ?? 1).' × '.($it['title'] ?? 'Item'))
-                        ->implode(', ');
-
-                    return [
-                        'id' => $ord->order_number,
-                        'date' => $ord->created_at?->format('d M Y, h:i A') ?? 'Recent',
-                        'items' => $itemsSummary,
-                        'total' => '₹'.number_format($ord->total_amount),
-                        'status' => $ord->status,
-                        'payment_method' => $ord->payment_method,
-                        'payment_status' => $ord->payment_status,
-                        'razorpay_payment_id' => $ord->razorpay_payment_id,
-                    ];
-                })
-                ->values()
-                ->all();
+            CustomerAuthController::ensureSubscriptionsFromOrders($customer);
+            $customer->refresh();
+            $authOrders = CustomerAuthController::ordersForCustomerPayload($customer);
         }
 
         // Never expose server secret keys to public storefront Blade
@@ -299,6 +276,8 @@ class StorefrontController extends Controller
             'items.*.price' => ['required', 'integer', 'min:1'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:100'],
             'items.*.isSub' => ['nullable', 'boolean'],
+            'items.*.subFreq' => ['nullable', 'string', 'max:80'],
+            'items.*.color' => ['nullable', 'string', 'max:30'],
         ]);
 
         $settings = SiteSetting::allMap();
@@ -346,6 +325,21 @@ class StorefrontController extends Controller
                 'city' => $validated['city'],
                 'pincode' => $validated['pincode'],
             ]);
+            if (! is_array($customer->addresses_json) || $customer->addresses_json === []) {
+                $customer->update([
+                    'addresses_json' => [[
+                        'id' => 'primary-home',
+                        'label' => 'Home',
+                        'name' => $validated['customer_name'],
+                        'phone' => '+91 '.$phone10,
+                        'address_line' => $validated['shipping_address'],
+                        'landmark' => '',
+                        'city' => $validated['city'],
+                        'pincode' => $validated['pincode'],
+                        'is_default' => true,
+                    ]],
+                ]);
+            }
         }
 
         $payMethod = $validated['payment_method'] ?? 'UPI';
@@ -414,6 +408,7 @@ class StorefrontController extends Controller
         ]);
 
         if (! $useRazorpay && $customer) {
+            CustomerAuthController::ensureSubscriptionsFromOrders($customer, $validated['items'], $order->order_number);
             $customer->update([
                 'cart_json' => [],
                 'beans_balance' => $customer->beans_balance + 10,
@@ -428,6 +423,7 @@ class StorefrontController extends Controller
             'payment_status' => $order->payment_status,
             'total_formatted' => '₹'.number_format($order->total_amount),
             'created_at' => $order->created_at?->format('d M Y') ?? 'Today',
+            'order' => CustomerAuthController::formatOrderPayload($order),
         ];
 
         if ($useRazorpay) {
@@ -497,6 +493,11 @@ class StorefrontController extends Controller
         if ($order->customer_id) {
             $customer = Customer::query()->find($order->customer_id);
             if ($customer) {
+                CustomerAuthController::ensureSubscriptionsFromOrders(
+                    $customer,
+                    $order->items_json,
+                    $order->order_number
+                );
                 $customer->update([
                     'cart_json' => [],
                     'beans_balance' => $customer->beans_balance + 10,
@@ -512,6 +513,7 @@ class StorefrontController extends Controller
             'razorpay_payment_id' => $order->razorpay_payment_id,
             'total_formatted' => '₹'.number_format($order->total_amount),
             'created_at' => $order->created_at?->format('d M Y') ?? 'Today',
+            'order' => CustomerAuthController::formatOrderPayload($order),
         ]);
     }
 

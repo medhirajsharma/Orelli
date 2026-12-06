@@ -74,6 +74,11 @@
     'authVerify' => route('storefront.auth.verify'),
     'authMe' => route('storefront.auth.me'),
     'authProfile' => route('storefront.auth.profile'),
+    'authAddressesSave' => route('storefront.auth.addresses.save'),
+    'authAddressesDeleteBase' => url('/storefront/auth/addresses'),
+    'authSubscriptions' => route('storefront.auth.subscriptions.update'),
+    'authOrderCancelBase' => url('/storefront/auth/orders'),
+    'orderInvoiceBase' => url('/storefront/orders'),
     'authCart' => route('storefront.auth.cart'),
     'authLogout' => route('storefront.auth.logout'),
   ];
@@ -1702,6 +1707,266 @@ body {
 </main>
 
 <!-- ========================================== -->
+<!-- 4D. FULL CUSTOMER ACCOUNT HUB (#account)   -->
+<!-- ========================================== -->
+<main id="accountView" hidden class="flex-1 max-w-6xl mx-auto px-5 py-8 sm:py-10 w-full animate-fade-in">
+  <p class="text-sm text-mute mb-5 flex items-center gap-2">
+    <a href="#" class="underline hover:text-ink">Home</a>
+    <span>/</span>
+    <span class="text-ink font-bold">My Account</span>
+  </p>
+
+  <!-- Guest Prompt if not logged in -->
+  <div id="accGuestCard" class="hidden rounded-3xl border border-line bg-surface p-8 sm:p-12 text-center shadow-sm max-w-xl mx-auto my-8">
+    <div class="w-16 h-16 rounded-2xl bg-brand text-brandink flex items-center justify-center text-2xl mx-auto mb-4 shadow">☕</div>
+    <h1 class="font-display font-bold text-2xl sm:text-3xl text-ink">Sign in to Your Orelli Account</h1>
+    <p class="mt-2 text-sm text-mute">Track orders, download GST invoices, manage capsule subscriptions, and access your saved addresses.</p>
+    <button type="button" onclick="window.handleAuthClick()" class="mt-6 bg-brand text-brandink px-7 py-3 rounded-full text-sm font-bold shadow hover:opacity-95 transition">
+      Login with Mobile &amp; OTP →
+    </button>
+  </div>
+
+  <!-- Authenticated Account Dashboard -->
+  <div id="accMainContent" class="space-y-6">
+    <!-- Hero Account Header -->
+    <section class="rounded-3xl border border-line bg-surface p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+      <div class="flex items-center gap-4">
+        <div id="accHeroAvatar" class="w-16 h-16 rounded-2xl bg-brand text-brandink flex items-center justify-center font-display font-bold text-2xl shadow-sm shrink-0">
+          O
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="accHeroName" class="font-display font-bold text-2xl sm:text-3xl text-ink">Welcome back</h1>
+            <span class="bg-accent/25 border border-accent/40 text-ink text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">Orelli Coffee Club</span>
+          </div>
+          <p id="accHeroMeta" class="text-xs sm:text-sm text-mute mt-1"></p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a href="#series" class="border border-line bg-bg hover:border-brand text-ink px-4 py-2 rounded-full text-xs font-bold transition">
+          Shop Capsules →
+        </a>
+        <button type="button" onclick="window.logout()" class="border border-brandred/30 text-brandred hover:bg-brandred/10 px-4 py-2 rounded-full text-xs font-bold transition">
+          Sign Out
+        </button>
+      </div>
+    </section>
+
+    <!-- Account KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Total Orders</p>
+        <p id="accStatOrders" class="text-2xl font-display font-bold text-ink mt-1">0</p>
+        <p class="text-[11px] text-mute mt-0.5">All-time orders placed</p>
+      </div>
+      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Total Spent</p>
+        <p id="accStatSpent" class="text-2xl font-display font-bold text-ink mt-1">₹0</p>
+        <p class="text-[11px] text-mute mt-0.5">Verified &amp; COD orders</p>
+      </div>
+      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Auto-Refill Plans</p>
+        <p id="accStatSubs" class="text-2xl font-display font-bold text-brand mt-1">0</p>
+        <p class="text-[11px] text-mute mt-0.5">Active capsule subscriptions</p>
+      </div>
+      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Orelli Beans Balance</p>
+        <p id="accStatBeans" class="text-2xl font-display font-bold text-brand mt-1">150 Beans</p>
+        <p id="accStatBeansWorth" class="text-[11px] text-mute mt-0.5">Worth ₹150 club value</p>
+      </div>
+    </section>
+
+    <!-- Tab Navigation -->
+    <div class="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist">
+      <button type="button" data-acctab="orders" onclick="window.switchAccountTab('orders')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-brand text-brandink shadow-xs">
+        📦 My Orders &amp; Invoices
+      </button>
+      <button type="button" data-acctab="subs" onclick="window.switchAccountTab('subs')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
+        🔄 Subscriptions
+      </button>
+      <button type="button" data-acctab="addresses" onclick="window.switchAccountTab('addresses')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
+        📍 Saved Addresses
+      </button>
+      <button type="button" data-acctab="profile" onclick="window.switchAccountTab('profile')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
+        👤 Profile &amp; Rewards
+      </button>
+    </div>
+
+    <!-- TAB 1: ORDERS & TRACKING -->
+    <section id="accPanel-orders" class="space-y-4">
+      <div class="rounded-2xl border border-line bg-surface p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <input type="text" id="accOrderSearch" oninput="window.renderAccountView()" placeholder="Search by Order # (e.g. ORL-4224), blend name, or city..." class="flex-1 rounded-xl border border-line bg-bg px-3.5 py-2 text-xs focus:outline-none focus:border-brand">
+        <select id="accOrderStatusFilter" onchange="window.renderAccountView()" class="rounded-xl border border-line bg-bg px-3 py-2 text-xs font-bold text-ink">
+          <option value="all">All Order Statuses</option>
+          <option value="Processing (Express 1-2 Days)">Processing</option>
+          <option value="Dispatched">Dispatched</option>
+          <option value="Out for Delivery">Out for Delivery</option>
+          <option value="Delivered">Delivered</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div id="accOrdersRichList" class="space-y-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 2: SUBSCRIPTIONS MANAGER -->
+    <section id="accPanel-subs" class="hidden space-y-4">
+      <div class="rounded-2xl border border-line bg-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display font-bold text-xl text-ink">Your Capsule Subscriptions</h2>
+          <p class="text-xs text-mute mt-0.5">Change delivery cadence, pause deliveries while travelling, resume, or cancel anytime with 1 click.</p>
+        </div>
+        <a href="#series" class="bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold shrink-0 text-center">+ Start New Subscription</a>
+      </div>
+      <div id="accSubsList" class="space-y-3">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 3: SAVED ADDRESSES BOOK -->
+    <section id="accPanel-addresses" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-display font-bold text-xl text-ink">Delivery Address Book</h2>
+          <p class="text-xs text-mute">Manage Home, Office, or Gifting addresses for 1-click checkout.</p>
+        </div>
+        <button type="button" onclick="window.openAddressForm()" class="bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold shadow hover:opacity-95 transition">
+          + Add New Address
+        </button>
+      </div>
+
+      <form id="accAddressForm" onsubmit="window.saveAddressBookEntry(event)" class="hidden rounded-2xl border border-brand bg-surface p-5 space-y-3 shadow-sm">
+        <input type="hidden" id="addrEditId" value="">
+        <div class="flex items-center justify-between">
+          <h3 id="addrFormTitle" class="font-bold text-sm text-ink">Add Delivery Address</h3>
+          <button type="button" onclick="window.closeAddressForm()" class="text-xs text-mute hover:text-ink font-bold">✕ Cancel</button>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label class="block font-bold text-mute mb-1">Address Label</label>
+            <select id="addrLabel" class="w-full rounded-lg border border-line bg-bg px-3 py-2 font-bold">
+              <option value="Home">Home</option>
+              <option value="Office">Office</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-mute mb-1">Recipient Full Name</label>
+            <input type="text" id="addrName" required placeholder="Full Name" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+          <div>
+            <label class="block font-bold text-mute mb-1">Mobile Phone</label>
+            <input type="tel" id="addrPhone" required placeholder="10-digit mobile" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3 text-xs">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-mute mb-1">Flat / House No., Building, Street</label>
+            <input type="text" id="addrLine" required placeholder="House/Flat No, Apartment, Street" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+          <div>
+            <label class="block font-bold text-mute mb-1">Landmark (Optional)</label>
+            <input type="text" id="addrLandmark" placeholder="Near..." class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3 text-xs items-end">
+          <div>
+            <label class="block font-bold text-mute mb-1">City</label>
+            <input type="text" id="addrCity" required placeholder="City" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+          <div>
+            <label class="block font-bold text-mute mb-1">PIN Code</label>
+            <input type="text" id="addrPin" required placeholder="PIN Code" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+          <label class="flex items-center gap-2 py-2 font-bold text-ink cursor-pointer">
+            <input type="checkbox" id="addrDefault" class="accent-brand rounded">
+            <span>Set as Default Address</span>
+          </label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="window.closeAddressForm()" class="px-4 py-2 rounded-full border border-line text-xs font-bold">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-full bg-brand text-brandink text-xs font-bold shadow">Save Address</button>
+        </div>
+      </form>
+
+      <div id="accAddressGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 4: PROFILE & REWARDS -->
+    <section id="accPanel-profile" class="hidden grid lg:grid-cols-2 gap-6">
+      <form onsubmit="window.saveCustomerProfile(event)" class="rounded-2xl border border-line bg-surface p-6 space-y-4 shadow-sm">
+        <div>
+          <h2 class="font-display font-bold text-xl text-ink">Personal Information</h2>
+          <p class="text-xs text-mute mt-0.5">Update your default contact &amp; delivery profile.</p>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-mute mb-1">Verified Mobile Number</label>
+            <input type="text" id="profPhoneDisplay" disabled class="w-full rounded-lg border border-line bg-bg/60 px-3 py-2 text-mute font-mono">
+          </div>
+          <div>
+            <label class="block font-bold text-mute mb-1">Full Name</label>
+            <input type="text" id="profName" required placeholder="Your Full Name" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+          <div>
+            <label class="block font-bold text-mute mb-1">Email Address</label>
+            <input type="email" id="profEmail" placeholder="you@email.com" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+          <div>
+            <label class="block font-bold text-mute mb-1">Default Shipping Address</label>
+            <textarea id="profAddress" required rows="2" placeholder="Complete Street Address" class="w-full rounded-lg border border-line bg-bg px-3 py-2"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-mute mb-1">City</label>
+              <input type="text" id="profCity" required placeholder="City" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+            </div>
+            <div>
+              <label class="block font-bold text-mute mb-1">PIN Code</label>
+              <input type="text" id="profPincode" required placeholder="PIN Code" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="bg-brand text-brandink px-6 py-2.5 rounded-full text-xs font-bold shadow hover:opacity-95 transition">
+          Save Profile Details
+        </button>
+      </form>
+
+      <div class="rounded-2xl border border-line bg-surface p-6 space-y-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-display font-bold text-xl text-ink">Orelli Coffee Club Rewards</h2>
+            <p class="text-xs text-mute mt-0.5">Earn Beans automatically every time you brew with us.</p>
+          </div>
+          <span id="accProfileBeansBadge" class="bg-brand text-brandink text-xs font-extrabold px-3 py-1.5 rounded-full shadow">150 Beans</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-bg border border-line space-y-2 text-xs">
+          <div class="flex justify-between font-bold text-ink">
+            <span>Welcome Club Bonus</span>
+            <span class="text-brand">+150 Beans</span>
+          </div>
+          <div class="flex justify-between text-mute">
+            <span>Completed Express Order</span>
+            <span class="font-bold text-ink">+10 Beans per order</span>
+          </div>
+          <div class="flex justify-between text-mute border-t border-line pt-2 mt-2">
+            <span>Estimated Reward Value</span>
+            <span id="accProfileBeansValue" class="font-bold text-brand">₹150 Value</span>
+          </div>
+        </div>
+        <p class="text-[11px] text-mute leading-relaxed">
+          Need assistance with an order, bulk GST invoice, or capsule recycling pickup? Reach out on <a href="#contact" class="underline text-brand font-bold">Customer Concierge</a> or WhatsApp anytime.
+        </p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ========================================== -->
 <!-- 6. MOBILE NUMBER & OTP LOGIN MODAL        -->
 <!-- ========================================== -->
 <div id="authModal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4">
@@ -1769,81 +2034,6 @@ body {
   </div>
 </div>
 
-
-<!-- ========================================== -->
-<!-- 7. USER ACCOUNT DASHBOARD MODAL           -->
-<!-- ========================================== -->
-<div id="accountModal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4">
-  <div class="bg-surface rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-line shadow-2xl p-6 sm:p-8 animate-fade-in relative">
-    <div class="flex items-center justify-between pb-4 border-b border-line">
-      <div class="flex items-center gap-3">
-        <div class="w-12 h-12 rounded-full bg-brand text-brandink flex items-center justify-center font-extrabold text-lg shadow-sm">
-          ☕
-        </div>
-        <div>
-          <h2 id="accUserPhone" class="font-display font-bold text-xl text-ink">+91 98765 43210</h2>
-          <span class="inline-block bg-accent/20 text-ink text-[11px] font-bold px-2 py-0.5 rounded-full mt-0.5">
-            Orelli Coffee Club Member
-          </span>
-        </div>
-      </div>
-      <button type="button" onclick="window.closeModal('accountModal')" class="p-2 rounded-full hover:bg-bg text-mute hover:text-ink">✕</button>
-    </div>
-
-    <div class="mt-5 p-4 rounded-2xl bg-bg border border-line flex items-center justify-between">
-      <div>
-        <p class="text-xs text-mute font-bold">Orelli Bean Balance</p>
-        <p id="accBeans" class="text-xl font-bold font-display text-brand">150 Beans</p>
-      </div>
-      <span id="accBeansWorth" class="text-xs bg-brand text-brandink font-bold px-3 py-1.5 rounded-full shadow-sm">
-        Worth ₹150 off
-      </span>
-    </div>
-
-    <div class="mt-6">
-      <h3 class="font-bold text-sm text-ink mb-3">Recent Orders</h3>
-      <div id="accOrdersList" class="space-y-3">
-        <!-- Rendered by JS -->
-      </div>
-    </div>
-
-    <div class="mt-6">
-      <div class="flex items-center justify-between mb-2">
-        <h3 class="font-bold text-sm text-ink">Saved Delivery Address</h3>
-        <button type="button" onclick="window.toggleProfileEdit()" id="accEditToggleBtn" class="text-xs font-bold text-brand hover:underline">Edit Address</button>
-      </div>
-      <div id="accSavedDisplay" class="p-4 rounded-2xl bg-bg border border-line text-xs space-y-1">
-        <p class="font-bold text-ink" id="accSavedName">Not saved yet</p>
-        <p class="text-mute" id="accSavedAddress">Complete an order or edit above to save your default address.</p>
-      </div>
-      <form id="accProfileForm" onsubmit="window.saveCustomerProfile(event)" class="hidden p-4 rounded-2xl bg-bg border border-line text-xs space-y-2.5">
-        <input type="text" id="profName" required placeholder="Full Name" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
-        <input type="email" id="profEmail" placeholder="Email Address" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
-        <textarea id="profAddress" required rows="2" placeholder="Shipping Address" class="w-full rounded-lg border border-line bg-surface px-3 py-2"></textarea>
-        <div class="grid grid-cols-2 gap-2">
-          <input type="text" id="profCity" required placeholder="City" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
-          <input type="text" id="profPincode" required placeholder="PIN Code" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
-        </div>
-        <div class="flex justify-end gap-2">
-          <button type="button" onclick="window.toggleProfileEdit(false)" class="px-3 py-1.5 rounded-full border border-line bg-surface font-bold">Cancel</button>
-          <button type="submit" class="px-4 py-1.5 rounded-full bg-brand text-brandink font-bold">Save Address</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="mt-6 pt-4 border-t border-line flex items-center justify-between">
-      <button type="button" onclick="window.logout()" class="text-xs font-bold text-brandred hover:underline flex items-center gap-1.5">
-        <span>🚪</span> Log out from this device
-      </button>
-      <button type="button" onclick="window.closeModal('accountModal')" class="bg-brand text-brandink font-bold px-5 py-2 rounded-full text-xs">
-        Close
-      </button>
-    </div>
-  </div>
-</div>
-
-
-<!-- ========================================== -->
 
 <!-- ========================================== -->
 <!-- 10. COFFEE SOULMATE MATCH QUIZ MODAL       -->
@@ -1976,6 +2166,11 @@ body {
     </div>
 
     <form id="checkoutForm" onsubmit="window.submitOrder(event)" class="mt-6 space-y-4">
+      <div id="checkoutSavedWrap" class="hidden space-y-1.5">
+        <label class="block text-xs font-bold text-mute">Quick-Fill Saved Address:</label>
+        <div id="checkoutSavedPills" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
       <div>
         <label class="block text-xs font-bold text-mute mb-1">Full Name</label>
         <input type="text" required id="custName" placeholder="e.g. Dhiraj Sharma" class="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm focus:outline-none focus:border-brand">
@@ -2069,9 +2264,14 @@ body {
       <p><span class="font-bold">Shipping to:</span> <span id="confCity"></span></p>
       <p><span class="font-bold">Amount Paid:</span> <span id="confAmount" class="font-bold"></span></p>
     </div>
-    <button type="button" onclick="window.closeSuccessModal()" class="w-full bg-brand text-brandink font-bold py-3 rounded-full text-sm">
-      Back to Home
-    </button>
+    <div class="flex flex-col sm:flex-row gap-2.5">
+      <a id="confTrackOrderBtn" href="#account" onclick="window.closeSuccessModal()" class="flex-1 border border-line bg-bg hover:border-brand text-ink font-bold py-3 rounded-full text-xs text-center transition">
+        Track Order &amp; Invoice →
+      </a>
+      <button type="button" onclick="window.closeSuccessModal()" class="flex-1 bg-brand text-brandink font-bold py-3 rounded-full text-xs">
+        Continue Shopping
+      </button>
+    </div>
   </div>
 </div>
 
@@ -2433,24 +2633,36 @@ body {
     }
   }
 
+  function escHtml(v) {
+    return String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   window.handleAuthClick = function() {
     if (state.user) {
-      renderAccountModal();
-      window.openModal('accountModal');
-      fetch(ORELLI_CONFIG.endpoints.authMe, { headers: { 'Accept': 'application/json' } })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (data && data.authenticated && data.customer) {
-            state.user = Object.assign({}, data.customer, { orders: data.orders || [] });
-            saveAuth();
-            renderAccountModal();
-          }
-        }).catch(function() {});
+      location.hash = 'account';
+      fetchCustomerAccountState();
     } else {
       window.backToMobileStep();
       window.openModal('authModal');
     }
   };
+
+  function fetchCustomerAccountState() {
+    fetch(ORELLI_CONFIG.endpoints.authMe, { headers: { 'Accept': 'application/json' } })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data && data.authenticated && data.customer) {
+          state.user = Object.assign({}, data.customer, { orders: data.orders || [] });
+          saveAuth();
+          renderAccountView();
+        }
+      }).catch(function() {});
+  }
 
   function requestOtpForPhone(inp) {
     return postJson(ORELLI_CONFIG.endpoints.authSend, { phone: inp })
@@ -2579,65 +2791,407 @@ body {
       saveAuth();
       clearInterval(otpCountdownTimer);
       window.closeModal('authModal');
+      renderAccountView();
       showToast('✓ Logged in as ' + state.user.phone);
     }).catch(function() {
       showToast('Verification failed. Please retry.');
     });
   };
 
-  function renderAccountModal() {
-    if (!state.user) return;
-    $('accUserPhone').textContent = state.user.phone;
+  var currentAccTab = 'orders';
+
+  window.switchAccountTab = function(tabName) {
+    currentAccTab = tabName || 'orders';
+    ['orders', 'subs', 'addresses', 'profile'].forEach(function(k) {
+      var panel = $('accPanel-' + k);
+      if (panel) panel.classList.toggle('hidden', k !== currentAccTab);
+    });
+    document.querySelectorAll('.accTabBtn').forEach(function(btn) {
+      var isAct = btn.getAttribute('data-acctab') === currentAccTab;
+      btn.className = isAct
+        ? 'accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-brand text-brandink shadow-xs'
+        : 'accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand';
+    });
+  };
+
+  function getOrderTimelineHtml(status) {
+    if (status === 'Cancelled') {
+      return '<div class="rounded-xl bg-brandred/10 border border-brandred/30 px-3 py-2 text-[11px] font-bold text-brandred flex items-center gap-2">✕ This order has been cancelled.</div>';
+    }
+    var steps = ['Processing (Express 1-2 Days)', 'Dispatched', 'Out for Delivery', 'Delivered'];
+    var labels = ['Order Confirmed & Roasted', 'Dispatched', 'Out for Delivery', 'Delivered'];
+    var activeIdx = Math.max(0, steps.indexOf(status));
+    return '<div class="grid grid-cols-4 gap-1.5 pt-1">' + labels.map(function(lbl, i) {
+      var done = i <= activeIdx;
+      return '<div class="space-y-1">' +
+        '<div class="h-1.5 rounded-full ' + (done ? 'bg-brand' : 'bg-line') + '"></div>' +
+        '<p class="text-[10px] leading-tight ' + (done ? 'font-bold text-brand' : 'text-mute') + '">' + (done ? '✓ ' : '') + lbl + '</p>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function renderAccountView() {
+    var guestCard = $('accGuestCard');
+    var mainContent = $('accMainContent');
+    if (!guestCard || !mainContent) return;
+
+    if (!state.user) {
+      guestCard.classList.remove('hidden');
+      mainContent.classList.add('hidden');
+      return;
+    }
+
+    guestCard.classList.add('hidden');
+    mainContent.classList.remove('hidden');
+
+    var displayName = (state.user.name && state.user.name !== 'Coffee Enthusiast') ? state.user.name : (state.user.phone || 'Orelli Member');
+    var initial = String(displayName).trim().charAt(0).toUpperCase() || 'O';
+    if ($('accHeroAvatar')) $('accHeroAvatar').textContent = initial;
+    if ($('accHeroName')) $('accHeroName').textContent = displayName;
+    if ($('accHeroMeta')) {
+      var metaParts = [state.user.phone];
+      if (state.user.email) metaParts.push(state.user.email);
+      if (state.user.member_since) metaParts.push('Member since ' + state.user.member_since);
+      $('accHeroMeta').textContent = metaParts.join(' • ');
+    }
+
+    var orders = Array.isArray(state.user.orders) ? state.user.orders : [];
+    var subs = Array.isArray(state.user.subscriptions) ? state.user.subscriptions : [];
+    var activeSubs = subs.filter(function(s) { return (s.status || 'Active') === 'Active'; });
     var beans = Number(state.user.beans_balance ?? state.user.points ?? 150);
-    if ($('accBeans')) $('accBeans').textContent = beans + ' Beans';
-    if ($('accBeansWorth')) $('accBeansWorth').textContent = 'Worth ₹' + beans + ' off';
+    var totalSpent = orders.reduce(function(sum, ord) {
+      if (ord.status === 'Cancelled') return sum;
+      var amt = typeof ord.total_amount === 'number'
+        ? ord.total_amount
+        : Number(String(ord.total || '0').replace(/[^0-9]/g, ''));
+      return sum + (isNaN(amt) ? 0 : amt);
+    }, 0);
 
-    if ($('accSavedName')) {
-      $('accSavedName').textContent = state.user.name || 'Coffee Enthusiast';
-    }
-    if ($('accSavedAddress')) {
-      var addrParts = [state.user.shipping_address, state.user.city, state.user.pincode].filter(Boolean);
-      $('accSavedAddress').textContent = addrParts.length
-        ? addrParts.join(', ')
-        : 'No saved delivery address yet. Tap Edit Address to save one.';
-    }
+    if ($('accStatOrders')) $('accStatOrders').textContent = orders.length;
+    if ($('accStatSpent')) $('accStatSpent').textContent = inr(totalSpent);
+    if ($('accStatSubs')) $('accStatSubs').textContent = activeSubs.length;
+    if ($('accStatBeans')) $('accStatBeans').textContent = beans + ' Beans';
+    if ($('accStatBeansWorth')) $('accStatBeansWorth').textContent = 'Worth ₹' + beans + ' club value';
+    if ($('accProfileBeansBadge')) $('accProfileBeansBadge').textContent = beans + ' Beans';
+    if ($('accProfileBeansValue')) $('accProfileBeansValue').textContent = inr(beans) + ' Value';
 
+    if ($('profPhoneDisplay')) $('profPhoneDisplay').value = state.user.phone || '';
     if ($('profName')) $('profName').value = state.user.name === 'Coffee Enthusiast' ? '' : (state.user.name || '');
     if ($('profEmail')) $('profEmail').value = state.user.email || '';
     if ($('profAddress')) $('profAddress').value = state.user.shipping_address || '';
     if ($('profCity')) $('profCity').value = state.user.city || '';
     if ($('profPincode')) $('profPincode').value = state.user.pincode || '';
 
-    var list = $('accOrdersList');
-    if (!state.user.orders || state.user.orders.length === 0) {
-      list.innerHTML = '<p class="text-xs text-mute">No orders placed yet.</p>';
-    } else {
-      list.innerHTML = state.user.orders.map(function(ord) {
-        return `
-          <div class="p-3.5 rounded-2xl bg-bg border border-line flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-mono font-bold text-xs text-brand">${ord.id}</span>
-                <span class="text-[10px] bg-brand/10 text-brand font-bold px-2 py-0.5 rounded-full">${ord.status}</span>
-                ${ord.payment_status ? `<span class="text-[10px] bg-accent/25 text-ink font-bold px-2 py-0.5 rounded-full">${ord.payment_status}</span>` : ''}
-              </div>
-              <p class="text-xs text-ink font-medium mt-1">${ord.items}</p>
-              <p class="text-[10px] text-mute mt-0.5">${ord.date}${ord.razorpay_payment_id ? ' • Ref: ' + ord.razorpay_payment_id : ''}</p>
-            </div>
-            <span class="text-sm font-bold text-ink shrink-0">${ord.total}</span>
-          </div>
-        `;
-      }).join('');
+    renderAccountOrders(orders);
+    renderAccountSubscriptions(subs);
+    renderAccountAddresses();
+  }
+  window.renderAccountView = renderAccountView;
+
+  function renderAccountOrders(orders) {
+    var list = $('accOrdersRichList');
+    if (!list) return;
+
+    var search = (($('accOrderSearch') && $('accOrderSearch').value) || '').trim().toLowerCase();
+    var statusFlt = ($('accOrderStatusFilter') && $('accOrderStatusFilter').value) || 'all';
+
+    var filtered = orders.filter(function(ord) {
+      if (statusFlt !== 'all' && ord.status !== statusFlt) return false;
+      if (search !== '') {
+        var hay = [ord.id, ord.items, ord.city, ord.shipping_address, ord.razorpay_payment_id].join(' ').toLowerCase();
+        if (hay.indexOf(search) === -1) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="rounded-3xl border border-line bg-surface p-10 text-center text-sm text-mute"><p class="font-bold text-ink text-base">No matching orders found</p><p class="text-xs mt-1">Once you place an order, full item breakdowns, tracking progress, and printable invoices appear here.</p><a href="#series" class="inline-block mt-4 bg-brand text-brandink px-5 py-2.5 rounded-full text-xs font-bold">Explore Capsules →</a></div>';
+      return;
     }
+
+    list.innerHTML = filtered.map(function(ord) {
+      var ordItems = Array.isArray(ord.items_json) && ord.items_json.length > 0
+        ? ord.items_json
+        : [{ title: ord.items || 'Coffee Order', variant: '', qty: 1, price: ord.total_amount || 0 }];
+
+      var itemsRowsHtml = ordItems.map(function(it) {
+        var qty = Number(it.qty || 1);
+        var price = Number(it.price || 0);
+        return '<div class="py-2.5 flex items-center justify-between gap-3 text-xs">' +
+          '<div class="flex items-center gap-2.5 min-w-0">' +
+            '<span class="w-3 h-3 rounded-full shrink-0 border border-black/10" style="background:' + escHtml(it.color || '#154734') + '"></span>' +
+            '<div class="min-w-0">' +
+              '<p class="font-bold text-ink truncate">' + escHtml(it.title) + (it.isSub ? ' <span class="ml-1 bg-accent/25 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Subscribed</span>' : '') + '</p>' +
+              (it.variant ? '<p class="text-[11px] text-mute truncate">' + escHtml(it.variant) + '</p>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="text-right shrink-0">' +
+            '<p class="font-bold text-ink">' + (price > 0 ? inr(price * qty) : escHtml(ord.total)) + '</p>' +
+            '<p class="text-[10px] text-mute">Qty ' + qty + (price > 0 ? ' × ' + inr(price) : '') + '</p>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      var invoiceHref = ord.invoice_url || (ORELLI_CONFIG.endpoints.orderInvoiceBase + '/' + encodeURIComponent(ord.id) + '/invoice');
+      var canCancel = ord.can_cancel !== undefined ? !!ord.can_cancel : (ord.status === 'Processing (Express 1-2 Days)');
+
+      return '<article class="rounded-3xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">' +
+        '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">' +
+          '<div>' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="font-mono font-extrabold text-base text-brand">#' + escHtml(ord.id) + '</span>' +
+              '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand/10 text-brand">' + escHtml(ord.status) + '</span>' +
+              (ord.payment_method ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-ink">' + escHtml(String(ord.payment_method).toUpperCase()) + '</span>' : '') +
+              (ord.payment_status ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ' + (ord.payment_status === 'Paid' ? 'bg-emerald-600 text-white' : 'bg-accent/25 text-ink') + '">' + escHtml(ord.payment_status) + '</span>' : '') +
+            '</div>' +
+            '<p class="text-xs text-mute mt-1">Placed: ' + escHtml(ord.date) + (ord.razorpay_payment_id ? ' &middot; Payment Ref: <span class="font-mono">' + escHtml(ord.razorpay_payment_id) + '</span>' : '') + '</p>' +
+          '</div>' +
+          '<div class="text-left sm:text-right">' +
+            '<p class="text-xs text-mute">Order Total</p>' +
+            '<p class="text-xl font-display font-bold text-ink">' + escHtml(ord.total || inr(ord.total_amount || 0)) + '</p>' +
+          '</div>' +
+        '</div>' +
+
+        getOrderTimelineHtml(ord.status) +
+
+        '<div class="grid lg:grid-cols-12 gap-4">' +
+          '<div class="lg:col-span-7 rounded-2xl border border-line bg-bg/60 px-4 divide-y divide-line">' +
+            itemsRowsHtml +
+          '</div>' +
+          '<div class="lg:col-span-5 rounded-2xl border border-line bg-bg/60 p-4 text-xs space-y-2.5 flex flex-col justify-between">' +
+            '<div class="space-y-1">' +
+              '<p class="text-[10px] font-extrabold uppercase tracking-wider text-mute">Shipping Address</p>' +
+              '<p class="font-bold text-ink">' + escHtml(ord.customer_name || state.user.name || '') + '</p>' +
+              '<p class="text-mute leading-snug">' + escHtml([ord.shipping_address, ord.city, ord.pincode].filter(Boolean).join(', ') || [state.user.shipping_address, state.user.city, state.user.pincode].filter(Boolean).join(', ')) + '</p>' +
+              (ord.customer_phone ? '<p class="text-mute">Phone: ' + escHtml(ord.customer_phone) + '</p>' : '') +
+            '</div>' +
+            '<div class="border-t border-line pt-2 space-y-1">' +
+              (ord.subtotal !== undefined ? '<div class="flex justify-between text-mute"><span>Subtotal</span><span class="font-bold text-ink">' + inr(ord.subtotal) + '</span></div>' : '') +
+              (ord.discount_amount > 0 ? '<div class="flex justify-between text-brand font-bold"><span>Discount' + (ord.coupon_code ? ' (' + escHtml(ord.coupon_code) + ')' : '') + '</span><span>−' + inr(ord.discount_amount) + '</span></div>' : '') +
+              (ord.shipping_fee !== undefined ? '<div class="flex justify-between text-mute"><span>Express Shipping</span><span class="font-bold text-ink">' + (ord.shipping_fee === 0 ? 'FREE' : inr(ord.shipping_fee)) + '</span></div>' : '') +
+              '<div class="flex justify-between font-extrabold text-ink border-t border-line pt-1"><span>Paid / Payable</span><span>' + escHtml(ord.total || inr(ord.total_amount || 0)) + '</span></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">' +
+          '<div class="flex flex-wrap gap-2">' +
+            '<a href="' + invoiceHref + '" target="_blank" class="inline-flex items-center gap-1.5 border border-line bg-bg hover:border-brand text-ink px-4 py-2 rounded-full text-xs font-bold transition">📄 View / Print Invoice</a>' +
+            '<button type="button" onclick="window.reorderFromAccount(\'' + escHtml(ord.id) + '\')" class="inline-flex items-center gap-1.5 bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold shadow-xs hover:opacity-95 transition">🔄 Buy Again</button>' +
+          '</div>' +
+          (canCancel ? '<button type="button" onclick="window.cancelCustomerOrder(\'' + escHtml(ord.id) + '\')" class="text-xs font-bold text-brandred hover:underline px-3 py-1.5">✕ Cancel Order</button>' : '') +
+        '</div>' +
+      '</article>';
+    }).join('');
   }
 
-  window.toggleProfileEdit = function(forceState) {
-    var form = $('accProfileForm');
-    var disp = $('accSavedDisplay');
-    if (!form || !disp) return;
-    var showForm = forceState !== undefined ? forceState : form.classList.contains('hidden');
-    form.classList.toggle('hidden', !showForm);
-    disp.classList.toggle('hidden', showForm);
+  function renderAccountSubscriptions(subs) {
+    var list = $('accSubsList');
+    if (!list) return;
+
+    if (!subs || subs.length === 0) {
+      list.innerHTML = '<div class="rounded-3xl border border-line bg-surface p-10 text-center text-sm text-mute"><p class="font-bold text-ink text-base">No active capsule subscriptions yet</p><p class="text-xs mt-1">Select "Subscribe &amp; Save ' + ORELLI_CONFIG.subDiscountPct + '%" on any blend or custom pack to set automatic recurring deliveries.</p><a href="#series" class="inline-block mt-4 bg-brand text-brandink px-5 py-2.5 rounded-full text-xs font-bold">Explore Subscriptions →</a></div>';
+      return;
+    }
+
+    var freqs = getAvailableSubFreqs();
+    list.innerHTML = subs.map(function(sub) {
+      var st = sub.status || 'Active';
+      var badgeCls = st === 'Active' ? 'bg-emerald-600 text-white' : (st === 'Paused' ? 'bg-accent/30 text-ink' : 'bg-brandred/15 text-brandred');
+      var freqOptions = freqs.map(function(f) {
+        return '<option value="' + escHtml(f) + '"' + (f === sub.frequency ? ' selected' : '') + '>' + escHtml(f) + '</option>';
+      }).join('');
+
+      return '<div class="rounded-2xl border border-line bg-surface p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">' +
+        '<div class="flex items-start gap-3.5 min-w-0">' +
+          '<div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold shrink-0 shadow-xs" style="background:' + escHtml(sub.color || '#154734') + '">☕</div>' +
+          '<div class="min-w-0">' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<h3 class="font-bold text-sm text-ink">' + escHtml(sub.title) + '</h3>' +
+              '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ' + badgeCls + '">' + escHtml(st) + '</span>' +
+              '<span class="text-[10px] font-bold text-mute font-mono">From #' + escHtml(sub.source_order || '') + '</span>' +
+            '</div>' +
+            '<p class="text-xs text-mute mt-0.5">' + escHtml(sub.variant) + '</p>' +
+            '<p class="text-xs font-bold text-brand mt-1">Qty: ' + (sub.qty || 1) + ' &times; ' + inr(sub.price || 499) + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
+          '<select onchange="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { frequency: this.value })" class="rounded-xl border border-line bg-bg px-3 py-1.5 text-xs font-bold text-ink">' + freqOptions + '</select>' +
+          (st === 'Active'
+            ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Paused\' })" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold">Pause</button>'
+            : (st === 'Paused'
+              ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Active\' })" class="bg-brand text-brandink px-3.5 py-1.5 rounded-full text-xs font-bold">Resume</button>'
+              : '')) +
+          (st !== 'Cancelled' ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Cancelled\' })" class="text-xs font-bold text-brandred hover:underline px-2 py-1">Cancel</button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderAccountAddresses() {
+    var grid = $('accAddressGrid');
+    if (!grid || !state.user) return;
+    var addrs = Array.isArray(state.user.addresses) ? state.user.addresses : [];
+
+    if (addrs.length === 0) {
+      grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 rounded-2xl border border-dashed border-line bg-surface p-8 text-center text-xs text-mute">No delivery addresses saved yet. Tap <strong>+ Add New Address</strong> above to save your Home or Office address.</div>';
+      return;
+    }
+
+    grid.innerHTML = addrs.map(function(addr) {
+      return '<div class="rounded-2xl border ' + (addr.is_default ? 'border-brand ring-1 ring-brand/20 bg-surface' : 'border-line bg-surface') + ' p-4 flex flex-col justify-between gap-3 shadow-2xs">' +
+        '<div class="space-y-1 text-xs">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="font-extrabold uppercase tracking-wider text-[10px] px-2.5 py-0.5 rounded-full bg-bg border border-line text-ink">' + escHtml(addr.label || 'Home') + '</span>' +
+            (addr.is_default ? '<span class="text-[10px] font-extrabold text-brand bg-brand/10 px-2 py-0.5 rounded-full">✓ Default</span>' : '') +
+          '</div>' +
+          '<p class="font-bold text-sm text-ink pt-1">' + escHtml(addr.name) + '</p>' +
+          '<p class="text-mute leading-relaxed">' + escHtml(addr.address_line) + (addr.landmark ? ', Near ' + escHtml(addr.landmark) : '') + '</p>' +
+          '<p class="text-ink font-medium">' + escHtml(addr.city) + ' &ndash; ' + escHtml(addr.pincode) + '</p>' +
+          '<p class="text-mute">Phone: ' + escHtml(addr.phone) + '</p>' +
+        '</div>' +
+        '<div class="flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">' +
+          '<div class="flex gap-3">' +
+            '<button type="button" onclick="window.openAddressForm(\'' + escHtml(addr.id) + '\')" class="font-bold text-brand hover:underline">Edit</button>' +
+            (!addr.is_default ? '<button type="button" onclick="window.setDefaultAddress(\'' + escHtml(addr.id) + '\')" class="font-bold text-ink hover:underline">Set Default</button>' : '') +
+          '</div>' +
+          '<button type="button" onclick="window.deleteSavedAddress(\'' + escHtml(addr.id) + '\')" class="font-bold text-brandred hover:underline">Delete</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  window.openAddressForm = function(addrId) {
+    var form = $('accAddressForm');
+    if (!form) return;
+    var existing = (state.user && Array.isArray(state.user.addresses) && addrId)
+      ? state.user.addresses.find(function(a) { return a.id === addrId; })
+      : null;
+
+    $('addrFormTitle').textContent = existing ? 'Edit Delivery Address' : 'Add New Delivery Address';
+    $('addrEditId').value = existing ? existing.id : '';
+    $('addrLabel').value = existing ? (existing.label || 'Home') : 'Home';
+    $('addrName').value = existing ? (existing.name || '') : (state.user && state.user.name !== 'Coffee Enthusiast' ? state.user.name : '');
+    $('addrPhone').value = existing ? (existing.phone || '') : ((state.user && state.user.phone) || '');
+    $('addrLine').value = existing ? (existing.address_line || '') : '';
+    $('addrLandmark').value = existing ? (existing.landmark || '') : '';
+    $('addrCity').value = existing ? (existing.city || '') : '';
+    $('addrPin').value = existing ? (existing.pincode || '') : '';
+    $('addrDefault').checked = existing ? !!existing.is_default : (!(state.user && state.user.addresses && state.user.addresses.length));
+
+    form.classList.remove('hidden');
+    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
+  window.closeAddressForm = function() {
+    if ($('accAddressForm')) $('accAddressForm').classList.add('hidden');
+  };
+
+  window.saveAddressBookEntry = function(e) {
+    e.preventDefault();
+    postJson(ORELLI_CONFIG.endpoints.authAddressesSave, {
+      id: $('addrEditId').value || null,
+      label: $('addrLabel').value,
+      name: $('addrName').value.trim(),
+      phone: $('addrPhone').value.trim(),
+      address_line: $('addrLine').value.trim(),
+      landmark: $('addrLandmark').value.trim(),
+      city: $('addrCity').value.trim(),
+      pincode: $('addrPin').value.trim(),
+      is_default: $('addrDefault').checked
+    }).then(function(res) {
+      if (res.ok && res.data && res.data.customer) {
+        state.user = Object.assign({}, res.data.customer, { orders: (state.user && state.user.orders) || [] });
+        saveAuth();
+        window.closeAddressForm();
+        renderAccountView();
+        showToast('✓ Delivery address saved!');
+      } else {
+        showToast('Could not save address. Please check fields.');
+      }
+    });
+  };
+
+  window.setDefaultAddress = function(addrId) {
+    var existing = (state.user && Array.isArray(state.user.addresses))
+      ? state.user.addresses.find(function(a) { return a.id === addrId; })
+      : null;
+    if (!existing) return;
+    postJson(ORELLI_CONFIG.endpoints.authAddressesSave, Object.assign({}, existing, { is_default: true }))
+      .then(function(res) {
+        if (res.ok && res.data && res.data.customer) {
+          state.user = Object.assign({}, res.data.customer, { orders: (state.user && state.user.orders) || [] });
+          saveAuth();
+          renderAccountView();
+          showToast('✓ Default address updated!');
+        }
+      });
+  };
+
+  window.deleteSavedAddress = function(addrId) {
+    if (!confirm('Remove this saved address?')) return;
+    fetch(ORELLI_CONFIG.endpoints.authAddressesDeleteBase + '/' + encodeURIComponent(addrId), {
+      method: 'DELETE',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': ORELLI_CONFIG.csrf
+      }
+    }).then(function(r) { return r.json(); }).then(function(data) {
+      if (data && data.ok && data.customer) {
+        state.user = Object.assign({}, data.customer, { orders: (state.user && state.user.orders) || [] });
+        saveAuth();
+        renderAccountView();
+        showToast('Address removed.');
+      }
+    });
+  };
+
+  window.updateCustomerSub = function(subId, changes) {
+    postJson(ORELLI_CONFIG.endpoints.authSubscriptions, Object.assign({ id: subId }, changes))
+      .then(function(res) {
+        if (res.ok && res.data && res.data.customer) {
+          state.user = Object.assign({}, res.data.customer, { orders: (state.user && state.user.orders) || [] });
+          saveAuth();
+          renderAccountView();
+          showToast('✓ Subscription updated!');
+        }
+      });
+  };
+
+  window.reorderFromAccount = function(orderNum) {
+    if (!state.user || !Array.isArray(state.user.orders)) return;
+    var ord = state.user.orders.find(function(o) { return o.id === orderNum; });
+    if (!ord || !Array.isArray(ord.items_json) || ord.items_json.length === 0) return;
+
+    ord.items_json.forEach(function(it, idx) {
+      addItemToCart({
+        id: 'reorder-' + slugifyFreq(it.title) + '-' + Date.now() + '-' + idx,
+        title: it.title,
+        variant: it.variant || '10 pods',
+        price: Number(it.price || 499),
+        qty: Number(it.qty || 1),
+        color: it.color || '#154734',
+        isSub: !!it.isSub,
+        subFreq: it.subFreq || null
+      });
+    });
+    showToast('✓ Items added back to your cart!');
+    window.openCart();
+  };
+
+  window.cancelCustomerOrder = function(orderNum) {
+    if (!confirm('Cancel Order #' + orderNum + '?')) return;
+    postJson(ORELLI_CONFIG.endpoints.authOrderCancelBase + '/' + encodeURIComponent(orderNum) + '/cancel', {})
+      .then(function(res) {
+        if (res.ok && res.data && res.data.ok) {
+          state.user.orders = res.data.orders || state.user.orders;
+          saveAuth();
+          renderAccountView();
+          showToast('Order #' + orderNum + ' cancelled.');
+        } else {
+          showToast((res.data && res.data.message) || 'Could not cancel order.');
+        }
+      });
   };
 
   window.saveCustomerProfile = function(e) {
@@ -2652,11 +3206,10 @@ body {
       if (res.ok && res.data && res.data.customer) {
         state.user = Object.assign({}, res.data.customer, { orders: (state.user && state.user.orders) || [] });
         saveAuth();
-        window.toggleProfileEdit(false);
-        renderAccountModal();
-        showToast('✓ Delivery profile updated!');
+        renderAccountView();
+        showToast('✓ Profile & default address saved!');
       } else {
-        showToast('Please verify your address fields.');
+        showToast('Please verify your profile fields.');
       }
     });
   };
@@ -2665,7 +3218,10 @@ body {
     postJson(ORELLI_CONFIG.endpoints.authLogout, {}).catch(function() {});
     state.user = null;
     saveAuth();
-    window.closeModal('accountModal');
+    renderAccountView();
+    if (location.hash === '#account') {
+      location.hash = '';
+    }
     showToast('Logged out successfully.');
   };
 
@@ -3000,11 +3556,39 @@ body {
       if ($('custAddress') && state.user.shipping_address && !$('custAddress').value) $('custAddress').value = state.user.shipping_address;
       if ($('custCity') && state.user.city && !$('custCity').value) $('custCity').value = state.user.city;
       if ($('custPin') && state.user.pincode && !$('custPin').value) $('custPin').value = state.user.pincode;
+
+      var savedWrap = $('checkoutSavedWrap');
+      var savedPills = $('checkoutSavedPills');
+      var addrs = Array.isArray(state.user.addresses) ? state.user.addresses : [];
+      if (savedWrap && savedPills) {
+        if (addrs.length > 0) {
+          savedWrap.classList.remove('hidden');
+          savedPills.innerHTML = addrs.map(function(a) {
+            return '<button type="button" onclick="window.fillCheckoutAddress(\'' + escHtml(a.id) + '\')" class="px-3 py-1.5 rounded-full border border-line bg-bg hover:border-brand text-[11px] font-bold text-ink transition">' +
+              '📍 ' + escHtml(a.label || 'Address') + ' (' + escHtml(a.city) + ')' +
+            '</button>';
+          }).join('');
+        } else {
+          savedWrap.classList.add('hidden');
+        }
+      }
     }
     window.openModal('checkoutModal');
   };
 
-  function finalizeOrderSuccess(orderId, total, name, city, phone, email, address, pin, statusText, payStatus, rzpPayId) {
+  window.fillCheckoutAddress = function(addrId) {
+    if (!state.user || !Array.isArray(state.user.addresses)) return;
+    var a = state.user.addresses.find(function(x) { return x.id === addrId; });
+    if (!a) return;
+    if ($('custName') && a.name) $('custName').value = a.name;
+    if ($('custPhone') && a.phone) $('custPhone').value = String(a.phone).replace('+91 ', '');
+    if ($('custAddress') && a.address_line) $('custAddress').value = a.address_line;
+    if ($('custCity') && a.city) $('custCity').value = a.city;
+    if ($('custPin') && a.pincode) $('custPin').value = a.pincode;
+    showToast('✓ Filled ' + (a.label || 'Saved') + ' address');
+  };
+
+  function finalizeOrderSuccess(orderId, total, name, city, phone, email, address, pin, statusText, payStatus, rzpPayId, fullOrder) {
     if (!state.user) {
       state.user = {
         phone: '+91 ' + phone.replace(/[^0-9]/g, '').slice(-10),
@@ -3015,6 +3599,8 @@ body {
         pincode: pin,
         beans_balance: 160,
         member_since: 'Today',
+        addresses: [],
+        subscriptions: [],
         orders: []
       };
     } else {
@@ -3027,16 +3613,25 @@ body {
     }
     var itemsDesc = state.cart.map(function(i) { return i.qty + ' × ' + i.title; }).join(', ');
     state.user.orders = state.user.orders || [];
-    state.user.orders.unshift({
+    var orderRecord = fullOrder || {
       id: orderId,
       date: 'Today',
       items: itemsDesc,
+      items_json: state.cart.slice(),
+      shipping_address: address,
+      city: city,
+      pincode: pin,
+      customer_name: name,
+      customer_phone: phone,
       total: total,
       status: statusText || 'Processing (Express 1-2 Days)',
       payment_status: payStatus || '',
-      razorpay_payment_id: rzpPayId || null
-    });
+      razorpay_payment_id: rzpPayId || null,
+      can_cancel: true
+    };
+    state.user.orders.unshift(orderRecord);
     saveAuth();
+    fetchCustomerAccountState();
 
     window.closeModal('checkoutModal');
     $('confOrderId').textContent = orderId;
@@ -3078,7 +3673,8 @@ body {
               ctx.name, ctx.city, ctx.phone, ctx.email, ctx.address, ctx.pin,
               verifyRes.data.status,
               verifyRes.data.payment_status,
-              verifyRes.data.razorpay_payment_id
+              verifyRes.data.razorpay_payment_id,
+              verifyRes.data.order || null
             );
           } else {
             showToast((verifyRes.data && verifyRes.data.message) || 'Payment signature verification failed.');
@@ -3126,7 +3722,9 @@ body {
           variant: i.variant || '',
           price: Math.round(i.price),
           qty: i.qty,
-          isSub: !!i.isSub
+          color: i.color || '#154734',
+          isSub: !!i.isSub,
+          subFreq: i.subFreq || null
         };
       })
     }).then(function(res) {
@@ -3149,7 +3747,8 @@ body {
         name, city, phone, email, address, pin,
         res.data.status || 'Processing (Express 1-2 Days)',
         res.data.payment_status || payMethod,
-        null
+        null,
+        res.data.order || null
       );
     }).catch(function() {
       showToast('Could not submit order. Please verify fields.');
@@ -3158,7 +3757,6 @@ body {
 
   window.closeSuccessModal = function() {
     window.closeModal('orderSuccessModal');
-    location.hash = '';
   };
 
   window.handleBusinessQuote = function(e) {
@@ -4068,7 +4666,7 @@ body {
 
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
-      ['checkoutModal', 'orderSuccessModal', 'businessModal', 'faqModal', 'authModal', 'accountModal', 'quizModal'].forEach(window.closeModal);
+      ['checkoutModal', 'orderSuccessModal', 'businessModal', 'faqModal', 'authModal', 'quizModal'].forEach(window.closeModal);
       window.closeCart();
       window.closeMobileMenu();
     }
@@ -4546,6 +5144,7 @@ body {
     var showFaqs = (h === '#faqs');
     var showTerms = (h === '#terms');
     var showPrivacy = (h === '#privacy');
+    var showAccount = (h === '#account');
     var showQuiz = (h === '#quiz');
 
     if (showQuiz) {
@@ -4553,7 +5152,7 @@ body {
       return;
     }
 
-    var isPage = showProduct || showBuilder || showContact || showFaqs || showTerms || showPrivacy;
+    var isPage = showProduct || showBuilder || showContact || showFaqs || showTerms || showPrivacy || showAccount;
     $('homeView').hidden = isPage;
     $('productView').hidden = !showProduct;
     $('builderView').hidden = !showBuilder;
@@ -4561,8 +5160,13 @@ body {
     if ($('faqsView')) $('faqsView').hidden = !showFaqs;
     if ($('termsView')) $('termsView').hidden = !showTerms;
     if ($('privacyView')) $('privacyView').hidden = !showPrivacy;
+    if ($('accountView')) $('accountView').hidden = !showAccount;
 
     if (showContact || showFaqs || showTerms || showPrivacy) {
+      window.scrollTo(0, 0);
+    } else if (showAccount) {
+      renderAccountView();
+      if (state.user) fetchCustomerAccountState();
       window.scrollTo(0, 0);
     } else if (showBuilder) {
       renderBuilderView();

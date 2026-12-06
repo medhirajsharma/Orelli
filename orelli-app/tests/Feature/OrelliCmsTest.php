@@ -526,4 +526,94 @@ class OrelliCmsTest extends TestCase
         $this->actingAs($user)->get(route('admin.coupons', ['search' => 'WELCOME', 'per_page' => 10]))->assertOk();
         $this->actingAs($user)->get(route('admin.quiz', ['search' => 'q1', 'per_page' => 10]))->assertOk();
     }
+
+    public function test_customer_account_orders_invoice_subscriptions_and_address_book(): void
+    {
+        $this->seed(OrelliDataSeeder::class);
+
+        $otpSend = $this->postJson(route('storefront.auth.send'), ['phone' => '9795164872'])->assertOk();
+        $code = (string) $otpSend->json('demo_otp');
+
+        $this->postJson(route('storefront.auth.verify'), [
+            'phone' => '9795164872',
+            'otp' => $code,
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        // Place an order containing a subscription item as an authenticated customer
+        $orderResp = $this->postJson(route('storefront.orders'), [
+            'customer_name' => 'Dhiraj Sharma',
+            'customer_phone' => '9795164872',
+            'customer_email' => 'dhiraj@example.com',
+            'shipping_address' => 'Mugalpura Markinganj',
+            'city' => 'Ghazipur',
+            'pincode' => '233001',
+            'payment_method' => 'COD',
+            'items' => [
+                [
+                    'title' => 'Lisboa Glaze',
+                    'variant' => '10 pods (6/13 Intensity) (Every 4 weeks • 10% Off)',
+                    'price' => 449,
+                    'qty' => 2,
+                    'isSub' => true,
+                    'subFreq' => 'Every 4 weeks',
+                ],
+            ],
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $orderNumber = (string) $orderResp->json('order_number');
+        $this->assertNotEmpty($orderNumber);
+
+        // Customer ME endpoint returns full order details, address book, and hydrated subscription
+        $me = $this->getJson(route('storefront.auth.me'))
+            ->assertOk()
+            ->assertJsonPath('orders.0.id', $orderNumber)
+            ->assertJsonPath('orders.0.city', 'Ghazipur')
+            ->assertJsonPath('orders.0.can_cancel', true);
+
+        $subId = (string) $me->json('customer.subscriptions.0.id');
+        $this->assertNotEmpty($subId);
+
+        // Save secondary Office address
+        $this->postJson(route('storefront.auth.addresses.save'), [
+            'label' => 'Office',
+            'name' => 'Dhiraj Sharma',
+            'phone' => '9795164872',
+            'address_line' => 'Bandra Kurla Complex',
+            'city' => 'Mumbai',
+            'pincode' => '400051',
+            'is_default' => false,
+        ])->assertOk()->assertJsonCount(2, 'customer.addresses');
+
+        // Pause & update frequency on subscription
+        $this->postJson(route('storefront.auth.subscriptions.update'), [
+            'id' => $subId,
+            'status' => 'Paused',
+            'frequency' => 'Every 2 weeks',
+        ])
+            ->assertOk()
+            ->assertJsonPath('customer.subscriptions.0.status', 'Paused')
+            ->assertJsonPath('customer.subscriptions.0.frequency', 'Every 2 weeks');
+
+        // Customer can view printable invoice scoped strictly to their own storefront account
+        $this->get(route('storefront.orders.invoice', ['orderNumber' => $orderNumber]))
+            ->assertOk()
+            ->assertSee('INV-'.$orderNumber)
+            ->assertSee('Dhiraj Sharma')
+            ->assertSee('Lisboa Glaze')
+            ->assertSee('Back to My Account');
+
+        // Another guest/unauthenticated session cannot view customer's invoice
+        $this->postJson(route('storefront.auth.logout'))->assertOk();
+        $this->get(route('storefront.orders.invoice', ['orderNumber' => $orderNumber]))->assertForbidden();
+
+        // Re-auth and verify Customer can cancel Processing order
+        $otp2 = (string) $this->postJson(route('storefront.auth.send'), ['phone' => '9795164872'])->json('demo_otp');
+        $this->postJson(route('storefront.auth.verify'), ['phone' => '9795164872', 'otp' => $otp2])->assertOk();
+
+        $this->postJson(route('storefront.auth.orders.cancel', ['orderNumber' => $orderNumber]), [
+            'reason' => 'Changed delivery city',
+        ])
+            ->assertOk()
+            ->assertJsonPath('orders.0.status', 'Cancelled');
+    }
 }

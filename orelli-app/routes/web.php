@@ -29,6 +29,11 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/auth/verify-otp', [CustomerAuthController::class, 'verifyOtp'])->name('auth.verify');
     Route::get('/auth/me', [CustomerAuthController::class, 'me'])->name('auth.me');
     Route::post('/auth/profile', [CustomerAuthController::class, 'updateProfile'])->name('auth.profile');
+    Route::post('/auth/addresses', [CustomerAuthController::class, 'saveAddress'])->name('auth.addresses.save');
+    Route::delete('/auth/addresses/{addressId}', [CustomerAuthController::class, 'deleteAddress'])->name('auth.addresses.delete');
+    Route::post('/auth/subscriptions', [CustomerAuthController::class, 'updateSubscription'])->name('auth.subscriptions.update');
+    Route::post('/auth/orders/{orderNumber}/cancel', [CustomerAuthController::class, 'cancelOrder'])->name('auth.orders.cancel');
+    Route::get('/orders/{orderNumber}/invoice', [CustomerAuthController::class, 'invoice'])->name('orders.invoice');
     Route::post('/auth/cart', [CustomerAuthController::class, 'syncCart'])->name('auth.cart');
     Route::post('/auth/logout', [CustomerAuthController::class, 'logout'])->name('auth.logout');
 });

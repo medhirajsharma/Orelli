@@ -211,7 +211,7 @@
 @endphp
 
 <div class="toolbar">
-  <a href="{{ route('admin.orders') }}" class="btn">&larr; Back to Orders</a>
+  <a href="{{ $backUrl ?? route('admin.orders') }}" class="btn">&larr; {{ $backLabel ?? 'Back to Orders' }}</a>
   <div style="display:flex;gap:10px;">
     <button type="button" onclick="window.print()" class="btn btn-primary">Print / Save PDF Invoice</button>
   </div>

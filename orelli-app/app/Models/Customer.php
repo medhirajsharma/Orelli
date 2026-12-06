@@ -14,6 +14,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $shipping_address
  * @property string|null $city
  * @property string|null $pincode
+ * @property array<int, array<string, mixed>>|null $addresses_json
+ * @property array<int, array<string, mixed>>|null $subscriptions_json
  * @property int $beans_balance
  * @property array<int, array<string, mixed>>|null $cart_json
  * @property string|null $otp_code
@@ -31,6 +33,8 @@ class Customer extends Model
         'shipping_address',
         'city',
         'pincode',
+        'addresses_json',
+        'subscriptions_json',
         'beans_balance',
         'cart_json',
         'otp_code',
@@ -50,6 +54,8 @@ class Customer extends Model
         return [
             'beans_balance' => 'integer',
             'cart_json' => 'array',
+            'addresses_json' => 'array',
+            'subscriptions_json' => 'array',
             'otp_expires_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
@@ -61,6 +67,33 @@ class Customer extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function resolvedAddresses(): array
+    {
+        $saved = is_array($this->addresses_json) ? $this->addresses_json : [];
+        if ($saved !== []) {
+            return array_values($saved);
+        }
+
+        if ($this->shipping_address) {
+            return [[
+                'id' => 'primary-home',
+                'label' => 'Home',
+                'name' => $this->name ?: 'Coffee Enthusiast',
+                'phone' => '+91 '.$this->phone,
+                'address_line' => $this->shipping_address,
+                'landmark' => '',
+                'city' => $this->city ?? '',
+                'pincode' => $this->pincode ?? '',
+                'is_default' => true,
+            ]];
+        }
+
+        return [];
     }
 
     /**
@@ -77,6 +110,8 @@ class Customer extends Model
             'shipping_address' => $this->shipping_address ?? '',
             'city' => $this->city ?? '',
             'pincode' => $this->pincode ?? '',
+            'addresses' => $this->resolvedAddresses(),
+            'subscriptions' => is_array($this->subscriptions_json) ? array_values($this->subscriptions_json) : [],
             'beans_balance' => $this->beans_balance,
             'member_since' => $this->created_at?->format('M Y') ?? 'Now',
         ];
