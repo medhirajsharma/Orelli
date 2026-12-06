@@ -243,20 +243,28 @@ class StorefrontController extends Controller
             ], 422);
         }
 
-        if ($subtotal > 0 && $subtotal < $coupon->min_order_amount) {
+        if ($error = $coupon->validationError($subtotal)) {
             return response()->json([
                 'valid' => false,
-                'message' => 'Minimum order of ₹'.number_format($coupon->min_order_amount).' required for '.$coupon->code.'.',
+                'message' => $error,
             ], 422);
         }
+
+        $discountAmount = $coupon->calculateDiscount($subtotal);
+        $label = $coupon->discount_type === 'fixed'
+            ? '₹'.number_format($coupon->discount_percent).' OFF'
+            : $coupon->discount_percent.'% OFF'.($coupon->max_discount_amount ? ' up to ₹'.number_format($coupon->max_discount_amount) : '');
 
         return response()->json([
             'valid' => true,
             'cleared' => false,
             'code' => $coupon->code,
-            'discount_rate' => $coupon->discount_percent / 100,
+            'discount_type' => $coupon->discount_type,
+            'discount_rate' => $coupon->discount_type === 'percent' ? ($coupon->discount_percent / 100) : 0,
             'discount_percent' => $coupon->discount_percent,
-            'message' => '✓ '.$coupon->code.' applied ('.$coupon->discount_percent.'% OFF)',
+            'max_discount_amount' => $coupon->max_discount_amount,
+            'discount_amount' => $discountAmount,
+            'message' => '✓ '.$coupon->code.' applied ('.$label.')',
         ]);
     }
 
@@ -331,9 +339,10 @@ class StorefrontController extends Controller
                 ->whereRaw('UPPER(code) = ?', [strtoupper(trim($validated['coupon_code']))])
                 ->where('is_active', true)
                 ->first();
-            if ($coupon && $subtotal >= $coupon->min_order_amount) {
+            if ($coupon && $coupon->validationError($subtotal) === null) {
                 $appliedCode = $coupon->code;
-                $discountAmount = (int) round($subtotal * ($coupon->discount_percent / 100));
+                $discountAmount = $coupon->calculateDiscount($subtotal);
+                $coupon->increment('used_count');
             }
         }
 

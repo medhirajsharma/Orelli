@@ -2601,6 +2601,9 @@ body {
     cart: [],
     discountCode: null,
     discountRate: 0,
+    discountType: 'percent',
+    discountFixed: 0,
+    maxDiscount: 0,
     user: null
   };
   window.state = state;
@@ -3760,7 +3763,7 @@ body {
     }
 
     var subtotal = state.cart.reduce(function(sum, it) { return sum + (it.price * it.qty); }, 0);
-    var discount = Math.round(subtotal * state.discountRate);
+    var discount = calcCartDiscount(subtotal);
     var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin || subtotal === 0) ? 0 : ORELLI_CONFIG.stdShipFee;
     var total = Math.max(0, subtotal - discount + shipping);
 
@@ -3826,6 +3829,18 @@ body {
 
   $('cartBtn').addEventListener('click', window.openCart);
 
+  function calcCartDiscount(subtotal) {
+    if (subtotal <= 0) return 0;
+    if (state.discountType === 'fixed') {
+      return Math.min(subtotal, Math.max(0, Number(state.discountFixed) || 0));
+    }
+    var d = Math.round(subtotal * (Number(state.discountRate) || 0));
+    if (state.maxDiscount && Number(state.maxDiscount) > 0) {
+      d = Math.min(d, Number(state.maxDiscount));
+    }
+    return Math.min(subtotal, Math.max(0, d));
+  }
+
   window.applyCoupon = function() {
     var code = $('couponInput').value.trim().toUpperCase();
     var msg = $('couponMsg');
@@ -3836,12 +3851,18 @@ body {
           if (res.data.cleared) {
             state.discountCode = null;
             state.discountRate = 0;
+            state.discountType = 'percent';
+            state.discountFixed = 0;
+            state.maxDiscount = 0;
             try { localStorage.removeItem('orelli_coupon'); } catch(e) {}
             msg.textContent = '';
             msg.className = 'text-[11px] font-bold hidden';
           } else {
             state.discountCode = res.data.code;
-            state.discountRate = res.data.discount_rate;
+            state.discountType = res.data.discount_type || 'percent';
+            state.discountRate = res.data.discount_rate || 0;
+            state.discountFixed = state.discountType === 'fixed' ? (Number(res.data.discount_percent) || 0) : 0;
+            state.maxDiscount = Number(res.data.max_discount_amount) || 0;
             msg.textContent = res.data.message;
             msg.className = 'text-[11px] font-bold text-brand block mt-1';
           }
@@ -3864,7 +3885,7 @@ body {
       lines.push('• ' + it.qty + 'x ' + it.title + ' (' + it.variant + ') - ' + inr(it.price * it.qty));
       subtotal += it.price * it.qty;
     });
-    var discount = Math.round(subtotal * state.discountRate);
+    var discount = calcCartDiscount(subtotal);
     var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin) ? 0 : ORELLI_CONFIG.stdShipFee;
     var total = subtotal - discount + shipping;
 
@@ -3885,7 +3906,7 @@ body {
     }
     window.closeCart();
     var subtotal = state.cart.reduce(function(s, i) { return s + (i.price * i.qty); }, 0);
-    var discount = Math.round(subtotal * state.discountRate);
+    var discount = calcCartDiscount(subtotal);
     var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin) ? 0 : ORELLI_CONFIG.stdShipFee;
     var total = subtotal - discount + shipping;
     window._checkoutBaseTotal = total;

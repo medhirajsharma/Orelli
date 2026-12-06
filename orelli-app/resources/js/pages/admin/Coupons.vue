@@ -30,8 +30,13 @@ import { destroy, store, update } from '@/routes/admin/coupons';
 type CouponRow = {
     id: number;
     code: string;
+    discount_type: 'percent' | 'fixed';
     discount_percent: number;
+    max_discount_amount: number | null;
     min_order_amount: number;
+    usage_limit: number | null;
+    used_count: number;
+    expires_at: string | null;
     description: string | null;
     is_active: boolean;
 };
@@ -94,8 +99,12 @@ const editingId = ref<number | null>(null);
 
 const form = useForm({
     code: '',
+    discount_type: 'percent' as 'percent' | 'fixed',
     discount_percent: 10,
+    max_discount_amount: null as number | null,
     min_order_amount: 0,
+    usage_limit: null as number | null,
+    expires_at: '',
     description: '',
     is_active: true,
 });
@@ -103,14 +112,22 @@ const form = useForm({
 function openCreate(): void {
     editingId.value = null;
     form.reset();
+    form.discount_type = 'percent';
+    form.max_discount_amount = null;
+    form.usage_limit = null;
+    form.expires_at = '';
     modalOpen.value = true;
 }
 
 function openEdit(c: CouponRow): void {
     editingId.value = c.id;
     form.code = c.code;
+    form.discount_type = c.discount_type || 'percent';
     form.discount_percent = c.discount_percent;
+    form.max_discount_amount = c.max_discount_amount;
     form.min_order_amount = c.min_order_amount;
+    form.usage_limit = c.usage_limit;
+    form.expires_at = c.expires_at ? c.expires_at.slice(0, 10) : '';
     form.description = c.description ?? '';
     form.is_active = c.is_active;
     modalOpen.value = true;
@@ -121,8 +138,12 @@ function quickToggleActive(c: CouponRow): void {
         update.url(c.id),
         {
             code: c.code,
+            discount_type: c.discount_type || 'percent',
             discount_percent: c.discount_percent,
+            max_discount_amount: c.max_discount_amount,
             min_order_amount: c.min_order_amount,
+            usage_limit: c.usage_limit,
+            expires_at: c.expires_at ? c.expires_at.slice(0, 10) : null,
             description: c.description ?? '',
             is_active: !c.is_active,
         },
@@ -223,6 +244,8 @@ function removeCoupon(c: CouponRow): void {
                                 <th class="px-3 py-3">Code</th>
                                 <th class="px-3 py-3">Discount</th>
                                 <th class="px-3 py-3">Min Order</th>
+                                <th class="px-3 py-3">Usage</th>
+                                <th class="px-3 py-3">Expires</th>
                                 <th class="px-3 py-3">Description</th>
                                 <th class="px-3 py-3">Status</th>
                                 <th class="px-3 py-3 text-right">Actions</th>
@@ -231,7 +254,7 @@ function removeCoupon(c: CouponRow): void {
                         <tbody class="divide-y">
                             <tr v-if="coupons.data.length === 0">
                                 <td
-                                    colspan="6"
+                                    colspan="8"
                                     class="py-10 text-center text-sm text-muted-foreground"
                                 >
                                     No coupons matched this filter.
@@ -246,13 +269,35 @@ function removeCoupon(c: CouponRow): void {
                                     {{ c.code }}
                                 </td>
                                 <td class="px-3 py-3 font-semibold">
-                                    {{ c.discount_percent }}% OFF
+                                    <span v-if="c.discount_type === 'fixed'">
+                                        ₹{{ c.discount_percent }} OFF
+                                    </span>
+                                    <span v-else>
+                                        {{ c.discount_percent }}% OFF
+                                        <span
+                                            v-if="c.max_discount_amount"
+                                            class="block text-xs font-normal text-muted-foreground"
+                                        >
+                                            up to ₹{{ c.max_discount_amount }}
+                                        </span>
+                                    </span>
                                 </td>
                                 <td class="px-3 py-3">
                                     {{
                                         c.min_order_amount > 0
                                             ? '₹' + c.min_order_amount
                                             : 'No minimum'
+                                    }}
+                                </td>
+                                <td class="px-3 py-3 text-xs text-muted-foreground">
+                                    {{ c.used_count }}
+                                    {{ c.usage_limit ? '/ ' + c.usage_limit : '/ ∞' }}
+                                </td>
+                                <td class="px-3 py-3 text-xs text-muted-foreground">
+                                    {{
+                                        c.expires_at
+                                            ? new Date(c.expires_at).toLocaleDateString('en-IN')
+                                            : 'Never'
                                     }}
                                 </td>
                                 <td class="px-3 py-3 text-muted-foreground">
@@ -321,22 +366,38 @@ function removeCoupon(c: CouponRow): void {
                 </DialogHeader>
 
                 <div class="space-y-4 py-2">
-                    <div class="space-y-1.5">
-                        <Label>Coupon Code</Label>
-                        <Input
-                            v-model="form.code"
-                            placeholder="WELCOME10"
-                            class="uppercase"
-                        />
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1.5">
+                            <Label>Coupon Code</Label>
+                            <Input
+                                v-model="form.code"
+                                placeholder="WELCOME10"
+                                class="uppercase"
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label>Discount Type</Label>
+                            <select
+                                v-model="form.discount_type"
+                                class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                            >
+                                <option value="percent">Percentage (%)</option>
+                                <option value="fixed">Flat Amount (₹)</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div class="space-y-1.5">
-                            <Label>Discount (%)</Label>
+                            <Label>{{
+                                form.discount_type === 'fixed'
+                                    ? 'Discount Amount (₹)'
+                                    : 'Discount (%)'
+                            }}</Label>
                             <Input
                                 v-model.number="form.discount_percent"
                                 type="number"
                                 min="1"
-                                max="90"
+                                :max="form.discount_type === 'fixed' ? 50000 : 90"
                             />
                         </div>
                         <div class="space-y-1.5">
@@ -348,12 +409,44 @@ function removeCoupon(c: CouponRow): void {
                             />
                         </div>
                     </div>
-                    <div class="space-y-1.5">
-                        <Label>Description</Label>
-                        <Input
-                            v-model="form.description"
-                            placeholder="10% OFF first box"
-                        />
+                    <div class="grid grid-cols-2 gap-3">
+                        <div
+                            v-if="form.discount_type === 'percent'"
+                            class="space-y-1.5"
+                        >
+                            <Label>Max Discount Cap (₹)</Label>
+                            <Input
+                                v-model.number="form.max_discount_amount"
+                                type="number"
+                                min="0"
+                                placeholder="Optional (e.g. 200)"
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label>Usage Limit</Label>
+                            <Input
+                                v-model.number="form.usage_limit"
+                                type="number"
+                                min="1"
+                                placeholder="Unlimited"
+                            />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1.5">
+                            <Label>Expiry Date</Label>
+                            <Input
+                                v-model="form.expires_at"
+                                type="date"
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label>Description</Label>
+                            <Input
+                                v-model="form.description"
+                                placeholder="10% OFF first box"
+                            />
+                        </div>
                     </div>
                     <label class="flex items-center gap-2 text-sm">
                         <Checkbox
