@@ -3340,15 +3340,47 @@ body {
     if (!ord || !Array.isArray(ord.items_json) || ord.items_json.length === 0) return;
 
     ord.items_json.forEach(function(it, idx) {
+      var livePrice = Number(it.price || 0);
+      var isSub = !!(ORELLI_CONFIG.subEnabled && it.isSub);
+      var customMatch = String(it.title || '').match(/^Custom\s+(\d+)-Capsule\s+Pack$/i);
+      if (customMatch) {
+        var targetPods = Number(customMatch[1]);
+        var sz = BUILDER_SIZES.find(function(s) { return Number(s.n) === targetPods; });
+        var breakdownStr = String(it.variant || '').replace(/\s*\([^)]*\)\s*$/, '');
+        var parts = breakdownStr.split(',').map(function(p) { return p.trim(); }).filter(Boolean);
+        var calcSub = 0;
+        var validParts = sz && parts.length > 0;
+        parts.forEach(function(p) {
+          var pm = p.match(/^(\d+)\s*[×xX]\s*(.+)$/);
+          if (!pm) { validParts = false; return; }
+          var bObj = BLENDS.find(function(b) { return b.n.toLowerCase() === pm[2].trim().toLowerCase(); });
+          if (!bObj) { validParts = false; return; }
+          calcSub += Number(pm[1]) * (bObj.p / 10);
+        });
+        if (validParts) {
+          var packP = Math.round(calcSub) - Math.round(calcSub * sz.d);
+          livePrice = isSub ? (packP - Math.round(packP * ORELLI_CONFIG.subBuilderRate)) : packP;
+        }
+      } else {
+        var blendObj = BLENDS.find(function(b) { return b.n.toLowerCase() === String(it.title || '').toLowerCase(); });
+        if (blendObj) {
+          var pmPods = String(it.variant || '').match(/^(\d+)\s+pods/i);
+          var podsCount = pmPods ? Number(pmPods[1]) : 10;
+          var pkObj = PACKS.find(function(p) { return Number(p.n) === podsCount; }) || PACKS[0];
+          var baseP = blendObj.p * (pkObj ? pkObj.m : 1);
+          livePrice = isSub ? Math.round(baseP * (1 - getBlendSubRate(podsCount))) : Math.round(baseP);
+        }
+      }
+
       addItemToCart({
         id: 'reorder-' + slugifyFreq(it.title) + '-' + Date.now() + '-' + idx,
         title: it.title,
         variant: it.variant || '10 pods',
-        price: Number(it.price || 499),
+        price: livePrice,
         qty: Number(it.qty || 1),
         color: it.color || '#154734',
-        isSub: !!it.isSub,
-        subFreq: it.subFreq || null
+        isSub: isSub,
+        subFreq: isSub ? (it.subFreq || ORELLI_CONFIG.defaultFreq) : null
       });
     });
     showToast('✓ Items added back to your cart!');
