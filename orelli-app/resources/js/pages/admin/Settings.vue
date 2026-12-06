@@ -999,21 +999,6 @@ function saveSettings(): void {
                                     >days</span
                                 >
                             </div>
-                            <div class="flex items-center gap-1.5">
-                                <Input
-                                    :model-value="normalizeSubFreq(freq).days"
-                                    type="number"
-                                    min="1"
-                                    class="w-20"
-                                    @update:model-value="
-                                        updateSubFreq(idx, 'days', $event)
-                                    "
-                                />
-                                <span
-                                    class="text-xs text-muted-foreground whitespace-nowrap"
-                                    >days</span
-                                >
-                            </div>
                             <Button
                                 size="icon-sm"
                                 variant="ghost"
