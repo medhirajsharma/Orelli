@@ -3288,14 +3288,18 @@ body {
 
     if (priceEl) {
       if (isSub) {
-        priceEl.innerHTML = '<span class="line-through text-mute text-xs mr-1 font-normal">' + inr(basePrice) + '</span>' + inr(finalPrice) + ' <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">Save ' + ORELLI_CONFIG.subDiscountPct + '%</span>';
+        if (variantKey === 'v3') {
+          priceEl.innerHTML = '<span class="line-through opacity-65 text-[10px] mr-1 font-medium">' + inr(basePrice) + '</span>' + inr(finalPrice);
+        } else {
+          priceEl.innerHTML = '<span class="line-through text-mute text-xs mr-1 font-normal">' + inr(basePrice) + '</span>' + inr(finalPrice) + ' <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs whitespace-nowrap">Save ' + ORELLI_CONFIG.subDiscountPct + '%</span>';
+        }
       } else {
         priceEl.textContent = inr(finalPrice);
       }
     }
     if (perEl) {
       if (variantKey === 'v3') {
-        perEl.textContent = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • Subscribed (Monthly)' : ' • 1-2 day express');
+        perEl.textContent = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • Save ' + ORELLI_CONFIG.subDiscountPct + '% (Monthly)' : ' • 1-2 day express');
       } else {
         perEl.textContent = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • Subscribed (' + ORELLI_CONFIG.subDiscountPct + '% Off)' : '');
       }
@@ -3536,9 +3540,9 @@ body {
             <!-- Integrated Luxury Buy CTA Button (Zero Dead Space) -->
             <div class="mt-2.5 pt-2.5 border-t border-line shrink-0">
               ${b.s ? `
-                <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full bg-brand text-brandink py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-between shadow hover:opacity-95 transition">
-                  <span class="flex items-center gap-1"><span>🛒</span> + Add to Cart</span>
-                  <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs">
+                <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">
+                  <span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>
+                  <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">
                     ${inr(b.p)}
                   </span>
                 </button>
