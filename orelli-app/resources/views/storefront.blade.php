@@ -586,7 +586,7 @@ body {
   </section>
 
   <!-- Why Orelli -->
-  <section id="story" class="max-w-6xl mx-auto px-5 pb-16">
+  <section id="why-orelli" class="max-w-6xl mx-auto px-5 pb-16">
     <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-ink">{{ $s('why_pillars_title', 'Why coffee lovers choose Orelli') }}</h2>
     <div class="mt-8 grid md:grid-cols-3 gap-6">
       @foreach($sArr('why_pillars_json') as $wp)
@@ -2406,6 +2406,22 @@ body {
   <button type="button" onclick="window.openCart()" class="text-accent underline">View Cart</button>
 </div>
 
+<!-- Reusable In-Page Dialog Modal (replaces native confirm/prompt) -->
+<div id="uiDialogBackdrop" class="fixed inset-0 z-[70] bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="uiDialogTitle">
+  <div class="w-full max-w-md rounded-2xl bg-surface border border-line p-6 shadow-xl">
+    <h3 id="uiDialogTitle" class="font-display font-bold text-lg text-ink">Confirm</h3>
+    <p id="uiDialogMsg" class="mt-2 text-sm text-mute leading-relaxed"></p>
+    <div id="uiDialogInputWrap" class="mt-4 hidden">
+      <input id="uiDialogInput" type="email" class="w-full rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand" placeholder="you@example.com" />
+      <p id="uiDialogInputErr" class="mt-1.5 text-xs text-red-600 hidden">Please enter a valid email address.</p>
+    </div>
+    <div class="mt-6 flex items-center justify-end gap-3">
+      <button id="uiDialogCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-line text-sm font-semibold text-ink hover:bg-bg transition">Cancel</button>
+      <button id="uiDialogConfirmBtn" type="button" class="px-4 py-2 rounded-xl bg-brand text-brandink text-sm font-semibold hover:opacity-95 transition">Confirm</button>
+    </div>
+  </div>
+</div>
+
 
 <!-- Footer -->
 <footer class="bg-brand text-brandink mt-16 border-t border-brand/20">
@@ -2596,6 +2612,60 @@ body {
 
   function inr(amount) {
     return '₹' + Math.round(amount).toLocaleString('en-IN');
+  }
+
+  function openUiDialog(opts) {
+    var backdrop = $('uiDialogBackdrop');
+    var titleEl = $('uiDialogTitle');
+    var msgEl = $('uiDialogMsg');
+    var inputWrap = $('uiDialogInputWrap');
+    var inputEl = $('uiDialogInput');
+    var errEl = $('uiDialogInputErr');
+    var cancelBtn = $('uiDialogCancelBtn');
+    var confirmBtn = $('uiDialogConfirmBtn');
+
+    titleEl.textContent = opts.title || 'Confirm';
+    msgEl.textContent = opts.message || '';
+    confirmBtn.textContent = opts.confirmText || 'Confirm';
+    errEl.classList.add('hidden');
+
+    if (opts.showInput) {
+      inputWrap.classList.remove('hidden');
+      inputEl.value = '';
+      inputEl.placeholder = opts.inputPlaceholder || 'you@example.com';
+    } else {
+      inputWrap.classList.add('hidden');
+    }
+
+    backdrop.classList.remove('hidden');
+    backdrop.classList.add('flex');
+    if (opts.showInput) setTimeout(function() { inputEl.focus(); }, 50);
+
+    function close() {
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+      cancelBtn.onclick = null;
+      confirmBtn.onclick = null;
+      backdrop.onclick = null;
+    }
+
+    cancelBtn.onclick = close;
+    backdrop.onclick = function(e) { if (e.target === backdrop) close(); };
+    confirmBtn.onclick = function() {
+      if (opts.showInput) {
+        var val = (inputEl.value || '').trim();
+        if (!val || !val.includes('@')) {
+          errEl.classList.remove('hidden');
+          inputEl.focus();
+          return;
+        }
+        close();
+        if (opts.onConfirm) opts.onConfirm(val);
+      } else {
+        close();
+        if (opts.onConfirm) opts.onConfirm();
+      }
+    };
   }
 
   function showToast(msg) {
@@ -3306,19 +3376,25 @@ body {
   };
 
   window.deleteSavedAddress = function(addrId) {
-    if (!confirm('Remove this saved address?')) return;
-    fetch(ORELLI_CONFIG.endpoints.authAddressesDeleteBase + '/' + encodeURIComponent(addrId), {
-      method: 'DELETE',
-      headers: {
-        'Accept': 'application/json',
-        'X-CSRF-TOKEN': ORELLI_CONFIG.csrf
-      }
-    }).then(function(r) { return r.json(); }).then(function(data) {
-      if (data && data.ok && data.customer) {
-        state.user = Object.assign({}, data.customer, { orders: (state.user && state.user.orders) || [] });
-        saveAuth();
-        renderAccountView();
-        showToast('Address removed.');
+    openUiDialog({
+      title: 'Remove Saved Address',
+      message: 'Are you sure you want to remove this saved address?',
+      confirmText: 'Remove',
+      onConfirm: function() {
+        fetch(ORELLI_CONFIG.endpoints.authAddressesDeleteBase + '/' + encodeURIComponent(addrId), {
+          method: 'DELETE',
+          headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': ORELLI_CONFIG.csrf
+          }
+        }).then(function(r) { return r.json(); }).then(function(data) {
+          if (data && data.ok && data.customer) {
+            state.user = Object.assign({}, data.customer, { orders: (state.user && state.user.orders) || [] });
+            saveAuth();
+            renderAccountView();
+            showToast('Address removed.');
+          }
+        });
       }
     });
   };
@@ -3336,8 +3412,14 @@ body {
   };
 
   window.cancelCustomerSubscription = function(subId, title) {
-    if (!confirm('Cancel your auto-refill subscription for "' + (title || 'capsules') + '"? Future automatic dispatches will stop immediately.')) return;
-    window.updateCustomerSub(subId, { status: 'Cancelled' });
+    openUiDialog({
+      title: 'Cancel Auto-Refill',
+      message: 'Cancel your auto-refill subscription for "' + (title || 'capsules') + '"? Future automatic dispatches will stop immediately.',
+      confirmText: 'Cancel Subscription',
+      onConfirm: function() {
+        window.updateCustomerSub(subId, { status: 'Cancelled' });
+      }
+    });
   };
 
   window.reorderFromAccount = function(orderNum) {
@@ -3394,22 +3476,28 @@ body {
   };
 
   window.cancelCustomerOrder = function(orderNum) {
-    if (!confirm('Cancel Order #' + orderNum + '?')) return;
-    postJson(ORELLI_CONFIG.endpoints.authOrderCancelBase + '/' + encodeURIComponent(orderNum) + '/cancel', {})
-      .then(function(res) {
-        if (res.ok && res.data && res.data.ok) {
-          if (res.data.customer) {
-            state.user = Object.assign({}, res.data.customer, { orders: res.data.orders || state.user.orders });
-          } else {
-            state.user.orders = res.data.orders || state.user.orders;
-          }
-          saveAuth();
-          renderAccountView();
-          showToast('Order #' + orderNum + ' cancelled.');
-        } else {
-          showToast((res.data && res.data.message) || 'Could not cancel order.');
-        }
-      });
+    openUiDialog({
+      title: 'Cancel Order #' + orderNum,
+      message: 'Are you sure you want to cancel Order #' + orderNum + '?',
+      confirmText: 'Cancel Order',
+      onConfirm: function() {
+        postJson(ORELLI_CONFIG.endpoints.authOrderCancelBase + '/' + encodeURIComponent(orderNum) + '/cancel', {})
+          .then(function(res) {
+            if (res.ok && res.data && res.data.ok) {
+              if (res.data.customer) {
+                state.user = Object.assign({}, res.data.customer, { orders: res.data.orders || state.user.orders });
+              } else {
+                state.user.orders = res.data.orders || state.user.orders;
+              }
+              saveAuth();
+              renderAccountView();
+              showToast('Order #' + orderNum + ' cancelled.');
+            } else {
+              showToast((res.data && res.data.message) || 'Could not cancel order.');
+            }
+          });
+      }
+    });
   };
 
   window.saveCustomerProfile = function(e) {
@@ -3767,7 +3855,7 @@ body {
 
   window.orderViaWhatsApp = function() {
     if (state.cart.length === 0) {
-      alert('Your cart is empty!');
+      showToast('Your cart is empty!');
       return;
     }
     var lines = ['*Hello Orelli Coffee!* I would like to place an order:%0A'];
@@ -3792,7 +3880,7 @@ body {
 
   window.openCheckout = function() {
     if (state.cart.length === 0) {
-      alert('Your cart is empty! Please add some coffee first.');
+      showToast('Your cart is empty! Please add some coffee first.');
       return;
     }
     window.closeCart();
@@ -4507,13 +4595,19 @@ body {
   };
 
   window.notifySoldOut = function(blendName) {
-    var email = prompt('Enter your email to be notified when ' + blendName + ' is back in stock:');
-    if (email && email.includes('@')) {
-      postJson(ORELLI_CONFIG.endpoints.notify, { email: email, blend_name: blendName })
-        .then(function() {
-          showToast('Thank you! We will email you once ' + blendName + ' is available.');
-        });
-    }
+    openUiDialog({
+      title: 'Notify Me When Back in Stock',
+      message: 'Enter your email to be notified when ' + blendName + ' is back in stock:',
+      confirmText: 'Notify Me',
+      showInput: true,
+      inputPlaceholder: 'you@example.com',
+      onConfirm: function(email) {
+        postJson(ORELLI_CONFIG.endpoints.notify, { email: email, blend_name: blendName })
+          .then(function() {
+            showToast('Thank you! We will email you once ' + blendName + ' is available.');
+          });
+      }
+    });
   };
 
   // -------------------------------------------------------------
