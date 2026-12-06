@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Blend;
 use App\Models\Coupon;
+use App\Models\Customer;
 use App\Models\Faq;
 use App\Models\Inquiry;
 use App\Models\Order;
@@ -14,6 +15,8 @@ use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Throwable;
 
 class StorefrontController extends Controller
 {
@@ -87,8 +90,45 @@ class StorefrontController extends Controller
             $homeFaqs = $faqs->take(4)->values();
         }
 
+        $customer = CustomerAuthController::currentCustomerFromSession(request());
+        $authOrders = [];
+        if ($customer) {
+            $authOrders = Order::query()
+                ->where(function ($q) use ($customer) {
+                    $q->where('customer_id', $customer->id)
+                        ->orWhere('customer_phone', 'like', '%'.$customer->phone.'%');
+                })
+                ->latest()
+                ->limit(25)
+                ->get()
+                ->map(function (Order $ord): array {
+                    $itemsSummary = collect($ord->items_json)
+                        ->map(fn (array $it) => ($it['qty'] ?? 1).' × '.($it['title'] ?? 'Item'))
+                        ->implode(', ');
+
+                    return [
+                        'id' => $ord->order_number,
+                        'date' => $ord->created_at?->format('d M Y, h:i A') ?? 'Recent',
+                        'items' => $itemsSummary,
+                        'total' => '₹'.number_format($ord->total_amount),
+                        'status' => $ord->status,
+                        'payment_method' => $ord->payment_method,
+                        'payment_status' => $ord->payment_status,
+                        'razorpay_payment_id' => $ord->razorpay_payment_id,
+                    ];
+                })
+                ->values()
+                ->all();
+        }
+
+        // Never expose server secret keys to public storefront Blade
+        unset($settings['razorpay_key_secret'], $settings['otp_sms_webhook_url']);
+
         return view('storefront', [
             'settings' => $settings,
+            'authCustomer' => $customer?->toAccountPayload(),
+            'authCustomerCart' => is_array($customer?->cart_json) ? $customer->cart_json : null,
+            'authCustomerOrders' => $authOrders,
             'blends' => $blends,
             'blendsForJs' => $blendsForJs,
             'origins' => $origins,
@@ -291,7 +331,69 @@ class StorefrontController extends Controller
             $orderNumber = 'ORL-'.random_int(1000, 9999);
         }
 
+        $cleanPhone = preg_replace('/[^0-9]/', '', (string) $validated['customer_phone']);
+        $phone10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
+        $sessionCustomer = CustomerAuthController::currentCustomerFromSession($request);
+        $customer = $sessionCustomer ?? (strlen($phone10) === 10
+            ? Customer::query()->firstOrCreate(['phone' => $phone10], ['beans_balance' => 150])
+            : null);
+
+        if ($customer) {
+            $customer->update([
+                'name' => $validated['customer_name'],
+                'email' => $validated['customer_email'],
+                'shipping_address' => $validated['shipping_address'],
+                'city' => $validated['city'],
+                'pincode' => $validated['pincode'],
+            ]);
+        }
+
+        $payMethod = $validated['payment_method'] ?? 'UPI';
+        $isCod = strtoupper($payMethod) === 'COD';
+        $rzpEnabled = ! array_key_exists('razorpay_enabled', $settings) || (bool) $settings['razorpay_enabled'];
+        $rzpKeyId = trim((string) ($settings['razorpay_key_id'] ?? ''));
+        $rzpSecret = trim((string) ($settings['razorpay_key_secret'] ?? ''));
+        $useRazorpay = ! $isCod && $rzpEnabled && $rzpKeyId !== '' && $rzpSecret !== '' && $totalAmount > 0;
+
+        $rzpOrderId = null;
+        if ($useRazorpay) {
+            try {
+                $rzpResponse = Http::withBasicAuth($rzpKeyId, $rzpSecret)
+                    ->timeout(10)
+                    ->post('https://api.razorpay.com/v1/orders', [
+                        'amount' => $totalAmount * 100,
+                        'currency' => 'INR',
+                        'receipt' => $orderNumber,
+                        'notes' => [
+                            'customer_phone' => $phone10,
+                            'customer_name' => $validated['customer_name'],
+                        ],
+                    ]);
+
+                if (! $rzpResponse->successful()) {
+                    return response()->json([
+                        'ok' => false,
+                        'message' => 'Could not initialize Razorpay checkout. Please verify Razorpay keys or choose Cash on Delivery.',
+                    ], 502);
+                }
+
+                $rzpOrderId = (string) $rzpResponse->json('id', '');
+                if ($rzpOrderId === '') {
+                    return response()->json([
+                        'ok' => false,
+                        'message' => 'Invalid Razorpay order response.',
+                    ], 502);
+                }
+            } catch (Throwable) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Unable to reach Razorpay servers right now. Please try again or use Cash on Delivery.',
+                ], 502);
+            }
+        }
+
         $order = Order::query()->create([
+            'customer_id' => $customer?->id,
             'order_number' => $orderNumber,
             'customer_name' => $validated['customer_name'],
             'customer_phone' => $validated['customer_phone'],
@@ -299,19 +401,115 @@ class StorefrontController extends Controller
             'shipping_address' => $validated['shipping_address'],
             'city' => $validated['city'],
             'pincode' => $validated['pincode'],
-            'payment_method' => $validated['payment_method'] ?? 'UPI / Cards / COD',
+            'payment_method' => $useRazorpay ? 'Razorpay ('.$payMethod.')' : $payMethod,
+            'payment_status' => $useRazorpay ? 'Awaiting Payment' : ($isCod ? 'COD' : 'Pending Verification'),
+            'razorpay_order_id' => $rzpOrderId,
             'subtotal' => $subtotal,
             'discount_amount' => $discountAmount,
             'coupon_code' => $appliedCode,
             'shipping_fee' => $shippingFee,
             'total_amount' => $totalAmount,
-            'status' => 'Processing (Express 1-2 Days)',
+            'status' => $useRazorpay ? 'Awaiting Razorpay Payment' : 'Processing (Express 1-2 Days)',
             'items_json' => $validated['items'],
         ]);
+
+        if (! $useRazorpay && $customer) {
+            $customer->update([
+                'cart_json' => [],
+                'beans_balance' => $customer->beans_balance + 10,
+            ]);
+        }
+
+        $payload = [
+            'ok' => true,
+            'requires_razorpay' => $useRazorpay,
+            'order_number' => $order->order_number,
+            'status' => $order->status,
+            'payment_status' => $order->payment_status,
+            'total_formatted' => '₹'.number_format($order->total_amount),
+            'created_at' => $order->created_at?->format('d M Y') ?? 'Today',
+        ];
+
+        if ($useRazorpay) {
+            $payload['razorpay'] = [
+                'key' => $rzpKeyId,
+                'order_id' => $rzpOrderId,
+                'amount' => $totalAmount * 100,
+                'currency' => 'INR',
+                'name' => (string) ($settings['brand_full_name'] ?? 'Orelli Coffee'),
+                'description' => 'Order #'.$order->order_number,
+                'prefill' => [
+                    'name' => $validated['customer_name'],
+                    'email' => $validated['customer_email'],
+                    'contact' => '+91'.$phone10,
+                ],
+                'theme_color' => (string) ($settings['color_brand'] ?? '#154734'),
+            ];
+        }
+
+        return response()->json($payload);
+    }
+
+    public function verifyRazorpayPayment(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_number' => ['required', 'string', 'max:40'],
+            'razorpay_order_id' => ['required', 'string', 'max:100'],
+            'razorpay_payment_id' => ['required', 'string', 'max:100'],
+            'razorpay_signature' => ['required', 'string', 'max:200'],
+        ]);
+
+        $order = Order::query()
+            ->where('order_number', $validated['order_number'])
+            ->where('razorpay_order_id', $validated['razorpay_order_id'])
+            ->first();
+
+        if (! $order) {
+            return response()->json(['ok' => false, 'message' => 'Matching order not found.'], 404);
+        }
+
+        $settings = SiteSetting::allMap();
+        $secret = trim((string) ($settings['razorpay_key_secret'] ?? ''));
+
+        if ($secret === '') {
+            return response()->json(['ok' => false, 'message' => 'Razorpay secret is not configured.'], 422);
+        }
+
+        $expected = hash_hmac(
+            'sha256',
+            $validated['razorpay_order_id'].'|'.$validated['razorpay_payment_id'],
+            $secret
+        );
+
+        if (! hash_equals($expected, $validated['razorpay_signature'])) {
+            $order->update(['payment_status' => 'Signature Mismatch']);
+
+            return response()->json(['ok' => false, 'message' => 'Payment signature verification failed.'], 422);
+        }
+
+        $order->update([
+            'payment_status' => 'Paid',
+            'razorpay_payment_id' => $validated['razorpay_payment_id'],
+            'razorpay_signature' => $validated['razorpay_signature'],
+            'status' => 'Processing (Express 1-2 Days)',
+        ]);
+
+        if ($order->customer_id) {
+            $customer = Customer::query()->find($order->customer_id);
+            if ($customer) {
+                $customer->update([
+                    'cart_json' => [],
+                    'beans_balance' => $customer->beans_balance + 10,
+                ]);
+            }
+        }
 
         return response()->json([
             'ok' => true,
             'order_number' => $order->order_number,
+            'status' => $order->status,
+            'payment_status' => $order->payment_status,
+            'razorpay_payment_id' => $order->razorpay_payment_id,
             'total_formatted' => '₹'.number_format($order->total_amount),
             'created_at' => $order->created_at?->format('d M Y') ?? 'Today',
         ]);

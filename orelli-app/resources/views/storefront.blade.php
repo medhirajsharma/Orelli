@@ -68,8 +68,16 @@
     'notify' => route('storefront.notify'),
     'coupon' => route('storefront.coupon'),
     'orders' => route('storefront.orders'),
+    'razorpayVerify' => route('storefront.razorpay.verify'),
     'authLookup' => route('storefront.auth.lookup'),
+    'authSend' => route('storefront.auth.send'),
+    'authVerify' => route('storefront.auth.verify'),
+    'authMe' => route('storefront.auth.me'),
+    'authProfile' => route('storefront.auth.profile'),
+    'authCart' => route('storefront.auth.cart'),
+    'authLogout' => route('storefront.auth.logout'),
   ];
+  $razorpayEnabled = $sBool('razorpay_enabled', true) && trim($s('razorpay_key_id')) !== '';
   $seriesColors = [
     'bg-brand text-brandink',
     'bg-accent text-ink',
@@ -97,6 +105,9 @@
 <link rel="icon" href="{{ $faviconUrl }}">
 @else
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23154734'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23D8A500'/%3E%3Cellipse cx='16' cy='16' rx='5' ry='8' fill='%23F7FAF5' transform='rotate(25 16 16)'/%3E%3Cpath d='M15 8c2 4-2 12 0 16' stroke='%23154734' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+@endif
+@if($razorpayEnabled)
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
 @endif
 
 <!-- Google Fonts: Figtree (Body/Sans) + Gilda Display / Playfair Display (Gilden Serif fallback) -->
@@ -1814,8 +1825,8 @@ body {
         <button type="button" onclick="window.backToMobileStep()" class="text-brand underline ml-1">Change</button>
       </p>
 
-      <div class="my-4 p-2.5 rounded-xl bg-accent/20 border border-accent/40 text-xs text-ink text-center font-medium">
-        💡 Demo Test Mode: Enter <strong class="font-mono font-bold">1234</strong> (or any 4 digits).
+      <div id="otpHintBox" class="hidden my-4 p-2.5 rounded-xl bg-accent/20 border border-accent/40 text-xs text-ink text-center font-medium">
+        💡 Test OTP: <strong id="otpDemoCode" class="font-mono font-bold">----</strong>
       </div>
 
       <form onsubmit="window.handleVerifyOtp(event)" class="space-y-4">
@@ -1863,9 +1874,9 @@ body {
     <div class="mt-5 p-4 rounded-2xl bg-bg border border-line flex items-center justify-between">
       <div>
         <p class="text-xs text-mute font-bold">Orelli Bean Balance</p>
-        <p class="text-xl font-bold font-display text-brand">150 Beans</p>
+        <p id="accBeans" class="text-xl font-bold font-display text-brand">150 Beans</p>
       </div>
-      <span class="text-xs bg-brand text-brandink font-bold px-3 py-1.5 rounded-full shadow-sm">
+      <span id="accBeansWorth" class="text-xs bg-brand text-brandink font-bold px-3 py-1.5 rounded-full shadow-sm">
         Worth ₹150 off
       </span>
     </div>
@@ -1878,11 +1889,27 @@ body {
     </div>
 
     <div class="mt-6">
-      <h3 class="font-bold text-sm text-ink mb-2">Saved Delivery Address</h3>
-      <div class="p-4 rounded-2xl bg-bg border border-line text-xs space-y-1">
-        <p class="font-bold text-ink" id="accSavedName">Dhiraj Sharma</p>
-        <p class="text-mute" id="accSavedAddress">Flat 402, Green Glen Layout, Bellandur, Bengaluru, Karnataka 560103</p>
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-bold text-sm text-ink">Saved Delivery Address</h3>
+        <button type="button" onclick="window.toggleProfileEdit()" id="accEditToggleBtn" class="text-xs font-bold text-brand hover:underline">Edit Address</button>
       </div>
+      <div id="accSavedDisplay" class="p-4 rounded-2xl bg-bg border border-line text-xs space-y-1">
+        <p class="font-bold text-ink" id="accSavedName">Not saved yet</p>
+        <p class="text-mute" id="accSavedAddress">Complete an order or edit above to save your default address.</p>
+      </div>
+      <form id="accProfileForm" onsubmit="window.saveCustomerProfile(event)" class="hidden p-4 rounded-2xl bg-bg border border-line text-xs space-y-2.5">
+        <input type="text" id="profName" required placeholder="Full Name" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
+        <input type="email" id="profEmail" placeholder="Email Address" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
+        <textarea id="profAddress" required rows="2" placeholder="Shipping Address" class="w-full rounded-lg border border-line bg-surface px-3 py-2"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="profCity" required placeholder="City" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
+          <input type="text" id="profPincode" required placeholder="PIN Code" class="w-full rounded-lg border border-line bg-surface px-3 py-2">
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="window.toggleProfileEdit(false)" class="px-3 py-1.5 rounded-full border border-line bg-surface font-bold">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-full bg-brand text-brandink font-bold">Save Address</button>
+        </div>
+      </form>
     </div>
 
     <div class="mt-6 pt-4 border-t border-line flex items-center justify-between">
@@ -2333,6 +2360,10 @@ body {
     quizDuoSubtitle: @json($s('quiz_duo_subtitle', 'Explore both signature profiles together. Unlocks FREE Pan-India Express Delivery + 10% discount!')),
     whatsappNumber: @json($waNum),
     supportEmail: @json($supportEmail),
+    razorpayEnabled: @json($razorpayEnabled),
+    authCustomer: @json($authCustomer ?? null),
+    authCustomerCart: @json($authCustomerCart ?? null),
+    authCustomerOrders: @json($authCustomerOrders ?? []),
     csrf: (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
     endpoints: @json($endpointsMap)
   };
@@ -2438,11 +2469,18 @@ body {
   var currentPendingPhone = '';
 
   function loadAuth() {
-    try {
-      var savedUser = localStorage.getItem('orelli_user');
-      if (savedUser) state.user = JSON.parse(savedUser);
-    } catch(e) {}
-    renderAuthUI();
+    if (ORELLI_CONFIG.authCustomer) {
+      state.user = Object.assign({}, ORELLI_CONFIG.authCustomer, {
+        orders: Array.isArray(ORELLI_CONFIG.authCustomerOrders) ? ORELLI_CONFIG.authCustomerOrders : []
+      });
+      saveAuth();
+    } else {
+      try {
+        var savedUser = localStorage.getItem('orelli_user');
+        if (savedUser) state.user = JSON.parse(savedUser);
+      } catch(e) {}
+      renderAuthUI();
+    }
   }
 
   function saveAuth() {
@@ -2462,8 +2500,10 @@ body {
     var mobLabel = $('mobAuthLabel');
 
     if (state.user) {
-      var shortPhone = state.user.phone.replace('+91 ', '');
-      label.textContent = shortPhone.slice(0, 5) + '..';
+      var shortPhone = (state.user.phone || '').replace('+91 ', '');
+      label.textContent = state.user.name && state.user.name !== 'Coffee Enthusiast'
+        ? state.user.name.split(' ')[0]
+        : (shortPhone.slice(0, 5) + '..');
       if (mobLabel) mobLabel.textContent = 'Account: ' + state.user.phone;
       btn.title = 'Logged in as ' + state.user.phone;
     } else {
@@ -2477,35 +2517,61 @@ body {
     if (state.user) {
       renderAccountModal();
       window.openModal('accountModal');
+      fetch(ORELLI_CONFIG.endpoints.authMe, { headers: { 'Accept': 'application/json' } })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data.authenticated && data.customer) {
+            state.user = Object.assign({}, data.customer, { orders: data.orders || [] });
+            saveAuth();
+            renderAccountModal();
+          }
+        }).catch(function() {});
     } else {
       window.backToMobileStep();
       window.openModal('authModal');
     }
   };
 
+  function requestOtpForPhone(inp) {
+    return postJson(ORELLI_CONFIG.endpoints.authSend, { phone: inp })
+      .then(function(res) {
+        if (!res.ok || !res.data || !res.data.ok) {
+          showToast((res.data && res.data.message) || 'Could not send OTP.');
+          return false;
+        }
+        currentPendingPhone = res.data.phone || ('+91 ' + inp);
+        $('authOtpTarget').textContent = currentPendingPhone;
+        if (res.data.demo_otp && $('otpHintBox') && $('otpDemoCode')) {
+          $('otpDemoCode').textContent = res.data.demo_otp;
+          $('otpHintBox').classList.remove('hidden');
+        } else if ($('otpHintBox')) {
+          $('otpHintBox').classList.add('hidden');
+        }
+        showToast(res.data.demo_otp ? ('OTP sent to ' + currentPendingPhone + ' (OTP: ' + res.data.demo_otp + ')') : ('OTP sent to ' + currentPendingPhone));
+        return true;
+      });
+  }
+
   window.handleSendOtp = function(e) {
     e.preventDefault();
     var inp = $('authMobileInput').value.replace(/[^0-9]/g, '');
     if (inp.length !== 10) {
-      alert('Please enter a valid 10-digit mobile number.');
+      showToast('Please enter a valid 10-digit mobile number.');
       return;
     }
-    currentPendingPhone = '+91 ' + inp;
-    $('authOtpTarget').textContent = currentPendingPhone;
-
-    $('authStep1').classList.add('hidden');
-    $('authStep2').classList.remove('hidden');
-
-    setTimeout(function() {
-      $('otp1').value = '';
-      $('otp2').value = '';
-      $('otp3').value = '';
-      $('otp4').value = '';
-      $('otp1').focus();
-    }, 100);
-
-    startOtpTimer();
-    showToast('OTP sent to ' + currentPendingPhone + ' (Demo: 1234)');
+    requestOtpForPhone(inp).then(function(sent) {
+      if (!sent) return;
+      $('authStep1').classList.add('hidden');
+      $('authStep2').classList.remove('hidden');
+      setTimeout(function() {
+        $('otp1').value = '';
+        $('otp2').value = '';
+        $('otp3').value = '';
+        $('otp4').value = '';
+        $('otp1').focus();
+      }, 100);
+      startOtpTimer();
+    });
   };
 
   window.backToMobileStep = function() {
@@ -2542,14 +2608,17 @@ body {
   }
 
   window.resendOtp = function() {
-    startOtpTimer();
-    showToast('New OTP sent! (Demo OTP: 1234)');
+    var inp = (currentPendingPhone || ($('authMobileInput') && $('authMobileInput').value) || '').replace(/[^0-9]/g, '').slice(-10);
+    if (inp.length !== 10) return;
+    requestOtpForPhone(inp).then(function(sent) {
+      if (sent) startOtpTimer();
+    });
   };
 
   ['otp1', 'otp2', 'otp3', 'otp4'].forEach(function(id, idx, arr) {
     var el = $(id);
     if (!el) return;
-    el.addEventListener('input', function(e) {
+    el.addEventListener('input', function() {
       if (el.value.length === 1 && idx < arr.length - 1) {
         $(arr[idx + 1]).focus();
       }
@@ -2563,66 +2632,117 @@ body {
 
   window.handleVerifyOtp = function(e) {
     e.preventDefault();
-    var o1 = $('otp1').value;
-    var o2 = $('otp2').value;
-    var o3 = $('otp3').value;
-    var o4 = $('otp4').value;
-    var enteredOtp = o1 + o2 + o3 + o4;
+    var enteredOtp = $('otp1').value + $('otp2').value + $('otp3').value + $('otp4').value;
 
     if (enteredOtp.length < 4) {
-      alert('Please enter the complete 4-digit OTP.');
+      showToast('Please enter the complete 4-digit OTP.');
       return;
     }
 
-    state.user = {
+    postJson(ORELLI_CONFIG.endpoints.authVerify, {
       phone: currentPendingPhone,
-      name: 'Coffee Enthusiast',
-      memberSince: 'Nov 2026',
-      points: 150,
-      orders: []
-    };
-
-    postJson(ORELLI_CONFIG.endpoints.authLookup, { phone: currentPendingPhone })
-      .then(function(res) {
-        if (res.ok && res.data && Array.isArray(res.data.orders)) {
-          state.user.orders = res.data.orders;
-          saveAuth();
-        }
-      }).catch(function() {});
-
-    saveAuth();
-    clearInterval(otpCountdownTimer);
-    window.closeModal('authModal');
-    showToast('✓ Successfully logged in as ' + currentPendingPhone);
+      otp: enteredOtp,
+      guest_cart: state.cart
+    }).then(function(res) {
+      if (!res.ok || !res.data || !res.data.ok) {
+        showToast((res.data && res.data.message) || 'Invalid OTP. Please check and retry.');
+        return;
+      }
+      state.user = Object.assign({}, res.data.customer, {
+        orders: Array.isArray(res.data.orders) ? res.data.orders : []
+      });
+      if (Array.isArray(res.data.cart)) {
+        state.cart = res.data.cart;
+        try { localStorage.setItem('orelli_cart', JSON.stringify(state.cart)); } catch(err) {}
+        renderCart();
+      }
+      saveAuth();
+      clearInterval(otpCountdownTimer);
+      window.closeModal('authModal');
+      showToast('✓ Logged in as ' + state.user.phone);
+    }).catch(function() {
+      showToast('Verification failed. Please retry.');
+    });
   };
 
   function renderAccountModal() {
     if (!state.user) return;
     $('accUserPhone').textContent = state.user.phone;
-    var list = $('accOrdersList');
+    var beans = Number(state.user.beans_balance ?? state.user.points ?? 150);
+    if ($('accBeans')) $('accBeans').textContent = beans + ' Beans';
+    if ($('accBeansWorth')) $('accBeansWorth').textContent = 'Worth ₹' + beans + ' off';
 
+    if ($('accSavedName')) {
+      $('accSavedName').textContent = state.user.name || 'Coffee Enthusiast';
+    }
+    if ($('accSavedAddress')) {
+      var addrParts = [state.user.shipping_address, state.user.city, state.user.pincode].filter(Boolean);
+      $('accSavedAddress').textContent = addrParts.length
+        ? addrParts.join(', ')
+        : 'No saved delivery address yet. Tap Edit Address to save one.';
+    }
+
+    if ($('profName')) $('profName').value = state.user.name === 'Coffee Enthusiast' ? '' : (state.user.name || '');
+    if ($('profEmail')) $('profEmail').value = state.user.email || '';
+    if ($('profAddress')) $('profAddress').value = state.user.shipping_address || '';
+    if ($('profCity')) $('profCity').value = state.user.city || '';
+    if ($('profPincode')) $('profPincode').value = state.user.pincode || '';
+
+    var list = $('accOrdersList');
     if (!state.user.orders || state.user.orders.length === 0) {
       list.innerHTML = '<p class="text-xs text-mute">No orders placed yet.</p>';
     } else {
       list.innerHTML = state.user.orders.map(function(ord) {
         return `
-          <div class="p-3.5 rounded-2xl bg-bg border border-line flex items-center justify-between">
-            <div>
-              <div class="flex items-center gap-2">
+          <div class="p-3.5 rounded-2xl bg-bg border border-line flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span class="font-mono font-bold text-xs text-brand">${ord.id}</span>
                 <span class="text-[10px] bg-brand/10 text-brand font-bold px-2 py-0.5 rounded-full">${ord.status}</span>
+                ${ord.payment_status ? `<span class="text-[10px] bg-accent/25 text-ink font-bold px-2 py-0.5 rounded-full">${ord.payment_status}</span>` : ''}
               </div>
               <p class="text-xs text-ink font-medium mt-1">${ord.items}</p>
-              <p class="text-[10px] text-mute mt-0.5">${ord.date}</p>
+              <p class="text-[10px] text-mute mt-0.5">${ord.date}${ord.razorpay_payment_id ? ' • Ref: ' + ord.razorpay_payment_id : ''}</p>
             </div>
-            <span class="text-sm font-bold text-ink">${ord.total}</span>
+            <span class="text-sm font-bold text-ink shrink-0">${ord.total}</span>
           </div>
         `;
       }).join('');
     }
   }
 
+  window.toggleProfileEdit = function(forceState) {
+    var form = $('accProfileForm');
+    var disp = $('accSavedDisplay');
+    if (!form || !disp) return;
+    var showForm = forceState !== undefined ? forceState : form.classList.contains('hidden');
+    form.classList.toggle('hidden', !showForm);
+    disp.classList.toggle('hidden', showForm);
+  };
+
+  window.saveCustomerProfile = function(e) {
+    e.preventDefault();
+    postJson(ORELLI_CONFIG.endpoints.authProfile, {
+      name: ($('profName') && $('profName').value.trim()) || '',
+      email: ($('profEmail') && $('profEmail').value.trim()) || '',
+      shipping_address: ($('profAddress') && $('profAddress').value.trim()) || '',
+      city: ($('profCity') && $('profCity').value.trim()) || '',
+      pincode: ($('profPincode') && $('profPincode').value.trim()) || ''
+    }).then(function(res) {
+      if (res.ok && res.data && res.data.customer) {
+        state.user = Object.assign({}, res.data.customer, { orders: (state.user && state.user.orders) || [] });
+        saveAuth();
+        window.toggleProfileEdit(false);
+        renderAccountModal();
+        showToast('✓ Delivery profile updated!');
+      } else {
+        showToast('Please verify your address fields.');
+      }
+    });
+  };
+
   window.logout = function() {
+    postJson(ORELLI_CONFIG.endpoints.authLogout, {}).catch(function() {});
     state.user = null;
     saveAuth();
     window.closeModal('accountModal');
@@ -2665,12 +2785,19 @@ body {
   // CART OPERATIONS & SYNC
   // -------------------------------------------------------------
   function loadCart() {
+    if (Array.isArray(ORELLI_CONFIG.authCustomerCart) && ORELLI_CONFIG.authCustomerCart.length > 0) {
+      state.cart = ORELLI_CONFIG.authCustomerCart;
+      try { localStorage.setItem('orelli_cart', JSON.stringify(state.cart)); } catch(e) {}
+    } else {
+      try {
+        var saved = localStorage.getItem('orelli_cart');
+        if (saved) state.cart = JSON.parse(saved);
+      } catch(e) {}
+    }
     try {
-      var saved = localStorage.getItem('orelli_cart');
-      if (saved) state.cart = JSON.parse(saved);
       var coupon = localStorage.getItem('orelli_coupon');
-      if (coupon === 'WELCOME10') {
-        state.discountCode = 'WELCOME10';
+      if (coupon === ORELLI_CONFIG.welcomeCoupon) {
+        state.discountCode = ORELLI_CONFIG.welcomeCoupon;
         state.discountRate = 0.10;
       }
     } catch(e) {}
@@ -2685,6 +2812,9 @@ body {
         localStorage.setItem('orelli_coupon', state.discountCode);
       }
     } catch(e) {}
+    if (state.user) {
+      postJson(ORELLI_CONFIG.endpoints.authCart, { cart: state.cart }).catch(function() {});
+    }
     renderCart();
   }
   window.saveCart = saveCart;
@@ -2885,10 +3015,111 @@ body {
     $('checkoutTotalAmount').textContent = inr(total);
 
     if (state.user) {
-      $('custPhone').value = state.user.phone.replace('+91 ', '');
+      if ($('custName') && state.user.name && state.user.name !== 'Coffee Enthusiast' && !$('custName').value) $('custName').value = state.user.name;
+      if ($('custPhone') && state.user.phone) $('custPhone').value = (state.user.phone || '').replace('+91 ', '');
+      if ($('custEmail') && state.user.email && !$('custEmail').value) $('custEmail').value = state.user.email;
+      if ($('custAddress') && state.user.shipping_address && !$('custAddress').value) $('custAddress').value = state.user.shipping_address;
+      if ($('custCity') && state.user.city && !$('custCity').value) $('custCity').value = state.user.city;
+      if ($('custPin') && state.user.pincode && !$('custPin').value) $('custPin').value = state.user.pincode;
     }
     window.openModal('checkoutModal');
   };
+
+  function finalizeOrderSuccess(orderId, total, name, city, phone, email, address, pin, statusText, payStatus, rzpPayId) {
+    if (!state.user) {
+      state.user = {
+        phone: '+91 ' + phone.replace(/[^0-9]/g, '').slice(-10),
+        name: name,
+        email: email,
+        shipping_address: address,
+        city: city,
+        pincode: pin,
+        beans_balance: 160,
+        member_since: 'Today',
+        orders: []
+      };
+    } else {
+      state.user.name = name;
+      state.user.email = email;
+      state.user.shipping_address = address;
+      state.user.city = city;
+      state.user.pincode = pin;
+      state.user.beans_balance = Number(state.user.beans_balance || 150) + 10;
+    }
+    var itemsDesc = state.cart.map(function(i) { return i.qty + ' × ' + i.title; }).join(', ');
+    state.user.orders = state.user.orders || [];
+    state.user.orders.unshift({
+      id: orderId,
+      date: 'Today',
+      items: itemsDesc,
+      total: total,
+      status: statusText || 'Processing (Express 1-2 Days)',
+      payment_status: payStatus || '',
+      razorpay_payment_id: rzpPayId || null
+    });
+    saveAuth();
+
+    window.closeModal('checkoutModal');
+    $('confOrderId').textContent = orderId;
+    $('confName').textContent = name;
+    $('confCity').textContent = city;
+    $('confAmount').textContent = total + (rzpPayId ? (' (' + payStatus + ')') : '');
+
+    state.cart = [];
+    saveCart();
+    window.openModal('orderSuccessModal');
+  }
+
+  function launchRazorpayPopup(resData, ctx) {
+    if (typeof window.Razorpay === 'undefined') {
+      showToast('Razorpay SDK loading failed. Please refresh and try again.');
+      return;
+    }
+    var rzp = resData.razorpay;
+    var rzpInstance = new window.Razorpay({
+      key: rzp.key,
+      amount: rzp.amount,
+      currency: rzp.currency || 'INR',
+      name: rzp.name || 'Orelli Coffee',
+      description: rzp.description || ('Order #' + resData.order_number),
+      order_id: rzp.order_id,
+      prefill: rzp.prefill || {},
+      theme: { color: rzp.theme_color || '#154734' },
+      handler: function(paymentResponse) {
+        postJson(ORELLI_CONFIG.endpoints.razorpayVerify, {
+          order_number: resData.order_number,
+          razorpay_order_id: paymentResponse.razorpay_order_id,
+          razorpay_payment_id: paymentResponse.razorpay_payment_id,
+          razorpay_signature: paymentResponse.razorpay_signature
+        }).then(function(verifyRes) {
+          if (verifyRes.ok && verifyRes.data && verifyRes.data.ok) {
+            finalizeOrderSuccess(
+              verifyRes.data.order_number,
+              verifyRes.data.total_formatted || ctx.totalFormatted,
+              ctx.name, ctx.city, ctx.phone, ctx.email, ctx.address, ctx.pin,
+              verifyRes.data.status,
+              verifyRes.data.payment_status,
+              verifyRes.data.razorpay_payment_id
+            );
+          } else {
+            showToast((verifyRes.data && verifyRes.data.message) || 'Payment signature verification failed.');
+          }
+        }).catch(function() {
+          showToast('Could not verify payment. Contact support with Order #' + resData.order_number);
+        });
+      },
+      modal: {
+        ondismiss: function() {
+          showToast('Payment paused for #' + resData.order_number + '. Click Place Order & Pay to retry.');
+        }
+      }
+    });
+    rzpInstance.on('payment.failed', function(failResp) {
+      var errMsg = (failResp && failResp.error && failResp.error.description) || 'Payment failed. Please retry or choose COD.';
+      showToast(errMsg);
+    });
+    rzpInstance.open();
+  }
 
   window.submitOrder = function(e) {
     e.preventDefault();
@@ -2920,37 +3151,27 @@ body {
         };
       })
     }).then(function(res) {
-      var orderId = (res.data && res.data.order_number) || ('ORL-' + Math.floor(1000 + Math.random() * 9000));
-      var total = (res.data && res.data.total_formatted) || $('checkoutTotalAmount').textContent;
-
-      if (!state.user) {
-        state.user = {
-          phone: '+91 ' + phone,
-          name: name,
-          memberSince: 'Nov 2026',
-          points: 150,
-          orders: []
-        };
+      if (!res.ok || !res.data || !res.data.ok) {
+        showToast((res.data && res.data.message) || 'Could not process order. Check fields or payment gateway settings.');
+        return;
       }
-      var itemsDesc = state.cart.map(function(i) { return i.qty + ' × ' + i.title; }).join(', ');
-      state.user.orders.unshift({
-        id: orderId,
-        date: (res.data && res.data.created_at) || 'Today',
-        items: itemsDesc,
-        total: total,
-        status: 'Processing (Express 1-2 Days)'
-      });
-      saveAuth();
 
-      window.closeModal('checkoutModal');
-      $('confOrderId').textContent = orderId;
-      $('confName').textContent = name;
-      $('confCity').textContent = city;
-      $('confAmount').textContent = total;
+      if (res.data.requires_razorpay && res.data.razorpay) {
+        launchRazorpayPopup(res.data, {
+          name: name, phone: phone, email: email, address: address, city: city, pin: pin,
+          totalFormatted: res.data.total_formatted
+        });
+        return;
+      }
 
-      state.cart = [];
-      saveCart();
-      window.openModal('orderSuccessModal');
+      finalizeOrderSuccess(
+        res.data.order_number,
+        res.data.total_formatted || $('checkoutTotalAmount').textContent,
+        name, city, phone, email, address, pin,
+        res.data.status || 'Processing (Express 1-2 Days)',
+        res.data.payment_status || payMethod,
+        null
+      );
     }).catch(function() {
       showToast('Could not submit order. Please verify fields.');
     });

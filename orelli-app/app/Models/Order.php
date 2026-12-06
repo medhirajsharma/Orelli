@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $customer_id
  * @property string $order_number
  * @property string $customer_name
  * @property string $customer_phone
@@ -15,6 +17,10 @@ use Illuminate\Support\Carbon;
  * @property string $city
  * @property string $pincode
  * @property string $payment_method
+ * @property string $payment_status
+ * @property string|null $razorpay_order_id
+ * @property string|null $razorpay_payment_id
+ * @property string|null $razorpay_signature
  * @property int $subtotal
  * @property int $discount_amount
  * @property string|null $coupon_code
@@ -29,6 +35,7 @@ use Illuminate\Support\Carbon;
 class Order extends Model
 {
     protected $fillable = [
+        'customer_id',
         'order_number',
         'customer_name',
         'customer_phone',
@@ -37,6 +44,10 @@ class Order extends Model
         'city',
         'pincode',
         'payment_method',
+        'payment_status',
+        'razorpay_order_id',
+        'razorpay_payment_id',
+        'razorpay_signature',
         'subtotal',
         'discount_amount',
         'coupon_code',
@@ -53,11 +64,20 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'customer_id' => 'integer',
             'subtotal' => 'integer',
             'discount_amount' => 'integer',
             'shipping_fee' => 'integer',
             'total_amount' => 'integer',
             'items_json' => 'array',
         ];
+    }
+
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 }

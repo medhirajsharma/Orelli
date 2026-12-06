@@ -30,6 +30,8 @@ type OrderRow = {
     customer_email: string | null;
     pincode: string;
     payment_method: string;
+    payment_status?: string;
+    razorpay_payment_id?: string | null;
     coupon_code: string | null;
     subtotal: number;
     discount_amount: number;
@@ -100,11 +102,28 @@ function formatInr(val: number): string {
                     class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
                 >
                     <div>
-                        <CardTitle class="flex items-center gap-2">
+                        <CardTitle class="flex flex-wrap items-center gap-2">
                             <span>#{{ order.order_number }}</span>
                             <Badge variant="outline">{{
                                 order.payment_method.toUpperCase()
                             }}</Badge>
+                            <Badge
+                                v-if="order.payment_status"
+                                :variant="
+                                    order.payment_status === 'Paid'
+                                        ? 'default'
+                                        : 'secondary'
+                                "
+                            >
+                                {{ order.payment_status }}
+                            </Badge>
+                            <Badge
+                                v-if="order.razorpay_payment_id"
+                                variant="outline"
+                                class="font-mono text-[10px]"
+                            >
+                                {{ order.razorpay_payment_id }}
+                            </Badge>
                             <Badge v-if="order.coupon_code" variant="secondary">
                                 Code: {{ order.coupon_code }}
                             </Badge>

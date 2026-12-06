@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OriginController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\SiteSettingController;
+use App\Http\Controllers\CustomerAuthController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,7 +23,14 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/notify-stock', [StorefrontController::class, 'submitNotifyStock'])->name('notify');
     Route::post('/coupon/check', [StorefrontController::class, 'applyCoupon'])->name('coupon');
     Route::post('/orders', [StorefrontController::class, 'placeOrder'])->name('orders');
+    Route::post('/razorpay/verify', [StorefrontController::class, 'verifyRazorpayPayment'])->name('razorpay.verify');
     Route::post('/auth/lookup', [StorefrontController::class, 'lookupOrdersByPhone'])->name('auth.lookup');
+    Route::post('/auth/send-otp', [CustomerAuthController::class, 'sendOtp'])->name('auth.send');
+    Route::post('/auth/verify-otp', [CustomerAuthController::class, 'verifyOtp'])->name('auth.verify');
+    Route::get('/auth/me', [CustomerAuthController::class, 'me'])->name('auth.me');
+    Route::post('/auth/profile', [CustomerAuthController::class, 'updateProfile'])->name('auth.profile');
+    Route::post('/auth/cart', [CustomerAuthController::class, 'syncCart'])->name('auth.cart');
+    Route::post('/auth/logout', [CustomerAuthController::class, 'logout'])->name('auth.logout');
 });
 
 // Vue 3 Admin Panel (Inertia)

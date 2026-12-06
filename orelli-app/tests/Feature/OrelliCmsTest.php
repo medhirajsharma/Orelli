@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -311,5 +312,115 @@ class OrelliCmsTest extends TestCase
         $response->assertSee('#FAF7F2');
         $response->assertSee(basename((string) $blend->image_url));
         $response->assertSee(basename((string) ($blend->gallery_images[0] ?? '')));
+    }
+
+    public function test_customer_otp_login_cart_account_isolation_and_razorpay_checkout(): void
+    {
+        $this->seed(OrelliDataSeeder::class);
+        $admin = User::factory()->create();
+
+        // Configure Razorpay test keys via Admin CMS
+        $this->actingAs($admin)
+            ->post(route('admin.settings.update'), [
+                'settings' => [
+                    'razorpay_enabled' => true,
+                    'razorpay_key_id' => 'rzp_test_123456',
+                    'razorpay_key_secret' => 'rzp_secret_987654',
+                ],
+            ])
+            ->assertRedirect();
+
+        // Log out admin so we act strictly as a storefront customer
+        $this->post('/logout');
+
+        // 1. Send OTP to customer mobile
+        $otpResp = $this->postJson(route('storefront.auth.send'), ['phone' => '9876501234']);
+        $otpResp->assertOk()->assertJson(['ok' => true]);
+        $demoOtp = (string) $otpResp->json('demo_otp');
+        $this->assertSame(4, strlen($demoOtp));
+
+        // Wrong OTP fails
+        $this->postJson(route('storefront.auth.verify'), [
+            'phone' => '9876501234',
+            'otp' => '0000',
+        ])->assertStatus(422);
+
+        // Correct OTP succeeds & merges guest cart into DB
+        $verifyResp = $this->postJson(route('storefront.auth.verify'), [
+            'phone' => '9876501234',
+            'otp' => $demoOtp,
+            'guest_cart' => [
+                ['id' => 'blend-torino-10', 'title' => 'Torino Cacao', 'variant' => '10 pods', 'price' => 499, 'qty' => 2, 'color' => '#154734', 'isSub' => false],
+            ],
+        ]);
+        $verifyResp->assertOk()
+            ->assertJson(['ok' => true])
+            ->assertJsonCount(1, 'cart');
+
+        // Ensure storefront customer session NEVER enters Admin Vue panel
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+
+        // Customer updates saved profile & cart in DB
+        $this->postJson(route('storefront.auth.profile'), [
+            'name' => 'Rohan Mehta',
+            'email' => 'rohan@example.com',
+            'shipping_address' => '42 Carter Road, Bandra',
+            'city' => 'Mumbai',
+            'pincode' => '400050',
+        ])->assertOk();
+
+        // Razorpay Order creation & signature verification
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_RzpTest999',
+                'amount' => 99800,
+                'currency' => 'INR',
+            ], 200),
+        ]);
+
+        $placeResp = $this->postJson(route('storefront.orders'), [
+            'customer_name' => 'Rohan Mehta',
+            'customer_phone' => '9876501234',
+            'customer_email' => 'rohan@example.com',
+            'shipping_address' => '42 Carter Road, Bandra',
+            'city' => 'Mumbai',
+            'pincode' => '400050',
+            'payment_method' => 'UPI',
+            'items' => [
+                ['title' => 'Torino Cacao', 'variant' => '10 pods', 'price' => 499, 'qty' => 2],
+            ],
+        ]);
+
+        $placeResp->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'requires_razorpay' => true,
+            ]);
+
+        $orderNumber = (string) $placeResp->json('order_number');
+        $rzpPayId = 'pay_RzpSuccess777';
+        $sig = hash_hmac('sha256', 'order_RzpTest999|'.$rzpPayId, 'rzp_secret_987654');
+
+        $this->postJson(route('storefront.razorpay.verify'), [
+            'order_number' => $orderNumber,
+            'razorpay_order_id' => 'order_RzpTest999',
+            'razorpay_payment_id' => $rzpPayId,
+            'razorpay_signature' => $sig,
+        ])->assertOk()->assertJson([
+            'ok' => true,
+            'payment_status' => 'Paid',
+            'razorpay_payment_id' => $rzpPayId,
+        ]);
+
+        // Verify Account endpoint returns the paid order, +10 beans (160), and cleared cart
+        $this->getJson(route('storefront.auth.me'))
+            ->assertOk()
+            ->assertJson(['authenticated' => true])
+            ->assertJsonPath('customer.beans_balance', 160)
+            ->assertJsonCount(1, 'orders')
+            ->assertJsonCount(0, 'cart');
+
+        // Confirm storefront HTML NEVER leaks razorpay_key_secret
+        $this->get(route('home'))->assertDontSee('rzp_secret_987654');
     }
 }
