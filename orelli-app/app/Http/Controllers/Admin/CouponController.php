@@ -85,9 +85,9 @@ class CouponController extends Controller
         $discountType = $request->input('discount_type', 'percent');
         $discountMax = $discountType === 'fixed' ? 50000 : 90;
 
-        return $request->validate([
+        $validated = $request->validate([
             'code' => ['required', 'string', 'max:40', $codeRule],
-            'discount_type' => ['required', 'string', 'in:percent,fixed'],
+            'discount_type' => ['sometimes', 'string', 'in:percent,fixed'],
             'discount_percent' => ['required', 'integer', 'min:1', 'max:'.$discountMax],
             'max_discount_amount' => ['nullable', 'integer', 'min:0'],
             'min_order_amount' => ['required', 'integer', 'min:0'],
@@ -96,5 +96,9 @@ class CouponController extends Controller
             'description' => ['nullable', 'string', 'max:200'],
             'is_active' => ['required', 'boolean'],
         ]);
+
+        $validated['discount_type'] = $validated['discount_type'] ?? 'percent';
+
+        return $validated;
     }
 }
