@@ -2246,6 +2246,12 @@ body {
       </div>
 
       <div class="p-4 rounded-2xl bg-bg border border-line text-xs space-y-1.5">
+        <div id="checkoutBeansRow" class="hidden flex items-center justify-between gap-2 pb-2 mb-2 border-b border-line text-xs">
+          <label class="flex items-center gap-2 cursor-pointer font-semibold text-ink">
+            <input type="checkbox" id="useBeansChk" class="accent-brand rounded" onchange="window.refreshCheckoutTotal && window.refreshCheckoutTotal()">
+            <span>Redeem Orelli Beans (<span id="checkoutBeansAvail">0</span> = ₹<span id="checkoutBeansVal">0</span> off)</span>
+          </label>
+        </div>
         <div class="flex justify-between font-bold"><span>Total to Pay:</span><span id="checkoutTotalAmount">₹0</span></div>
         <p class="text-mute">{{ $s('checkout_tax_note', 'Includes all taxes and free Pan-India Express shipping (1-2 days).') }}</p>
         <p class="text-[11px] font-semibold text-brand flex items-center gap-1.5 pt-0.5">
@@ -3794,6 +3800,25 @@ body {
     var discount = Math.round(subtotal * state.discountRate);
     var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin) ? 0 : ORELLI_CONFIG.stdShipFee;
     var total = subtotal - discount + shipping;
+    window._checkoutBaseTotal = total;
+    window.refreshCheckoutTotal = function() {
+      var base = Number(window._checkoutBaseTotal || 0);
+      var beans = (state.user && Number(state.user.beans_balance || 0)) || 0;
+      var useBeans = !!($('useBeansChk') && $('useBeansChk').checked);
+      var finalAmt = useBeans ? Math.max(0, base - Math.min(base, beans)) : base;
+      $('checkoutTotalAmount').textContent = inr(finalAmt);
+    };
+    if ($('checkoutBeansRow')) {
+      var userBeans = (state.user && Number(state.user.beans_balance || 0)) || 0;
+      if (userBeans > 0) {
+        $('checkoutBeansRow').classList.remove('hidden');
+        if ($('checkoutBeansAvail')) $('checkoutBeansAvail').textContent = userBeans + ' Beans';
+        if ($('checkoutBeansVal')) $('checkoutBeansVal').textContent = Math.min(total, userBeans);
+        if ($('useBeansChk')) $('useBeansChk').checked = false;
+      } else {
+        $('checkoutBeansRow').classList.add('hidden');
+      }
+    }
     $('checkoutTotalAmount').textContent = inr(total);
 
     if (state.user) {
@@ -4007,6 +4032,7 @@ body {
       pincode: pin,
       payment_method: payMethod,
       coupon_code: state.discountCode,
+      use_beans: !!($('useBeansChk') && $('useBeansChk').checked),
       items: state.cart.map(function(i) {
         return {
           title: i.title,

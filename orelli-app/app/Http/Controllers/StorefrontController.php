@@ -271,6 +271,7 @@ class StorefrontController extends Controller
             'pincode' => ['required', 'string', 'max:20'],
             'payment_method' => ['nullable', 'string', 'max:60'],
             'coupon_code' => ['nullable', 'string', 'max:40'],
+            'use_beans' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.title' => ['required', 'string', 'max:200'],
             'items.*.variant' => ['nullable', 'string', 'max:500'],
@@ -377,6 +378,13 @@ class StorefrontController extends Controller
         }
 
         $payMethod = $validated['payment_method'] ?? 'UPI';
+
+        $beansEnabled = ! array_key_exists('beans_enabled', $settings) || (bool) $settings['beans_enabled'];
+        if ($beansEnabled && ! empty($validated['use_beans']) && $customer && $customer->beans_balance > 0 && $totalAmount > 0) {
+            $beansRedeemed = min($totalAmount, (int) $customer->beans_balance);
+            $totalAmount -= $beansRedeemed;
+            $customer->decrement('beans_balance', $beansRedeemed);
+        }
         $isCod = strtoupper($payMethod) === 'COD';
         $codEnabled = array_key_exists('checkout_enable_cod', $settings) && (bool) $settings['checkout_enable_cod'];
 
