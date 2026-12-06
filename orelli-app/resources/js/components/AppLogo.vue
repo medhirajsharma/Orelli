@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 
-const name = usePage().props.name || 'Orelli Coffee';
+const rawName = String(usePage().props.name || '');
+const name = rawName && rawName !== 'Laravel' ? rawName : 'Orelli Coffee';
 </script>
 
 <template>
