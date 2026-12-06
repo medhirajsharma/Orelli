@@ -20,7 +20,10 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'stats' => [
-                'totalRevenue' => (int) Order::query()->where('status', '!=', 'Cancelled')->sum('total_amount'),
+                'totalRevenue' => (int) Order::query()
+                    ->where('status', '!=', 'Cancelled')
+                    ->whereNotIn('payment_status', ['Payment Pending', 'Payment Failed'])
+                    ->sum('total_amount'),
                 'totalOrders' => Order::query()->count(),
                 'activeBlends' => Blend::query()->where('is_active', true)->count(),
                 'inStockBlends' => Blend::query()->where('is_active', true)->where('in_stock', true)->count(),
