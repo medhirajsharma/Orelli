@@ -339,7 +339,7 @@ class OrelliCmsTest extends TestCase
             ->assertRedirect();
 
         // Log out admin so we act strictly as a storefront customer
-        $this->post('/logout');
+        $this->post(route('logout'));
 
         // 1. Send OTP to customer mobile
         $otpResp = $this->postJson(route('storefront.auth.send'), ['phone' => '9876501234']);
