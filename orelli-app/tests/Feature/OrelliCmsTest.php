@@ -9,6 +9,7 @@ use App\Models\Inquiry;
 use App\Models\Order;
 use App\Models\Origin;
 use App\Models\QuizQuestion;
+use App\Models\SiteSetting;
 use App\Models\Subscription;
 use App\Models\User;
 use Database\Seeders\OrelliDataSeeder;
@@ -727,7 +728,7 @@ class OrelliCmsTest extends TestCase
     public function test_checkout_ignores_tampered_client_prices_and_recomputes_from_db(): void
     {
         $this->seed(OrelliDataSeeder::class);
-        \App\Models\SiteSetting::updateOrCreate(['key' => 'checkout_enable_cod'], ['value' => '1']);
+        SiteSetting::updateOrCreate(['key' => 'checkout_enable_cod'], ['value' => '1']);
 
         $res = $this->postJson(route('storefront.orders'), [
             'customer_name' => 'Tamper Tester',

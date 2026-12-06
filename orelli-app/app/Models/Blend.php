@@ -28,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $quiz_desc
  * @property int $sort_order
  * @property bool $is_active
+ * @property bool $allow_in_builder
+ * @property bool $allow_subscription
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -55,6 +57,8 @@ class Blend extends Model
         'quiz_desc',
         'sort_order',
         'is_active',
+        'allow_in_builder',
+        'allow_subscription',
     ];
 
     /**
@@ -67,6 +71,8 @@ class Blend extends Model
             'intensity' => 'integer',
             'in_stock' => 'boolean',
             'is_active' => 'boolean',
+            'allow_in_builder' => 'boolean',
+            'allow_subscription' => 'boolean',
             'sort_order' => 'integer',
             'serve_labels' => 'array',
             'serve_icons' => 'array',
@@ -92,6 +98,8 @@ class Blend extends Model
             't' => $this->tasting_notes,
             'desc' => $this->description,
             's' => $this->in_stock,
+            'allowBuilder' => (bool) ($this->allow_in_builder ?? true),
+            'allowSub' => (bool) ($this->allow_subscription ?? true),
             'tag' => $this->tag,
             'bgClass' => $this->bg_class,
             'imageUrl' => $this->image_url,

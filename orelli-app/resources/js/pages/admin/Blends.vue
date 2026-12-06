@@ -40,6 +40,8 @@ type BlendRow = {
     description: string;
     in_stock: boolean;
     is_active: boolean;
+    allow_in_builder: boolean;
+    allow_subscription: boolean;
     tag: string;
     bg_class: string;
     image_url: string | null;
@@ -150,6 +152,8 @@ const form = useForm<{
     description: string;
     in_stock: boolean;
     is_active: boolean;
+    allow_in_builder: boolean;
+    allow_subscription: boolean;
     tag: string;
     bg_class: string;
     image_url: string;
@@ -174,6 +178,8 @@ const form = useForm<{
     description: '',
     in_stock: true,
     is_active: true,
+    allow_in_builder: true,
+    allow_subscription: true,
     tag: 'Signature',
     bg_class: 'img-box1',
     image_url: '',
@@ -215,6 +221,8 @@ function openEdit(blend: BlendRow): void {
     form.description = blend.description;
     form.in_stock = blend.in_stock;
     form.is_active = blend.is_active;
+    form.allow_in_builder = blend.allow_in_builder ?? true;
+    form.allow_subscription = blend.allow_subscription ?? true;
     form.tag = blend.tag;
     form.bg_class = blend.bg_class;
     form.image_url = blend.image_url ?? '';
@@ -908,7 +916,9 @@ function deleteBlend(blend: BlendRow): void {
                         />
                     </div>
 
-                    <div class="flex items-center gap-6 pt-2 sm:col-span-2">
+                    <div
+                        class="flex flex-wrap items-center gap-5 pt-2 sm:col-span-2"
+                    >
                         <label class="flex items-center gap-2 text-sm">
                             <Checkbox
                                 :model-value="form.in_stock"
@@ -926,6 +936,25 @@ function deleteBlend(blend: BlendRow): void {
                                 "
                             />
                             Visible on Storefront
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                :model-value="form.allow_in_builder"
+                                @update:model-value="
+                                    (v) => (form.allow_in_builder = Boolean(v))
+                                "
+                            />
+                            Include in Custom Pack Builder
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                :model-value="form.allow_subscription"
+                                @update:model-value="
+                                    (v) =>
+                                        (form.allow_subscription = Boolean(v))
+                                "
+                            />
+                            Allow Subscribe &amp; Save
                         </label>
                     </div>
                 </div>

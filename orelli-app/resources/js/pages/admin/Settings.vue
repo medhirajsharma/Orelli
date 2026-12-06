@@ -447,812 +447,950 @@ function saveSettings(): void {
             <div class="space-y-3 lg:col-span-9">
                 <!-- Settings Card -->
 
-        <Card>
-            <CardHeader class="px-4 pt-3.5 pb-2">
-                <CardTitle class="text-base">
-                    {{
-                        groups.find((g) => g.id === activeGroup)?.label ??
-                        activeGroup
-                    }}
-                </CardTitle>
-                <CardDescription class="text-xs">
-                    Changes sync live to the Blade storefront right after
-                    saving.
-                </CardDescription>
-            </CardHeader>
-            <CardContent class="grid grid-cols-1 gap-2.5 md:grid-cols-6">
-                <div
-                    v-for="row in activeSettings"
-                    :key="row.key"
-                    :class="[
-                        'rounded-lg border p-3',
-                        row.type === 'number'
-                            ? 'md:col-span-2'
-                            : row.type === 'text' || row.type === 'color'
-                              ? 'md:col-span-3'
-                              : 'md:col-span-6',
-                    ]"
-                >
-                    <!-- Boolean Toggle -->
-                    <div
-                        v-if="row.type === 'boolean'"
-                        class="flex items-center justify-between gap-4"
+                <Card>
+                    <CardHeader class="px-4 pt-3.5 pb-2">
+                        <CardTitle class="text-base">
+                            {{
+                                groups.find((g) => g.id === activeGroup)
+                                    ?.label ?? activeGroup
+                            }}
+                        </CardTitle>
+                        <CardDescription class="text-xs">
+                            Changes sync live to the Blade storefront right
+                            after saving.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent
+                        class="grid grid-cols-1 gap-2.5 md:grid-cols-6"
                     >
-                        <div>
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <p class="font-mono text-xs text-muted-foreground">
-                                {{ row.key }}
-                            </p>
-                        </div>
-                        <Checkbox
-                            :model-value="Boolean(formState[row.key])"
-                            @update:model-value="
-                                (v) => (formState[row.key] = Boolean(v))
-                            "
-                        />
-                    </div>
-
-                    <!-- Color Picker -->
-                    <div
-                        v-else-if="row.type === 'color'"
-                        class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                        <div>
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <p class="font-mono text-xs text-muted-foreground">
-                                {{ row.key }}
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <input
-                                type="color"
-                                :value="String(formState[row.key] || '#154734')"
-                                class="h-9 w-14 cursor-pointer rounded border bg-background p-1"
-                                @input="
-                                    formState[row.key] = (
-                                        $event.target as HTMLInputElement
-                                    ).value
-                                "
-                            />
-                            <Input
-                                :model-value="String(formState[row.key] ?? '')"
-                                class="w-36 font-mono text-xs"
-                                @update:model-value="
-                                    (v) => (formState[row.key] = String(v))
-                                "
-                            />
-                        </div>
-                    </div>
-
-                    <!-- Trust Pillars JSON -->
-                    <div
-                        v-else-if="row.key === 'trust_pillars_json'"
-                        class="space-y-3"
-                    >
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <Label class="text-sm font-semibold">{{
-                                    row.label
-                                }}</Label>
-                                <p
-                                    class="font-mono text-xs text-muted-foreground"
-                                >
-                                    {{ row.key }}
-                                </p>
-                            </div>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addTrustPillar"
-                            >
-                                <Plus class="mr-1 size-3.5" /> Add Pillar
-                            </Button>
-                        </div>
                         <div
-                            v-for="(item, idx) in asArray<TrustPillar>(row.key)"
-                            :key="idx"
-                            class="grid gap-2 rounded-md border bg-muted/20 p-3 md:grid-cols-12"
+                            v-for="row in activeSettings"
+                            :key="row.key"
+                            :class="[
+                                'rounded-lg border p-3',
+                                row.type === 'number'
+                                    ? 'md:col-span-2'
+                                    : row.type === 'text' ||
+                                        row.type === 'color'
+                                      ? 'md:col-span-3'
+                                      : 'md:col-span-6',
+                            ]"
                         >
-                            <Input
-                                v-model="item.icon"
-                                placeholder="Icon"
-                                class="md:col-span-2"
-                            />
-                            <Input
-                                v-model="item.title"
-                                placeholder="Title"
-                                class="md:col-span-4"
-                            />
-                            <Input
-                                v-model="item.subtitle"
-                                placeholder="Subtitle"
-                                class="md:col-span-4"
-                            />
+                            <!-- Boolean Toggle -->
                             <div
-                                class="flex items-center justify-end gap-2 md:col-span-2"
+                                v-if="row.type === 'boolean'"
+                                class="flex items-center justify-between gap-4"
                             >
-                                <label class="flex items-center gap-1 text-xs">
+                                <div>
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <p
+                                        class="font-mono text-xs text-muted-foreground"
+                                    >
+                                        {{ row.key }}
+                                    </p>
+                                </div>
+                                <Checkbox
+                                    :model-value="Boolean(formState[row.key])"
+                                    @update:model-value="
+                                        (v) => (formState[row.key] = Boolean(v))
+                                    "
+                                />
+                            </div>
+
+                            <!-- Color Picker -->
+                            <div
+                                v-else-if="row.type === 'color'"
+                                class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                                <div>
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <p
+                                        class="font-mono text-xs text-muted-foreground"
+                                    >
+                                        {{ row.key }}
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-2">
                                     <input
-                                        v-model="item.highlight"
-                                        type="checkbox"
+                                        type="color"
+                                        :value="
+                                            String(
+                                                formState[row.key] || '#154734',
+                                            )
+                                        "
+                                        class="h-9 w-14 cursor-pointer rounded border bg-background p-1"
+                                        @input="
+                                            formState[row.key] = (
+                                                $event.target as HTMLInputElement
+                                            ).value
+                                        "
                                     />
-                                    Accent
-                                </label>
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="removeItem(row.key, idx)"
-                                >
-                                    <Trash2 class="size-4 text-destructive" />
-                                </Button>
+                                    <Input
+                                        :model-value="
+                                            String(formState[row.key] ?? '')
+                                        "
+                                        class="w-36 font-mono text-xs"
+                                        @update:model-value="
+                                            (v) =>
+                                                (formState[row.key] = String(v))
+                                        "
+                                    />
+                                </div>
                             </div>
-                        </div>
-                    </div>
 
-                    <!-- Pack Options JSON -->
-                    <div
-                        v-else-if="row.key === 'pack_options_json'"
-                        class="space-y-2.5"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <div>
-                                <Label class="text-sm font-semibold">
-                                    Single &amp; Group Pack Sizes (Product
-                                    Cards)
-                                </Label>
-                                <p class="text-xs text-muted-foreground">
-                                    Set Pod Count &amp; Pack Discount (%).
-                                </p>
-                            </div>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addPackOption"
+                            <!-- Trust Pillars JSON -->
+                            <div
+                                v-else-if="row.key === 'trust_pillars_json'"
+                                class="space-y-3"
                             >
-                                <Plus class="mr-1 size-3.5" /> Add Pack Size
-                            </Button>
-                        </div>
-                        <div
-                            v-for="(item, idx) in asArray<PackOption>(row.key)"
-                            :key="idx"
-                            class="grid items-end gap-2 rounded-md border bg-muted/20 p-2.5 md:grid-cols-12"
-                        >
-                            <div class="md:col-span-2">
-                                <Label class="text-xs">Pods</Label>
-                                <Input
-                                    :model-value="item.n"
-                                    type="number"
-                                    min="5"
-                                    @update:model-value="
-                                        (v) => updatePackPods(item, Number(v))
-                                    "
-                                />
-                            </div>
-                            <div class="md:col-span-3">
-                                <Label class="text-xs">Pack Discount (%)</Label>
-                                <Input
-                                    :model-value="packDiscountPct(item)"
-                                    type="number"
-                                    min="0"
-                                    max="80"
-                                    @update:model-value="
-                                        (v) =>
-                                            updatePackDiscountPct(
-                                                item,
-                                                Number(v),
-                                            )
-                                    "
-                                />
-                            </div>
-                            <div class="md:col-span-3">
-                                <Label class="text-xs">Badge Text</Label>
-                                <Input v-model="item.disc" />
-                            </div>
-                            <div class="md:col-span-3">
-                                <p class="text-[11px] font-semibold">
-                                    Effective Total Off:
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ packDiscountPct(item) }}% pack +
-                                    {{
-                                        Number(
-                                            item.n <= 10
-                                                ? formState.subscription_discount_percent
-                                                : formState.subscription_group_discount_percent,
-                                        ) || 0
-                                    }}% sub =
-                                    <strong class="text-emerald-700"
-                                        >{{
-                                            Math.round(
-                                                (1 -
-                                                    (1 -
-                                                        packDiscountPct(item) /
-                                                            100) *
-                                                        (1 -
-                                                            (Number(
-                                                                item.n <= 10
-                                                                    ? formState.subscription_discount_percent
-                                                                    : formState.subscription_group_discount_percent,
-                                                            ) || 0) /
-                                                                100)) *
-                                                    100,
-                                            )
-                                        }}% off</strong
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <Label class="text-sm font-semibold">{{
+                                            row.label
+                                        }}</Label>
+                                        <p
+                                            class="font-mono text-xs text-muted-foreground"
+                                        >
+                                            {{ row.key }}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addTrustPillar"
                                     >
-                                </p>
-                            </div>
-                            <div class="flex justify-end md:col-span-1">
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="removeItem(row.key, idx)"
+                                        <Plus class="mr-1 size-3.5" /> Add
+                                        Pillar
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(item, idx) in asArray<TrustPillar>(
+                                        row.key,
+                                    )"
+                                    :key="idx"
+                                    class="grid gap-2 rounded-md border bg-muted/20 p-3 md:grid-cols-12"
                                 >
-                                    <Trash2 class="size-4 text-destructive" />
-                                </Button>
+                                    <Input
+                                        v-model="item.icon"
+                                        placeholder="Icon"
+                                        class="md:col-span-2"
+                                    />
+                                    <Input
+                                        v-model="item.title"
+                                        placeholder="Title"
+                                        class="md:col-span-4"
+                                    />
+                                    <Input
+                                        v-model="item.subtitle"
+                                        placeholder="Subtitle"
+                                        class="md:col-span-4"
+                                    />
+                                    <div
+                                        class="flex items-center justify-end gap-2 md:col-span-2"
+                                    >
+                                        <label
+                                            class="flex items-center gap-1 text-xs"
+                                        >
+                                            <input
+                                                v-model="item.highlight"
+                                                type="checkbox"
+                                            />
+                                            Accent
+                                        </label>
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeItem(row.key, idx)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
 
-                    <!-- Builder Box Tiers JSON -->
-                    <div
-                        v-else-if="row.key === 'builder_sizes_json'"
-                        class="space-y-2.5"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <div>
-                                <Label class="text-sm font-semibold">
-                                    Custom Pack Builder Tiers (#builder)
-                                </Label>
-                                <p class="text-xs text-muted-foreground">
-                                    Set Box Capsules &amp; Tier Discount (%). If
-                                    customer subscribes, Custom Sub % stacks on
-                                    top.
-                                </p>
-                            </div>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addBuilderSize"
+                            <!-- Pack Options JSON -->
+                            <div
+                                v-else-if="row.key === 'pack_options_json'"
+                                class="space-y-2.5"
                             >
-                                <Plus class="mr-1 size-3.5" /> Add Box Tier
-                            </Button>
-                        </div>
-                        <div
-                            v-for="(item, idx) in asArray<BuilderSize>(row.key)"
-                            :key="idx"
-                            class="grid items-end gap-2 rounded-md border bg-muted/20 p-2.5 md:grid-cols-12"
-                        >
-                            <div class="md:col-span-2">
-                                <Label class="text-xs">Capsules</Label>
-                                <Input
-                                    v-model.number="item.n"
-                                    type="number"
-                                    min="10"
+                                <div
+                                    class="flex items-center justify-between gap-2"
+                                >
+                                    <div>
+                                        <Label class="text-sm font-semibold">
+                                            Single &amp; Group Pack Sizes
+                                            (Product Cards)
+                                        </Label>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Set Pod Count &amp; Pack Discount
+                                            (%).
+                                        </p>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addPackOption"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add Pack
+                                        Size
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(item, idx) in asArray<PackOption>(
+                                        row.key,
+                                    )"
+                                    :key="idx"
+                                    class="grid items-end gap-2 rounded-md border bg-muted/20 p-2.5 md:grid-cols-12"
+                                >
+                                    <div class="md:col-span-2">
+                                        <Label class="text-xs">Pods</Label>
+                                        <Input
+                                            :model-value="item.n"
+                                            type="number"
+                                            min="5"
+                                            @update:model-value="
+                                                (v) =>
+                                                    updatePackPods(
+                                                        item,
+                                                        Number(v),
+                                                    )
+                                            "
+                                        />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <Label class="text-xs"
+                                            >Pack Discount (%)</Label
+                                        >
+                                        <Input
+                                            :model-value="packDiscountPct(item)"
+                                            type="number"
+                                            min="0"
+                                            max="80"
+                                            @update:model-value="
+                                                (v) =>
+                                                    updatePackDiscountPct(
+                                                        item,
+                                                        Number(v),
+                                                    )
+                                            "
+                                        />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <Label class="text-xs"
+                                            >Badge Text</Label
+                                        >
+                                        <Input v-model="item.disc" />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <p class="text-[11px] font-semibold">
+                                            Effective Total Off:
+                                        </p>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ packDiscountPct(item) }}% pack +
+                                            {{
+                                                Number(
+                                                    item.n <= 10
+                                                        ? formState.subscription_discount_percent
+                                                        : formState.subscription_group_discount_percent,
+                                                ) || 0
+                                            }}% sub =
+                                            <strong class="text-emerald-700"
+                                                >{{
+                                                    Math.round(
+                                                        (1 -
+                                                            (1 -
+                                                                packDiscountPct(
+                                                                    item,
+                                                                ) /
+                                                                    100) *
+                                                                (1 -
+                                                                    (Number(
+                                                                        item.n <=
+                                                                            10
+                                                                            ? formState.subscription_discount_percent
+                                                                            : formState.subscription_group_discount_percent,
+                                                                    ) || 0) /
+                                                                        100)) *
+                                                            100,
+                                                    )
+                                                }}% off</strong
+                                            >
+                                        </p>
+                                    </div>
+                                    <div class="flex justify-end md:col-span-1">
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeItem(row.key, idx)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Builder Box Tiers JSON -->
+                            <div
+                                v-else-if="row.key === 'builder_sizes_json'"
+                                class="space-y-2.5"
+                            >
+                                <div
+                                    class="flex items-center justify-between gap-2"
+                                >
+                                    <div>
+                                        <Label class="text-sm font-semibold">
+                                            Custom Pack Builder Tiers (#builder)
+                                        </Label>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Set Box Capsules &amp; Tier Discount
+                                            (%). If customer subscribes, Custom
+                                            Sub % stacks on top.
+                                        </p>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addBuilderSize"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add Box
+                                        Tier
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(item, idx) in asArray<BuilderSize>(
+                                        row.key,
+                                    )"
+                                    :key="idx"
+                                    class="grid items-end gap-2 rounded-md border bg-muted/20 p-2.5 md:grid-cols-12"
+                                >
+                                    <div class="md:col-span-2">
+                                        <Label class="text-xs">Capsules</Label>
+                                        <Input
+                                            v-model.number="item.n"
+                                            type="number"
+                                            min="10"
+                                        />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <Label class="text-xs"
+                                            >Box Discount (%)</Label
+                                        >
+                                        <Input
+                                            :model-value="
+                                                Math.round((item.d || 0) * 100)
+                                            "
+                                            type="number"
+                                            min="0"
+                                            max="80"
+                                            @update:model-value="
+                                                (v) =>
+                                                    (item.d =
+                                                        Math.max(
+                                                            0,
+                                                            Math.min(
+                                                                80,
+                                                                Number(v) || 0,
+                                                            ),
+                                                        ) / 100)
+                                            "
+                                        />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <Label class="text-xs"
+                                            >Tier Label</Label
+                                        >
+                                        <Input v-model="item.label" />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <p class="text-[11px] font-semibold">
+                                            Effective Total Off:
+                                        </p>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{
+                                                Math.round((item.d || 0) * 100)
+                                            }}% box +
+                                            {{
+                                                Number(
+                                                    formState.subscription_builder_discount_percent,
+                                                ) || 0
+                                            }}% sub =
+                                            <strong class="text-emerald-700"
+                                                >{{
+                                                    Math.round(
+                                                        (1 -
+                                                            (1 -
+                                                                (item.d || 0)) *
+                                                                (1 -
+                                                                    (Number(
+                                                                        formState.subscription_builder_discount_percent,
+                                                                    ) || 0) /
+                                                                        100)) *
+                                                            100,
+                                                    )
+                                                }}% off</strong
+                                            >
+                                        </p>
+                                    </div>
+                                    <div class="flex justify-end md:col-span-1">
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeItem(row.key, idx)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Why Pillars JSON -->
+                            <div
+                                v-else-if="row.key === 'why_pillars_json'"
+                                class="space-y-3"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addWhyPillar"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add Card
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(item, idx) in asArray<WhyPillar>(
+                                        row.key,
+                                    )"
+                                    :key="idx"
+                                    class="space-y-2 rounded-md border bg-muted/20 p-3"
+                                >
+                                    <div class="flex gap-2">
+                                        <Input
+                                            v-model="item.kicker"
+                                            placeholder="Kicker (e.g. 01 / Craft)"
+                                            class="w-40"
+                                        />
+                                        <Input
+                                            v-model="item.title"
+                                            placeholder="Heading"
+                                            class="flex-1"
+                                        />
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeItem(row.key, idx)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                    <textarea
+                                        v-model="item.body"
+                                        rows="2"
+                                        class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                                    />
+                                </div>
+                            </div>
+
+                            <!-- Sustain Cards JSON -->
+                            <div
+                                v-else-if="row.key === 'sustain_cards_json'"
+                                class="space-y-3"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addSustainCard"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add Card
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(item, idx) in asArray<SustainCard>(
+                                        row.key,
+                                    )"
+                                    :key="idx"
+                                    class="space-y-2 rounded-md border bg-muted/20 p-3"
+                                >
+                                    <div class="flex gap-2">
+                                        <Input
+                                            v-model="item.icon"
+                                            placeholder="Emoji"
+                                            class="w-20"
+                                        />
+                                        <Input
+                                            v-model="item.title"
+                                            placeholder="Title"
+                                            class="flex-1"
+                                        />
+                                        <Input
+                                            v-model="item.footer"
+                                            placeholder="Footer tag"
+                                            class="w-52"
+                                        />
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeItem(row.key, idx)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                    <textarea
+                                        v-model="item.body"
+                                        rows="3"
+                                        class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                                    />
+                                </div>
+                            </div>
+
+                            <!-- Policy Sections Array JSON (Terms / Privacy) -->
+                            <div
+                                v-else-if="
+                                    row.key === 'terms_sections_json' ||
+                                    row.key === 'privacy_sections_json'
+                                "
+                                class="space-y-3"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addPolicySection(row.key)"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add
+                                        Section
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(sec, idx) in asArray<PolicySection>(
+                                        row.key,
+                                    )"
+                                    :key="idx"
+                                    class="space-y-2 rounded-md border bg-muted/20 p-3"
+                                >
+                                    <div class="flex gap-2">
+                                        <Input
+                                            v-model="sec.title"
+                                            placeholder="Section Heading"
+                                            class="flex-1 font-semibold"
+                                        />
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeItem(row.key, idx)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                    <textarea
+                                        v-model="sec.body"
+                                        rows="3"
+                                        class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                                    />
+                                </div>
+                            </div>
+
+                            <!-- Subscription Delivery Frequencies (Dropdown Options) -->
+                            <div
+                                v-else-if="
+                                    row.key === 'subscription_frequencies_json'
+                                "
+                                class="space-y-3"
+                            >
+                                <div
+                                    class="flex items-start justify-between gap-2"
+                                >
+                                    <div>
+                                        <Label class="text-sm font-semibold">{{
+                                            row.label
+                                        }}</Label>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Controls the Subscribe &amp; Save
+                                            delivery dropdown across Home
+                                            Product Cards, Product Detail,
+                                            Custom Pack Builder, Quiz, and Cart.
+                                        </p>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addSubFreq"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add
+                                        Frequency
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(freq, idx) in asArray<unknown>(
+                                        row.key,
+                                    )"
+                                    :key="idx"
+                                    class="flex items-center gap-2"
+                                >
+                                    <Input
+                                        :model-value="
+                                            normalizeSubFreq(freq).label
+                                        "
+                                        placeholder="Label (e.g. Fortnightly, Every 2 weeks)"
+                                        class="flex-1"
+                                        @update:model-value="
+                                            updateSubFreq(idx, 'label', $event)
+                                        "
+                                    />
+                                    <div class="flex items-center gap-1.5">
+                                        <Input
+                                            :model-value="
+                                                normalizeSubFreq(freq).days
+                                            "
+                                            type="number"
+                                            min="1"
+                                            class="w-20"
+                                            @update:model-value="
+                                                updateSubFreq(
+                                                    idx,
+                                                    'days',
+                                                    $event,
+                                                )
+                                            "
+                                        />
+                                        <span
+                                            class="text-xs whitespace-nowrap text-muted-foreground"
+                                            >days</span
+                                        >
+                                    </div>
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="removeItem(row.key, idx)"
+                                    >
+                                        <Trash2
+                                            class="size-4 text-destructive"
+                                        />
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <!-- String Array JSON (Story Paragraphs) -->
+                            <div
+                                v-else-if="
+                                    row.key === 'story_paragraphs_json' ||
+                                    row.key === 'coffee_story_paragraphs_json'
+                                "
+                                class="space-y-3"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        @click="addParagraph(row.key)"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add Item
+                                    </Button>
+                                </div>
+                                <div
+                                    v-for="(p, idx) in asArray<string>(row.key)"
+                                    :key="idx"
+                                    class="flex gap-2"
+                                >
+                                    <textarea
+                                        :value="p"
+                                        rows="3"
+                                        class="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+                                        @input="
+                                            asArray<string>(row.key)[idx] = (
+                                                $event.target as HTMLTextAreaElement
+                                            ).value
+                                        "
+                                    />
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="removeItem(row.key, idx)"
+                                    >
+                                        <Trash2
+                                            class="size-4 text-destructive"
+                                        />
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <!-- Textarea -->
+                            <div
+                                v-else-if="row.type === 'textarea'"
+                                class="space-y-2"
+                            >
+                                <div
+                                    class="flex items-baseline justify-between"
+                                >
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <span
+                                        class="font-mono text-xs text-muted-foreground"
+                                        >{{ row.key }}</span
+                                    >
+                                </div>
+                                <textarea
+                                    :value="String(formState[row.key] ?? '')"
+                                    rows="3"
+                                    class="w-full rounded-md border bg-background px-3 py-2 text-sm focus:ring-2 focus:ring-ring focus:outline-none"
+                                    @input="
+                                        formState[row.key] = (
+                                            $event.target as HTMLTextAreaElement
+                                        ).value
+                                    "
                                 />
                             </div>
-                            <div class="md:col-span-3">
-                                <Label class="text-xs">Box Discount (%)</Label>
+
+                            <!-- Default Theme Dropdown -->
+                            <div
+                                v-else-if="row.key === 'default_theme'"
+                                class="space-y-2"
+                            >
+                                <div
+                                    class="flex items-baseline justify-between"
+                                >
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <span
+                                        class="font-mono text-xs text-muted-foreground"
+                                        >{{ row.key }}</span
+                                    >
+                                </div>
+                                <select
+                                    :value="
+                                        String(formState[row.key] || 'light')
+                                    "
+                                    class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                                    @change="
+                                        formState[row.key] = (
+                                            $event.target as HTMLSelectElement
+                                        ).value
+                                    "
+                                >
+                                    <option value="light">
+                                        Day / Light Mode
+                                    </option>
+                                    <option value="dark">
+                                        Night / Dark Mode
+                                    </option>
+                                    <option value="system">
+                                        Match Visitor Device
+                                    </option>
+                                </select>
+                            </div>
+
+                            <!-- Media Upload Helper (Hero, Day/Night Logo, Favicon) -->
+                            <div
+                                v-else-if="mediaUploadMap[row.key]"
+                                class="space-y-3"
+                            >
+                                <div
+                                    class="flex items-baseline justify-between gap-2"
+                                >
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <span
+                                        class="font-mono text-xs text-muted-foreground"
+                                        >{{
+                                            mediaUploadMap[row.key].hint
+                                        }}</span
+                                    >
+                                </div>
+                                <div class="flex flex-col gap-3 sm:flex-row">
+                                    <Input
+                                        :model-value="
+                                            String(formState[row.key] ?? '')
+                                        "
+                                        :placeholder="
+                                            mediaUploadMap[row.key].placeholder
+                                        "
+                                        class="flex-1"
+                                        @update:model-value="
+                                            (v) =>
+                                                (formState[row.key] = String(v))
+                                        "
+                                    />
+                                    <label
+                                        class="inline-flex cursor-pointer items-center gap-2 rounded-md border bg-secondary px-3 py-2 text-xs font-medium hover:bg-secondary/80"
+                                    >
+                                        <Upload class="size-4" />
+                                        Upload Image
+                                        <input
+                                            type="file"
+                                            accept="image/*,.ico,.svg"
+                                            class="hidden"
+                                            @change="
+                                                onMediaFileSelected(
+                                                    row.key,
+                                                    $event,
+                                                )
+                                            "
+                                        />
+                                    </label>
+                                    <Button
+                                        v-if="
+                                            mediaPreviews[row.key] ||
+                                            formState[row.key]
+                                        "
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        @click="clearMediaSetting(row.key)"
+                                    >
+                                        Clear
+                                    </Button>
+                                </div>
+                                <div
+                                    v-if="
+                                        mediaPreviews[row.key] ||
+                                        formState[row.key]
+                                    "
+                                    class="inline-flex rounded-lg border p-3"
+                                    :class="
+                                        mediaUploadMap[row.key].darkPreview
+                                            ? 'bg-[#0D1913]'
+                                            : 'bg-white'
+                                    "
+                                >
+                                    <img
+                                        :src="
+                                            mediaPreviews[row.key] ||
+                                            String(formState[row.key] || '')
+                                        "
+                                        :alt="row.label"
+                                        :class="
+                                            mediaUploadMap[row.key].isFavicon
+                                                ? 'size-10 object-contain'
+                                                : 'h-16 max-w-xs object-contain'
+                                        "
+                                    />
+                                </div>
+                            </div>
+
+                            <!-- Standard Text / Number Input -->
+                            <div v-else class="space-y-2">
+                                <div
+                                    class="flex items-baseline justify-between"
+                                >
+                                    <Label class="text-sm font-semibold">{{
+                                        row.label
+                                    }}</Label>
+                                    <span
+                                        class="font-mono text-xs text-muted-foreground"
+                                        >{{ row.key }}</span
+                                    >
+                                </div>
                                 <Input
+                                    :type="
+                                        row.type === 'number'
+                                            ? 'number'
+                                            : 'text'
+                                    "
                                     :model-value="
-                                        Math.round((item.d || 0) * 100)
+                                        String(formState[row.key] ?? '')
                                     "
-                                    type="number"
-                                    min="0"
-                                    max="80"
                                     @update:model-value="
-                                        (v) =>
-                                            (item.d =
-                                                Math.max(
-                                                    0,
-                                                    Math.min(
-                                                        80,
-                                                        Number(v) || 0,
-                                                    ),
-                                                ) / 100)
+                                        (v) => (formState[row.key] = v)
                                     "
                                 />
                             </div>
-                            <div class="md:col-span-3">
-                                <Label class="text-xs">Tier Label</Label>
-                                <Input v-model="item.label" />
-                            </div>
-                            <div class="md:col-span-3">
-                                <p class="text-[11px] font-semibold">
-                                    Effective Total Off:
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ Math.round((item.d || 0) * 100) }}% box +
-                                    {{
-                                        Number(
-                                            formState.subscription_builder_discount_percent,
-                                        ) || 0
-                                    }}% sub =
-                                    <strong class="text-emerald-700"
-                                        >{{
-                                            Math.round(
-                                                (1 -
-                                                    (1 - (item.d || 0)) *
-                                                        (1 -
-                                                            (Number(
-                                                                formState.subscription_builder_discount_percent,
-                                                            ) || 0) /
-                                                                100)) *
-                                                    100,
-                                            )
-                                        }}% off</strong
-                                    >
-                                </p>
-                            </div>
-                            <div class="flex justify-end md:col-span-1">
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="removeItem(row.key, idx)"
-                                >
-                                    <Trash2 class="size-4 text-destructive" />
-                                </Button>
-                            </div>
                         </div>
-                    </div>
+                    </CardContent>
+                </Card>
 
-                    <!-- Why Pillars JSON -->
-                    <div
-                        v-else-if="row.key === 'why_pillars_json'"
-                        class="space-y-3"
+                <div v-if="advancedTextSettings.length > 0" class="space-y-2.5">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="text-xs"
+                        @click="showAdvancedText = !showAdvancedText"
                     >
-                        <div class="flex items-center justify-between">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addWhyPillar"
-                            >
-                                <Plus class="mr-1 size-3.5" /> Add Card
-                            </Button>
-                        </div>
-                        <div
-                            v-for="(item, idx) in asArray<WhyPillar>(row.key)"
-                            :key="idx"
-                            class="space-y-2 rounded-md border bg-muted/20 p-3"
+                        {{
+                            showAdvancedText
+                                ? 'Hide Advanced Page Text & Labels'
+                                : `Customize Page Text & Labels (${advancedTextSettings.length})`
+                        }}
+                    </Button>
+
+                    <Card v-if="showAdvancedText">
+                        <CardContent
+                            class="grid grid-cols-1 gap-2.5 md:grid-cols-2"
                         >
-                            <div class="flex gap-2">
-                                <Input
-                                    v-model="item.kicker"
-                                    placeholder="Kicker (e.g. 01 / Craft)"
-                                    class="w-40"
-                                />
-                                <Input
-                                    v-model="item.title"
-                                    placeholder="Heading"
-                                    class="flex-1"
-                                />
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="removeItem(row.key, idx)"
-                                >
-                                    <Trash2 class="size-4 text-destructive" />
-                                </Button>
-                            </div>
-                            <textarea
-                                v-model="item.body"
-                                rows="2"
-                                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                            />
-                        </div>
-                    </div>
-
-                    <!-- Sustain Cards JSON -->
-                    <div
-                        v-else-if="row.key === 'sustain_cards_json'"
-                        class="space-y-3"
-                    >
-                        <div class="flex items-center justify-between">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addSustainCard"
+                            <div
+                                v-for="row in advancedTextSettings"
+                                :key="row.key"
+                                class="space-y-1.5 rounded-lg border p-3"
                             >
-                                <Plus class="mr-1 size-3.5" /> Add Card
-                            </Button>
-                        </div>
-                        <div
-                            v-for="(item, idx) in asArray<SustainCard>(row.key)"
-                            :key="idx"
-                            class="space-y-2 rounded-md border bg-muted/20 p-3"
-                        >
-                            <div class="flex gap-2">
-                                <Input
-                                    v-model="item.icon"
-                                    placeholder="Emoji"
-                                    class="w-20"
-                                />
-                                <Input
-                                    v-model="item.title"
-                                    placeholder="Title"
-                                    class="flex-1"
-                                />
-                                <Input
-                                    v-model="item.footer"
-                                    placeholder="Footer tag"
-                                    class="w-52"
-                                />
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="removeItem(row.key, idx)"
-                                >
-                                    <Trash2 class="size-4 text-destructive" />
-                                </Button>
-                            </div>
-                            <textarea
-                                v-model="item.body"
-                                rows="3"
-                                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                            />
-                        </div>
-                    </div>
-
-                    <!-- Policy Sections Array JSON (Terms / Privacy) -->
-                    <div
-                        v-else-if="
-                            row.key === 'terms_sections_json' ||
-                            row.key === 'privacy_sections_json'
-                        "
-                        class="space-y-3"
-                    >
-                        <div class="flex items-center justify-between">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addPolicySection(row.key)"
-                            >
-                                <Plus class="mr-1 size-3.5" /> Add Section
-                            </Button>
-                        </div>
-                        <div
-                            v-for="(sec, idx) in asArray<PolicySection>(
-                                row.key,
-                            )"
-                            :key="idx"
-                            class="space-y-2 rounded-md border bg-muted/20 p-3"
-                        >
-                            <div class="flex gap-2">
-                                <Input
-                                    v-model="sec.title"
-                                    placeholder="Section Heading"
-                                    class="flex-1 font-semibold"
-                                />
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="removeItem(row.key, idx)"
-                                >
-                                    <Trash2 class="size-4 text-destructive" />
-                                </Button>
-                            </div>
-                            <textarea
-                                v-model="sec.body"
-                                rows="3"
-                                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                            />
-                        </div>
-                    </div>
-
-                    <!-- Subscription Delivery Frequencies (Dropdown Options) -->
-                    <div
-                        v-else-if="row.key === 'subscription_frequencies_json'"
-                        class="space-y-3"
-                    >
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <Label class="text-sm font-semibold">{{
+                                <Label class="text-xs font-semibold">{{
                                     row.label
                                 }}</Label>
-                                <p class="text-xs text-muted-foreground">
-                                    Controls the Subscribe &amp; Save delivery
-                                    dropdown across Home Product Cards, Product
-                                    Detail, Custom Pack Builder, Quiz, and Cart.
-                                </p>
-                            </div>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addSubFreq"
-                            >
-                                <Plus class="mr-1 size-3.5" /> Add Frequency
-                            </Button>
-                        </div>
-                        <div
-                            v-for="(freq, idx) in asArray<unknown>(row.key)"
-                            :key="idx"
-                            class="flex items-center gap-2"
-                        >
-                            <Input
-                                :model-value="normalizeSubFreq(freq).label"
-                                placeholder="Label (e.g. Fortnightly, Every 2 weeks)"
-                                class="flex-1"
-                                @update:model-value="
-                                    updateSubFreq(idx, 'label', $event)
-                                "
-                            />
-                            <div class="flex items-center gap-1.5">
+                                <textarea
+                                    v-if="row.type === 'textarea'"
+                                    :value="String(formState[row.key] ?? '')"
+                                    rows="2"
+                                    class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                                    @input="
+                                        formState[row.key] = (
+                                            $event.target as HTMLTextAreaElement
+                                        ).value
+                                    "
+                                />
                                 <Input
-                                    :model-value="normalizeSubFreq(freq).days"
-                                    type="number"
-                                    min="1"
-                                    class="w-20"
+                                    v-else
+                                    :model-value="
+                                        String(formState[row.key] ?? '')
+                                    "
                                     @update:model-value="
-                                        updateSubFreq(idx, 'days', $event)
+                                        (v) => (formState[row.key] = v)
                                     "
                                 />
-                                <span
-                                    class="text-xs whitespace-nowrap text-muted-foreground"
-                                    >days</span
-                                >
                             </div>
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                @click="removeItem(row.key, idx)"
-                            >
-                                <Trash2 class="size-4 text-destructive" />
-                            </Button>
-                        </div>
-                    </div>
-
-                    <!-- String Array JSON (Story Paragraphs) -->
-                    <div
-                        v-else-if="
-                            row.key === 'story_paragraphs_json' ||
-                            row.key === 'coffee_story_paragraphs_json'
-                        "
-                        class="space-y-3"
-                    >
-                        <div class="flex items-center justify-between">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="addParagraph(row.key)"
-                            >
-                                <Plus class="mr-1 size-3.5" /> Add Item
-                            </Button>
-                        </div>
-                        <div
-                            v-for="(p, idx) in asArray<string>(row.key)"
-                            :key="idx"
-                            class="flex gap-2"
-                        >
-                            <textarea
-                                :value="p"
-                                rows="3"
-                                class="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
-                                @input="
-                                    asArray<string>(row.key)[idx] = (
-                                        $event.target as HTMLTextAreaElement
-                                    ).value
-                                "
-                            />
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                @click="removeItem(row.key, idx)"
-                            >
-                                <Trash2 class="size-4 text-destructive" />
-                            </Button>
-                        </div>
-                    </div>
-
-                    <!-- Textarea -->
-                    <div v-else-if="row.type === 'textarea'" class="space-y-2">
-                        <div class="flex items-baseline justify-between">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <span
-                                class="font-mono text-xs text-muted-foreground"
-                                >{{ row.key }}</span
-                            >
-                        </div>
-                        <textarea
-                            :value="String(formState[row.key] ?? '')"
-                            rows="3"
-                            class="w-full rounded-md border bg-background px-3 py-2 text-sm focus:ring-2 focus:ring-ring focus:outline-none"
-                            @input="
-                                formState[row.key] = (
-                                    $event.target as HTMLTextAreaElement
-                                ).value
-                            "
-                        />
-                    </div>
-
-                    <!-- Default Theme Dropdown -->
-                    <div
-                        v-else-if="row.key === 'default_theme'"
-                        class="space-y-2"
-                    >
-                        <div class="flex items-baseline justify-between">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <span
-                                class="font-mono text-xs text-muted-foreground"
-                                >{{ row.key }}</span
-                            >
-                        </div>
-                        <select
-                            :value="String(formState[row.key] || 'light')"
-                            class="h-9 w-full rounded-md border bg-background px-3 text-sm"
-                            @change="
-                                formState[row.key] = (
-                                    $event.target as HTMLSelectElement
-                                ).value
-                            "
-                        >
-                            <option value="light">Day / Light Mode</option>
-                            <option value="dark">Night / Dark Mode</option>
-                            <option value="system">Match Visitor Device</option>
-                        </select>
-                    </div>
-
-                    <!-- Media Upload Helper (Hero, Day/Night Logo, Favicon) -->
-                    <div v-else-if="mediaUploadMap[row.key]" class="space-y-3">
-                        <div class="flex items-baseline justify-between gap-2">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <span
-                                class="font-mono text-xs text-muted-foreground"
-                                >{{ mediaUploadMap[row.key].hint }}</span
-                            >
-                        </div>
-                        <div class="flex flex-col gap-3 sm:flex-row">
-                            <Input
-                                :model-value="String(formState[row.key] ?? '')"
-                                :placeholder="
-                                    mediaUploadMap[row.key].placeholder
-                                "
-                                class="flex-1"
-                                @update:model-value="
-                                    (v) => (formState[row.key] = String(v))
-                                "
-                            />
-                            <label
-                                class="inline-flex cursor-pointer items-center gap-2 rounded-md border bg-secondary px-3 py-2 text-xs font-medium hover:bg-secondary/80"
-                            >
-                                <Upload class="size-4" />
-                                Upload Image
-                                <input
-                                    type="file"
-                                    accept="image/*,.ico,.svg"
-                                    class="hidden"
-                                    @change="
-                                        onMediaFileSelected(row.key, $event)
-                                    "
-                                />
-                            </label>
-                            <Button
-                                v-if="
-                                    mediaPreviews[row.key] || formState[row.key]
-                                "
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                @click="clearMediaSetting(row.key)"
-                            >
-                                Clear
-                            </Button>
-                        </div>
-                        <div
-                            v-if="mediaPreviews[row.key] || formState[row.key]"
-                            class="inline-flex rounded-lg border p-3"
-                            :class="
-                                mediaUploadMap[row.key].darkPreview
-                                    ? 'bg-[#0D1913]'
-                                    : 'bg-white'
-                            "
-                        >
-                            <img
-                                :src="
-                                    mediaPreviews[row.key] ||
-                                    String(formState[row.key] || '')
-                                "
-                                :alt="row.label"
-                                :class="
-                                    mediaUploadMap[row.key].isFavicon
-                                        ? 'size-10 object-contain'
-                                        : 'h-16 max-w-xs object-contain'
-                                "
-                            />
-                        </div>
-                    </div>
-
-                    <!-- Standard Text / Number Input -->
-                    <div v-else class="space-y-2">
-                        <div class="flex items-baseline justify-between">
-                            <Label class="text-sm font-semibold">{{
-                                row.label
-                            }}</Label>
-                            <span
-                                class="font-mono text-xs text-muted-foreground"
-                                >{{ row.key }}</span
-                            >
-                        </div>
-                        <Input
-                            :type="row.type === 'number' ? 'number' : 'text'"
-                            :model-value="String(formState[row.key] ?? '')"
-                            @update:model-value="
-                                (v) => (formState[row.key] = v)
-                            "
-                        />
-                    </div>
+                        </CardContent>
+                    </Card>
                 </div>
-            </CardContent>
-        </Card>
-
-        <div v-if="advancedTextSettings.length > 0" class="space-y-2.5">
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                class="text-xs"
-                @click="showAdvancedText = !showAdvancedText"
-            >
-                {{
-                    showAdvancedText
-                        ? 'Hide Advanced Page Text & Labels'
-                        : `Customize Page Text & Labels (${advancedTextSettings.length})`
-                }}
-            </Button>
-
-            <Card v-if="showAdvancedText">
-                <CardContent class="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                    <div
-                        v-for="row in advancedTextSettings"
-                        :key="row.key"
-                        class="space-y-1.5 rounded-lg border p-3"
-                    >
-                        <Label class="text-xs font-semibold">{{
-                            row.label
-                        }}</Label>
-                        <textarea
-                            v-if="row.type === 'textarea'"
-                            :value="String(formState[row.key] ?? '')"
-                            rows="2"
-                            class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                            @input="
-                                formState[row.key] = (
-                                    $event.target as HTMLTextAreaElement
-                                ).value
-                            "
-                        />
-                        <Input
-                            v-else
-                            :model-value="String(formState[row.key] ?? '')"
-                            @update:model-value="
-                                (v) => (formState[row.key] = v)
-                            "
-                        />
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
-
             </div>
         </div>
 

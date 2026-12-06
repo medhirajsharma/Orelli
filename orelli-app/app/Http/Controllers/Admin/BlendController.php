@@ -149,6 +149,8 @@ class BlendController extends Controller
             'description' => ['required', 'string', 'max:3000'],
             'in_stock' => ['required', 'boolean'],
             'is_active' => ['required', 'boolean'],
+            'allow_in_builder' => ['sometimes', 'boolean'],
+            'allow_subscription' => ['sometimes', 'boolean'],
             'tag' => ['required', 'string', 'max:80'],
             'bg_class' => ['required', 'string', 'max:40'],
             'image_url' => ['nullable', 'string', 'max:500'],

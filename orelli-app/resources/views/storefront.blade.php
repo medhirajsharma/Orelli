@@ -4353,7 +4353,7 @@ body {
               </div>
             </div>
 
-            ${ORELLI_CONFIG.subEnabled ? `
+            ${ORELLI_CONFIG.subEnabled && b.allowSub !== false ? `
               <label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v3-${idx}">
                 <span class="flex items-center gap-1.5 text-ink font-semibold">
                   <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
@@ -4520,7 +4520,13 @@ body {
       `;
     }).join('');
 
+    if (b.allowSub === false && state.product.buy === 'sub') {
+      state.product.buy = 'once';
+    }
     document.querySelectorAll('[data-buy]').forEach(function(e) {
+      if (e.dataset.buy === 'sub') {
+        e.classList.toggle('hidden', b.allowSub === false);
+      }
       e.setAttribute('aria-pressed', e.dataset.buy === state.product.buy);
     });
     if ($('pFreqWrap')) $('pFreqWrap').classList.toggle('hidden', state.product.buy !== 'sub');
@@ -4664,6 +4670,7 @@ body {
     }).join('');
 
     $('bList').innerHTML = BLENDS.map(function(b, i) {
+      if (b.allowBuilder === false) return '';
       return `
         <div class="flex items-center gap-4 py-4">
           <div class="w-14 h-14 rounded-2xl ${b.bgClass} shrink-0 border border-line bg-cover bg-center" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
