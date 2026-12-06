@@ -396,6 +396,10 @@ class CustomerAuthController extends Controller
             'notes' => trim(($order->notes ? $order->notes."\n" : '').$note),
         ]);
 
+        if ((int) $order->beans_redeemed > 0) {
+            $customer->increment('beans_balance', (int) $order->beans_redeemed);
+        }
+
         Subscription::query()
             ->where('source_order_id', $order->id)
             ->update(['status' => 'Cancelled']);

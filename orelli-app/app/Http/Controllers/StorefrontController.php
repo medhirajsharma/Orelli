@@ -379,6 +379,7 @@ class StorefrontController extends Controller
 
         $payMethod = $validated['payment_method'] ?? 'UPI';
 
+        $beansRedeemed = 0;
         $beansEnabled = ! array_key_exists('beans_enabled', $settings) || (bool) $settings['beans_enabled'];
         if ($beansEnabled && ! empty($validated['use_beans']) && $customer && $customer->beans_balance > 0 && $totalAmount > 0) {
             $beansRedeemed = min($totalAmount, (int) $customer->beans_balance);
@@ -451,6 +452,7 @@ class StorefrontController extends Controller
             'razorpay_order_id' => $rzpOrderId,
             'subtotal' => $subtotal,
             'discount_amount' => $discountAmount,
+            'beans_redeemed' => $beansRedeemed,
             'coupon_code' => $appliedCode,
             'shipping_fee' => $shippingFee,
             'total_amount' => $totalAmount,
