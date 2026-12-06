@@ -5449,10 +5449,12 @@ body {
       subFreq: isSub ? freq : null
     });
 
-    state.discountCode = ORELLI_CONFIG.welcomeCoupon || 'WELCOME10';
+    var duoCoupon = ORELLI_CONFIG.welcomeCoupon || 'WELCOME10';
+    state.discountCode = duoCoupon;
     state.discountRate = (ORELLI_CONFIG.quizDuoDiscountPct || 10) / 100;
     window.saveCart();
     window.closeQuizModal();
+    window.openCart();
     window.openCart();
   };
 
