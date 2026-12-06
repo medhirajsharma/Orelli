@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesAdminListing;
 use App\Http\Controllers\Controller;
 use App\Models\Blend;
 use App\Models\QuizQuestion;
@@ -13,12 +14,31 @@ use Inertia\Response;
 
 class QuizController extends Controller
 {
-    public function index(): Response
+    use HandlesAdminListing;
+
+    public function index(Request $request): Response
     {
         OrelliDataSeeder::ensureSeeded();
 
+        $perPage = $this->resolvePerPage($request, 15);
+        $search = $this->resolveSearch($request);
+        $status = (string) $request->string('status', 'all');
+
+        $questionQuery = QuizQuestion::query();
+        $this->applySearchFilter($questionQuery, $search, [
+            'question_key',
+            'topic',
+            'category_label',
+            'question_text',
+        ]);
+        if ($status === 'active') {
+            $questionQuery->where('is_active', true);
+        } elseif ($status === 'hidden') {
+            $questionQuery->where('is_active', false);
+        }
+
         return Inertia::render('admin/Quiz', [
-            'questions' => QuizQuestion::query()->orderBy('sort_order')->orderBy('id')->get(),
+            'questions' => $questionQuery->orderBy('sort_order')->orderBy('id')->paginate($perPage)->withQueryString(),
             'blends' => Blend::query()->orderBy('sort_order')->orderBy('id')->get([
                 'id',
                 'name',
@@ -35,6 +55,11 @@ class QuizController extends Controller
                 'is_active',
                 'in_stock',
             ]),
+            'filters' => [
+                'search' => $search,
+                'status' => $status,
+                'per_page' => $perPage,
+            ],
         ]);
     }
 

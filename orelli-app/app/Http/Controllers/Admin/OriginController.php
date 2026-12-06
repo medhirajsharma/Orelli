@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesAdminListing;
 use App\Http\Controllers\Controller;
 use App\Models\Origin;
 use Database\Seeders\OrelliDataSeeder;
@@ -12,12 +13,41 @@ use Inertia\Response;
 
 class OriginController extends Controller
 {
-    public function index(): Response
+    use HandlesAdminListing;
+
+    public function index(Request $request): Response
     {
         OrelliDataSeeder::ensureSeeded();
 
+        $perPage = $this->resolvePerPage($request, 15);
+        $query = Origin::query();
+
+        $this->applySearchFilter($query, $this->resolveSearch($request), [
+            'country',
+            'region',
+            'blends_used',
+            'badge',
+            'soil',
+        ]);
+
+        $status = (string) $request->string('status', 'all');
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'hidden') {
+            $query->where('is_active', false);
+        }
+
         return Inertia::render('admin/Origins', [
-            'origins' => Origin::query()->orderBy('sort_order')->orderBy('id')->get(),
+            'origins' => $query->orderBy('sort_order')->orderBy('id')->paginate($perPage)->withQueryString(),
+            'stats' => [
+                'total' => Origin::query()->count(),
+                'active' => Origin::query()->where('is_active', true)->count(),
+            ],
+            'filters' => [
+                'search' => $this->resolveSearch($request),
+                'status' => $status,
+                'per_page' => $perPage,
+            ],
         ]);
     }
 

@@ -68,9 +68,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('coupons/{coupon}', [CouponController::class, 'destroy'])->name('coupons.destroy');
 
         Route::get('orders', [OrderController::class, 'index'])->name('orders');
+        Route::get('orders/export', [OrderController::class, 'exportCsv'])->name('orders.export');
+        Route::patch('orders/bulk-status', [OrderController::class, 'bulkStatus'])->name('orders.bulk-status');
+        Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
 
         Route::get('inquiries', [InquiryController::class, 'index'])->name('inquiries');
+        Route::get('inquiries/export', [InquiryController::class, 'exportCsv'])->name('inquiries.export');
+        Route::patch('inquiries/bulk-status', [InquiryController::class, 'bulkStatus'])->name('inquiries.bulk-status');
         Route::patch('inquiries/{inquiry}/status', [InquiryController::class, 'updateStatus'])->name('inquiries.status');
         Route::delete('inquiries/{inquiry}', [InquiryController::class, 'destroy'])->name('inquiries.destroy');
     });

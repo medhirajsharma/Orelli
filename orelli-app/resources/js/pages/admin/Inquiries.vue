@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { Trash2 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Download, Eye, RotateCcw, Search, Trash2 } from '@lucide/vue';
+import { computed, reactive, ref, watch } from 'vue';
+import PaginationBar from '@/components/admin/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,10 +12,27 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import {
+    cleanQueryParams,
+    formatDateTime,
+    type PaginatedResponse,
+    visitAdminTable,
+} from '@/lib/adminTable';
 import { dashboard } from '@/routes';
 import { inquiries as inquiriesRoute } from '@/routes/admin';
 import {
+    bulkStatus as bulkStatusRoute,
     destroy as destroyInquiryRoute,
+    exportMethod as exportInquiriesRoute,
     status as updateInquiryStatusRoute,
 } from '@/routes/admin/inquiries';
 
@@ -33,8 +51,23 @@ type InquiryRow = {
     created_at: string;
 };
 
+type InquiryFilters = {
+    search: string;
+    type: string;
+    status: string;
+    per_page: number;
+};
+
 const props = defineProps<{
-    inquiries: InquiryRow[];
+    inquiries: PaginatedResponse<InquiryRow>;
+    counts: {
+        all: number;
+        contact: number;
+        corporate: number;
+        notify: number;
+        newsletter: number;
+    };
+    filters: InquiryFilters;
 }>();
 
 defineOptions({
@@ -46,13 +79,93 @@ defineOptions({
     },
 });
 
-const filterType = ref<string>('all');
+const filterForm = reactive<InquiryFilters>({
+    search: props.filters.search ?? '',
+    type: props.filters.type ?? 'all',
+    status: props.filters.status ?? 'all',
+    per_page: props.filters.per_page ?? 15,
+});
 
-const filtered = computed(() =>
-    filterType.value === 'all'
-        ? props.inquiries
-        : props.inquiries.filter((i) => i.type === filterType.value),
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function applyFilters(page = 1): void {
+    visitAdminTable(inquiriesRoute.url(), { ...filterForm, page });
+}
+
+watch(
+    () => filterForm.search,
+    () => {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+        }
+        searchTimer = setTimeout(() => applyFilters(1), 320);
+    },
 );
+
+function setTypeFilter(typeVal: string): void {
+    filterForm.type = typeVal;
+    applyFilters(1);
+}
+
+function resetFilters(): void {
+    filterForm.search = '';
+    filterForm.type = 'all';
+    filterForm.status = 'all';
+    filterForm.per_page = 15;
+    applyFilters(1);
+}
+
+const exportUrl = computed(() =>
+    exportInquiriesRoute.url({
+        query: cleanQueryParams({
+            search: filterForm.search,
+            type: filterForm.type,
+            status: filterForm.status,
+        }),
+    }),
+);
+
+const selectedIds = ref<number[]>([]);
+const bulkStatusVal = ref('Resolved');
+
+const allOnPageSelected = computed(
+    () =>
+        props.inquiries.data.length > 0 &&
+        props.inquiries.data.every((i) => selectedIds.value.includes(i.id)),
+);
+
+function toggleAll(checked: boolean): void {
+    selectedIds.value = checked ? props.inquiries.data.map((i) => i.id) : [];
+}
+
+function toggleOne(id: number, checked: boolean): void {
+    if (checked) {
+        if (!selectedIds.value.includes(id)) {
+            selectedIds.value.push(id);
+        }
+    } else {
+        selectedIds.value = selectedIds.value.filter((x) => x !== id);
+    }
+}
+
+function applyBulkStatus(): void {
+    if (selectedIds.value.length === 0) {
+        return;
+    }
+    router.patch(
+        bulkStatusRoute.url(),
+        {
+            ids: selectedIds.value,
+            status: bulkStatusVal.value,
+        },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                selectedIds.value = [];
+            },
+        },
+    );
+}
 
 function updateStatus(id: number, status: string): void {
     router.patch(
@@ -68,134 +181,376 @@ function removeEntry(id: number): void {
     }
     router.delete(destroyInquiryRoute.url(id), { preserveScroll: true });
 }
+
+const activeInquiry = ref<InquiryRow | null>(null);
+const detailOpen = ref(false);
+
+function openDetails(inq: InquiryRow): void {
+    activeInquiry.value = inq;
+    detailOpen.value = true;
+}
 </script>
 
 <template>
     <Head title="Inquiries & Leads" />
 
-    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
-        <div class="rounded-xl border bg-card p-5 shadow-xs">
-            <h1 class="text-2xl font-bold tracking-tight">
-                Customer Inquiries, B2B Quotes & Club Subscribers
-            </h1>
-            <p class="text-sm text-muted-foreground">
-                Every contact form ticket, corporate quote request, sold-out
-                notify email, and newsletter signup goes directly into this
-                inbox.
-            </p>
+    <div class="flex flex-1 flex-col gap-5 p-4 md:p-6">
+        <div
+            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+        >
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">
+                    Customer Inquiries, B2B Quotes &amp; Club Subscribers
+                </h1>
+                <p class="text-sm text-muted-foreground">
+                    Server-paginated inbox for contact tickets, corporate
+                    quotes, stock alerts, and newsletter signups.
+                </p>
+            </div>
+            <Button as="a" :href="exportUrl" variant="outline">
+                <Download class="mr-2 size-4" /> Export CSV
+            </Button>
         </div>
 
+        <!-- Type Tabs -->
         <div class="flex flex-wrap gap-2">
             <Button
                 size="sm"
-                :variant="filterType === 'all' ? 'default' : 'outline'"
-                @click="filterType = 'all'"
+                :variant="filterForm.type === 'all' ? 'default' : 'outline'"
+                @click="setTypeFilter('all')"
             >
-                All ({{ inquiries.length }})
+                All ({{ counts.all.toLocaleString('en-IN') }})
             </Button>
             <Button
                 size="sm"
-                :variant="filterType === 'contact' ? 'default' : 'outline'"
-                @click="filterType = 'contact'"
+                :variant="filterForm.type === 'contact' ? 'default' : 'outline'"
+                @click="setTypeFilter('contact')"
             >
-                Contact Tickets
+                Contact Tickets ({{ counts.contact }})
             </Button>
             <Button
                 size="sm"
-                :variant="filterType === 'corporate' ? 'default' : 'outline'"
-                @click="filterType = 'corporate'"
+                :variant="
+                    filterForm.type === 'corporate' ? 'default' : 'outline'
+                "
+                @click="setTypeFilter('corporate')"
             >
-                Corporate B2B
+                Corporate B2B ({{ counts.corporate }})
             </Button>
             <Button
                 size="sm"
-                :variant="filterType === 'notify' ? 'default' : 'outline'"
-                @click="filterType = 'notify'"
+                :variant="filterForm.type === 'notify' ? 'default' : 'outline'"
+                @click="setTypeFilter('notify')"
             >
-                Stock Notify
+                Stock Notify ({{ counts.notify }})
             </Button>
             <Button
                 size="sm"
-                :variant="filterType === 'newsletter' ? 'default' : 'outline'"
-                @click="filterType = 'newsletter'"
+                :variant="
+                    filterForm.type === 'newsletter' ? 'default' : 'outline'
+                "
+                @click="setTypeFilter('newsletter')"
             >
-                Newsletter
+                Newsletter ({{ counts.newsletter }})
             </Button>
         </div>
 
+        <!-- Search & Filters -->
         <Card>
-            <CardHeader>
-                <CardTitle>Submissions ({{ filtered.length }})</CardTitle>
-                <CardDescription> Sorted newest first. </CardDescription>
-            </CardHeader>
-            <CardContent class="divide-y">
-                <div
-                    v-if="filtered.length === 0"
-                    class="py-8 text-center text-sm text-muted-foreground"
-                >
-                    No submissions in this filter yet.
+            <CardContent
+                class="flex flex-wrap items-center justify-between gap-3 pt-5"
+            >
+                <div class="flex flex-1 flex-wrap items-center gap-3">
+                    <div class="relative min-w-[240px] flex-1">
+                        <Search
+                            class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
+                        />
+                        <Input
+                            v-model="filterForm.search"
+                            placeholder="Search ticket #, name, company, email, phone, blend, message..."
+                            class="pl-9"
+                        />
+                    </div>
+                    <select
+                        v-model="filterForm.status"
+                        class="h-9 rounded-md border bg-background px-3 text-xs font-medium"
+                        @change="applyFilters(1)"
+                    >
+                        <option value="all">All Statuses</option>
+                        <option value="New">New</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                    </select>
+                    <Button size="sm" variant="ghost" @click="resetFilters">
+                        <RotateCcw class="mr-1.5 size-3.5" /> Reset
+                    </Button>
                 </div>
+
                 <div
-                    v-for="inq in filtered"
-                    :key="inq.id"
-                    class="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
+                    v-if="selectedIds.length > 0"
+                    class="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-1.5 text-xs"
                 >
-                    <div class="space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Badge variant="outline">{{
-                                inq.type.toUpperCase()
-                            }}</Badge>
-                            <span
-                                v-if="inq.ticket_no"
-                                class="font-mono text-xs font-bold"
-                                >{{ inq.ticket_no }}</span
-                            >
-                            <span class="font-semibold">{{
-                                inq.name || inq.company || inq.email || 'Lead'
-                            }}</span>
-                        </div>
-                        <p class="text-xs text-muted-foreground">
-                            {{ inq.email || 'No email' }}
-                            <span v-if="inq.phone">
-                                &middot; {{ inq.phone }}</span
-                            >
-                            <span v-if="inq.monthly_requirement">
-                                &middot; Volume:
-                                {{ inq.monthly_requirement }}</span
-                            >
-                            <span v-if="inq.blend_name">
-                                &middot; Blend: {{ inq.blend_name }}</span
-                            >
-                        </p>
-                        <p v-if="inq.message" class="text-sm">
-                            {{ inq.message }}
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <select
-                            :value="inq.status"
-                            class="h-8 rounded-md border bg-background px-2 text-xs font-medium"
-                            @change="
-                                updateStatus(
-                                    inq.id,
-                                    ($event.target as HTMLSelectElement).value,
-                                )
-                            "
-                        >
-                            <option value="New">New</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Resolved">Resolved</option>
-                        </select>
-                        <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            @click="removeEntry(inq.id)"
-                        >
-                            <Trash2 class="size-4 text-destructive" />
-                        </Button>
-                    </div>
+                    <span class="font-semibold"
+                        >{{ selectedIds.length }} selected:</span
+                    >
+                    <select
+                        v-model="bulkStatusVal"
+                        class="h-7 rounded border bg-background px-2 text-xs font-medium"
+                    >
+                        <option value="New">New</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                    </select>
+                    <Button size="sm" class="h-7" @click="applyBulkStatus">
+                        Apply
+                    </Button>
                 </div>
             </CardContent>
         </Card>
+
+        <!-- Data Table -->
+        <Card>
+            <CardHeader class="pb-3">
+                <CardTitle>Submissions</CardTitle>
+                <CardDescription>Sorted newest first.</CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-4">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead
+                            class="border-b bg-muted/30 text-xs text-muted-foreground uppercase"
+                        >
+                            <tr>
+                                <th class="w-10 px-3 py-3">
+                                    <Checkbox
+                                        :model-value="allOnPageSelected"
+                                        @update:model-value="
+                                            (v) => toggleAll(Boolean(v))
+                                        "
+                                    />
+                                </th>
+                                <th class="px-3 py-3">Type &amp; Ticket</th>
+                                <th class="px-3 py-3">Contact / Lead</th>
+                                <th class="px-3 py-3">Details / Message</th>
+                                <th class="px-3 py-3">Received</th>
+                                <th class="px-3 py-3">Status</th>
+                                <th class="px-3 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-if="inquiries.data.length === 0">
+                                <td
+                                    colspan="7"
+                                    class="py-12 text-center text-sm text-muted-foreground"
+                                >
+                                    No submissions matched this filter.
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="inq in inquiries.data"
+                                :key="inq.id"
+                                class="hover:bg-muted/20"
+                            >
+                                <td class="px-3 py-3 align-top">
+                                    <Checkbox
+                                        :model-value="
+                                            selectedIds.includes(inq.id)
+                                        "
+                                        @update:model-value="
+                                            (v) => toggleOne(inq.id, Boolean(v))
+                                        "
+                                    />
+                                </td>
+                                <td class="px-3 py-3 align-top">
+                                    <Badge variant="outline">{{
+                                        inq.type.toUpperCase()
+                                    }}</Badge>
+                                    <p
+                                        v-if="inq.ticket_no"
+                                        class="mt-1 font-mono text-xs font-bold"
+                                    >
+                                        {{ inq.ticket_no }}
+                                    </p>
+                                </td>
+                                <td class="px-3 py-3 align-top">
+                                    <p class="font-semibold">
+                                        {{
+                                            inq.name ||
+                                            inq.company ||
+                                            inq.email ||
+                                            'Lead'
+                                        }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ inq.email || 'No email' }}
+                                    </p>
+                                    <p
+                                        v-if="inq.phone"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ inq.phone }}
+                                    </p>
+                                </td>
+                                <td
+                                    class="max-w-sm px-3 py-3 align-top text-xs"
+                                >
+                                    <p
+                                        v-if="inq.blend_name"
+                                        class="font-medium"
+                                    >
+                                        Blend: {{ inq.blend_name }}
+                                    </p>
+                                    <p
+                                        v-if="inq.monthly_requirement"
+                                        class="font-medium"
+                                    >
+                                        Monthly Volume:
+                                        {{ inq.monthly_requirement }}
+                                    </p>
+                                    <p
+                                        v-if="inq.message"
+                                        class="line-clamp-2 text-muted-foreground"
+                                    >
+                                        {{ inq.message }}
+                                    </p>
+                                    <span
+                                        v-if="
+                                            !inq.blend_name &&
+                                            !inq.monthly_requirement &&
+                                            !inq.message
+                                        "
+                                        class="text-muted-foreground"
+                                        >—</span
+                                    >
+                                </td>
+                                <td
+                                    class="px-3 py-3 align-top text-xs whitespace-nowrap text-muted-foreground"
+                                >
+                                    {{ formatDateTime(inq.created_at) }}
+                                </td>
+                                <td class="px-3 py-3 align-top">
+                                    <select
+                                        :value="inq.status"
+                                        class="h-8 rounded-md border bg-background px-2 text-xs font-medium"
+                                        @change="
+                                            updateStatus(
+                                                inq.id,
+                                                (
+                                                    $event.target as HTMLSelectElement
+                                                ).value,
+                                            )
+                                        "
+                                    >
+                                        <option value="New">New</option>
+                                        <option value="In Progress">
+                                            In Progress
+                                        </option>
+                                        <option value="Resolved">
+                                            Resolved
+                                        </option>
+                                    </select>
+                                </td>
+                                <td
+                                    class="px-3 py-3 text-right align-top whitespace-nowrap"
+                                >
+                                    <div class="inline-flex gap-1">
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            title="View Full Submission"
+                                            @click="openDetails(inq)"
+                                        >
+                                            <Eye class="size-4" />
+                                        </Button>
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeEntry(inq.id)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <PaginationBar
+                    :meta="inquiries"
+                    label="submissions"
+                    @page="(p) => applyFilters(p)"
+                    @per-page="
+                        (n) => {
+                            filterForm.per_page = n;
+                            applyFilters(1);
+                        }
+                    "
+                />
+            </CardContent>
+        </Card>
+
+        <Dialog v-model:open="detailOpen">
+            <DialogContent class="max-w-lg">
+                <DialogHeader v-if="activeInquiry">
+                    <DialogTitle>
+                        {{ activeInquiry.type.toUpperCase() }}
+                        <span v-if="activeInquiry.ticket_no">
+                            &middot; {{ activeInquiry.ticket_no }}
+                        </span>
+                    </DialogTitle>
+                </DialogHeader>
+                <div v-if="activeInquiry" class="space-y-3 text-sm">
+                    <div
+                        class="space-y-1 rounded-lg border bg-muted/20 p-3 text-xs"
+                    >
+                        <p v-if="activeInquiry.name">
+                            <strong>Name:</strong> {{ activeInquiry.name }}
+                        </p>
+                        <p v-if="activeInquiry.company">
+                            <strong>Company:</strong>
+                            {{ activeInquiry.company }}
+                        </p>
+                        <p v-if="activeInquiry.email">
+                            <strong>Email:</strong> {{ activeInquiry.email }}
+                        </p>
+                        <p v-if="activeInquiry.phone">
+                            <strong>Phone:</strong> {{ activeInquiry.phone }}
+                        </p>
+                        <p v-if="activeInquiry.blend_name">
+                            <strong>Blend Requested:</strong>
+                            {{ activeInquiry.blend_name }}
+                        </p>
+                        <p v-if="activeInquiry.monthly_requirement">
+                            <strong>Monthly Volume:</strong>
+                            {{ activeInquiry.monthly_requirement }}
+                        </p>
+                        <p>
+                            <strong>Received:</strong>
+                            {{ formatDateTime(activeInquiry.created_at) }}
+                        </p>
+                    </div>
+                    <div v-if="activeInquiry.message" class="space-y-1">
+                        <p
+                            class="text-xs font-bold text-muted-foreground uppercase"
+                        >
+                            Message
+                        </p>
+                        <p
+                            class="rounded-lg border p-3 text-xs leading-relaxed whitespace-pre-wrap"
+                        >
+                            {{ activeInquiry.message }}
+                        </p>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" @click="detailOpen = false">
+                        Close
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

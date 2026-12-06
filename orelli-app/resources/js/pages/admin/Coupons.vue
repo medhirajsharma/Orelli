@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Edit, Plus, Trash2 } from '@lucide/vue';
-import { ref } from 'vue';
+import { Edit, Plus, RotateCcw, Search, Trash2 } from '@lucide/vue';
+import { reactive, ref, watch } from 'vue';
+import PaginationBar from '@/components/admin/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { type PaginatedResponse, visitAdminTable } from '@/lib/adminTable';
 import { dashboard } from '@/routes';
 import { coupons as couponsRoute } from '@/routes/admin';
 import { destroy, store, update } from '@/routes/admin/coupons';
@@ -34,8 +36,19 @@ type CouponRow = {
     is_active: boolean;
 };
 
-defineProps<{
-    coupons: CouponRow[];
+type CouponFilters = {
+    search: string;
+    status: string;
+    per_page: number;
+};
+
+const props = defineProps<{
+    coupons: PaginatedResponse<CouponRow>;
+    stats: {
+        total: number;
+        active: number;
+    };
+    filters: CouponFilters;
 }>();
 
 defineOptions({
@@ -46,6 +59,35 @@ defineOptions({
         ],
     },
 });
+
+const filterForm = reactive<CouponFilters>({
+    search: props.filters.search ?? '',
+    status: props.filters.status ?? 'all',
+    per_page: props.filters.per_page ?? 15,
+});
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function applyFilters(page = 1): void {
+    visitAdminTable(couponsRoute.url(), { ...filterForm, page });
+}
+
+watch(
+    () => filterForm.search,
+    () => {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+        }
+        searchTimer = setTimeout(() => applyFilters(1), 320);
+    },
+);
+
+function resetFilters(): void {
+    filterForm.search = '';
+    filterForm.status = 'all';
+    filterForm.per_page = 15;
+    applyFilters(1);
+}
 
 const modalOpen = ref(false);
 const editingId = ref<number | null>(null);
@@ -72,6 +114,20 @@ function openEdit(c: CouponRow): void {
     form.description = c.description ?? '';
     form.is_active = c.is_active;
     modalOpen.value = true;
+}
+
+function quickToggleActive(c: CouponRow): void {
+    router.put(
+        update.url(c.id),
+        {
+            code: c.code,
+            discount_percent: c.discount_percent,
+            min_order_amount: c.min_order_amount,
+            description: c.description ?? '',
+            is_active: !c.is_active,
+        },
+        { preserveScroll: true },
+    );
 }
 
 function submitForm(): void {
@@ -103,17 +159,18 @@ function removeCoupon(c: CouponRow): void {
 <template>
     <Head title="Coupons Manager" />
 
-    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-5 p-4 md:p-6">
         <div
             class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">
-                    Promo Codes & Coupons
+                    Promo Codes &amp; Coupons ({{ stats.active }} active /
+                    {{ stats.total }} total)
                 </h1>
                 <p class="text-sm text-muted-foreground">
-                    Create and toggle storefront cart promo codes checked live
-                    at checkout.
+                    Search, filter, and toggle storefront promo codes checked
+                    live at checkout.
                 </p>
             </div>
             <Button @click="openCreate">
@@ -122,73 +179,136 @@ function removeCoupon(c: CouponRow): void {
         </div>
 
         <Card>
-            <CardHeader>
-                <CardTitle>Active & Inactive Coupons</CardTitle>
+            <CardContent class="flex flex-wrap items-center gap-3 pt-5">
+                <div class="relative min-w-[240px] flex-1">
+                    <Search
+                        class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
+                    />
+                    <Input
+                        v-model="filterForm.search"
+                        placeholder="Search coupon code or description..."
+                        class="pl-9"
+                    />
+                </div>
+                <select
+                    v-model="filterForm.status"
+                    class="h-9 rounded-md border bg-background px-3 text-xs font-medium"
+                    @change="applyFilters(1)"
+                >
+                    <option value="all">All Statuses</option>
+                    <option value="active">Active Only</option>
+                    <option value="disabled">Disabled Only</option>
+                </select>
+                <Button size="sm" variant="ghost" @click="resetFilters">
+                    <RotateCcw class="mr-1.5 size-3.5" /> Reset
+                </Button>
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader class="pb-3">
+                <CardTitle>Promo Codes</CardTitle>
                 <CardDescription>
                     Customers enter these in the storefront Slide-Out Cart
                     Drawer.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead
-                        class="border-b text-xs text-muted-foreground uppercase"
-                    >
-                        <tr>
-                            <th class="py-3 pr-4">Code</th>
-                            <th class="py-3 pr-4">Discount</th>
-                            <th class="py-3 pr-4">Min Order</th>
-                            <th class="py-3 pr-4">Description</th>
-                            <th class="py-3 pr-4">Status</th>
-                            <th class="py-3 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr v-for="c in coupons" :key="c.id">
-                            <td class="py-3 pr-4 font-mono font-bold">
-                                {{ c.code }}
-                            </td>
-                            <td class="py-3 pr-4 font-semibold">
-                                {{ c.discount_percent }}% OFF
-                            </td>
-                            <td class="py-3 pr-4">
-                                {{
-                                    c.min_order_amount > 0
-                                        ? '₹' + c.min_order_amount
-                                        : 'No minimum'
-                                }}
-                            </td>
-                            <td class="py-3 pr-4 text-muted-foreground">
-                                {{ c.description || '—' }}
-                            </td>
-                            <td class="py-3 pr-4">
-                                <Badge
-                                    :variant="
-                                        c.is_active ? 'secondary' : 'outline'
-                                    "
+            <CardContent class="space-y-4">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead
+                            class="border-b bg-muted/30 text-xs text-muted-foreground uppercase"
+                        >
+                            <tr>
+                                <th class="px-3 py-3">Code</th>
+                                <th class="px-3 py-3">Discount</th>
+                                <th class="px-3 py-3">Min Order</th>
+                                <th class="px-3 py-3">Description</th>
+                                <th class="px-3 py-3">Status</th>
+                                <th class="px-3 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-if="coupons.data.length === 0">
+                                <td
+                                    colspan="6"
+                                    class="py-10 text-center text-sm text-muted-foreground"
                                 >
-                                    {{ c.is_active ? 'Active' : 'Disabled' }}
-                                </Badge>
-                            </td>
-                            <td class="py-3 text-right">
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="openEdit(c)"
+                                    No coupons matched this filter.
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="c in coupons.data"
+                                :key="c.id"
+                                class="hover:bg-muted/20"
+                            >
+                                <td class="px-3 py-3 font-mono font-bold">
+                                    {{ c.code }}
+                                </td>
+                                <td class="px-3 py-3 font-semibold">
+                                    {{ c.discount_percent }}% OFF
+                                </td>
+                                <td class="px-3 py-3">
+                                    {{
+                                        c.min_order_amount > 0
+                                            ? '₹' + c.min_order_amount
+                                            : 'No minimum'
+                                    }}
+                                </td>
+                                <td class="px-3 py-3 text-muted-foreground">
+                                    {{ c.description || '—' }}
+                                </td>
+                                <td class="px-3 py-3">
+                                    <Button
+                                        size="sm"
+                                        :variant="
+                                            c.is_active
+                                                ? 'secondary'
+                                                : 'outline'
+                                        "
+                                        @click="quickToggleActive(c)"
+                                    >
+                                        {{
+                                            c.is_active ? 'Active' : 'Disabled'
+                                        }}
+                                    </Button>
+                                </td>
+                                <td
+                                    class="px-3 py-3 text-right whitespace-nowrap"
                                 >
-                                    <Edit class="size-4" />
-                                </Button>
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    @click="removeCoupon(c)"
-                                >
-                                    <Trash2 class="size-4 text-destructive" />
-                                </Button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="openEdit(c)"
+                                    >
+                                        <Edit class="size-4" />
+                                    </Button>
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="removeCoupon(c)"
+                                    >
+                                        <Trash2
+                                            class="size-4 text-destructive"
+                                        />
+                                    </Button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <PaginationBar
+                    :meta="coupons"
+                    label="coupons"
+                    @page="(p) => applyFilters(p)"
+                    @per-page="
+                        (n) => {
+                            filterForm.per_page = n;
+                            applyFilters(1);
+                        }
+                    "
+                />
             </CardContent>
         </Card>
 
@@ -251,7 +371,7 @@ function removeCoupon(c: CouponRow): void {
                         Cancel
                     </Button>
                     <Button :disabled="form.processing" @click="submitForm">
-                        {{ form.processing ? 'Saving...' : 'Save Coupon' }}
+                        Save Coupon
                     </Button>
                 </DialogFooter>
             </DialogContent>

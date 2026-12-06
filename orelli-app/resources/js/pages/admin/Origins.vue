@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Edit, MapPin, Plus, Trash2 } from '@lucide/vue';
-import { ref } from 'vue';
+import { Edit, MapPin, Plus, RotateCcw, Search, Trash2 } from '@lucide/vue';
+import { reactive, ref, watch } from 'vue';
+import PaginationBar from '@/components/admin/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { type PaginatedResponse, visitAdminTable } from '@/lib/adminTable';
 import { dashboard } from '@/routes';
 import { origins as originsRoute } from '@/routes/admin';
 import { destroy, store, update } from '@/routes/admin/origins';
@@ -42,8 +44,19 @@ type OriginRow = {
     is_active: boolean;
 };
 
-defineProps<{
-    origins: OriginRow[];
+type OriginFilters = {
+    search: string;
+    status: string;
+    per_page: number;
+};
+
+const props = defineProps<{
+    origins: PaginatedResponse<OriginRow>;
+    stats: {
+        total: number;
+        active: number;
+    };
+    filters: OriginFilters;
 }>();
 
 defineOptions({
@@ -54,6 +67,35 @@ defineOptions({
         ],
     },
 });
+
+const filterForm = reactive<OriginFilters>({
+    search: props.filters.search ?? '',
+    status: props.filters.status ?? 'all',
+    per_page: props.filters.per_page ?? 15,
+});
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function applyFilters(page = 1): void {
+    visitAdminTable(originsRoute.url(), { ...filterForm, page });
+}
+
+watch(
+    () => filterForm.search,
+    () => {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+        }
+        searchTimer = setTimeout(() => applyFilters(1), 320);
+    },
+);
+
+function resetFilters(): void {
+    filterForm.search = '';
+    filterForm.status = 'all';
+    filterForm.per_page = 15;
+    applyFilters(1);
+}
 
 const modalOpen = ref(false);
 const editingId = ref<number | null>(null);
@@ -133,11 +175,14 @@ function removeOrigin(origin: OriginRow): void {
         >
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">
-                    Coffee Origins & Interactive World Map
+                    Coffee Origins &amp; Interactive World Map ({{
+                        stats.active
+                    }}
+                    live / {{ stats.total }} total)
                 </h1>
                 <p class="text-sm text-muted-foreground">
-                    Manage terroir cards and exact SVG map pin coordinates
-                    (viewBox 0-1000 X, 0-500 Y).
+                    Manage terroir records and SVG map pin coordinates (viewBox
+                    0-1000 X, 0-500 Y).
                 </p>
             </div>
             <Button @click="openCreate">
@@ -146,65 +191,169 @@ function removeOrigin(origin: OriginRow): void {
             </Button>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Card v-for="origin in origins" :key="origin.id">
-                <CardHeader class="flex flex-row items-start justify-between">
-                    <div>
-                        <CardTitle class="flex items-center gap-2 text-lg">
-                            <span>{{ origin.flag }}</span>
-                            <span>{{ origin.country }}</span>
-                        </CardTitle>
-                        <CardDescription>{{ origin.region }}</CardDescription>
-                    </div>
-                    <Badge
-                        :variant="origin.is_active ? 'secondary' : 'outline'"
-                    >
-                        {{ origin.is_active ? 'Live' : 'Hidden' }}
-                    </Badge>
-                </CardHeader>
-                <CardContent class="space-y-3 text-sm">
-                    <div class="grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                            <span class="text-muted-foreground"
-                                >Elevation:</span
-                            >
-                            <p class="font-medium">{{ origin.elevation }}</p>
-                        </div>
-                        <div>
-                            <span class="text-muted-foreground"
-                                >Map Coordinates:</span
-                            >
-                            <p class="flex items-center gap-1 font-mono">
-                                <MapPin class="size-3" />
-                                {{ origin.pin_x }}, {{ origin.pin_y }}
-                            </p>
-                        </div>
-                    </div>
-                    <p class="line-clamp-2 text-xs text-muted-foreground">
-                        {{ origin.character }}
-                    </p>
-                    <p class="text-xs font-medium">
-                        Blends: {{ origin.blends_used }}
-                    </p>
-                    <div class="flex justify-end gap-1 border-t pt-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            @click="openEdit(origin)"
+        <Card>
+            <CardContent class="flex flex-wrap items-center gap-3 pt-5">
+                <div class="relative min-w-[240px] flex-1">
+                    <Search
+                        class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
+                    />
+                    <Input
+                        v-model="filterForm.search"
+                        placeholder="Search country, region, blends, soil, badge..."
+                        class="pl-9"
+                    />
+                </div>
+                <select
+                    v-model="filterForm.status"
+                    class="h-9 rounded-md border bg-background px-3 text-xs font-medium"
+                    @change="applyFilters(1)"
+                >
+                    <option value="all">All Statuses</option>
+                    <option value="active">Live on Storefront</option>
+                    <option value="hidden">Hidden</option>
+                </select>
+                <Button size="sm" variant="ghost" @click="resetFilters">
+                    <RotateCcw class="mr-1.5 size-3.5" /> Reset
+                </Button>
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader class="pb-3">
+                <CardTitle>Origin Regions</CardTitle>
+                <CardDescription>
+                    Sorted by display order on the Origins showcase &amp; map.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-4">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead
+                            class="border-b bg-muted/30 text-xs text-muted-foreground uppercase"
                         >
-                            <Edit class="mr-1.5 size-3.5" /> Edit
-                        </Button>
-                        <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            @click="removeOrigin(origin)"
-                        >
-                            <Trash2 class="size-4 text-destructive" />
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
+                            <tr>
+                                <th class="px-3 py-3">Order</th>
+                                <th class="px-3 py-3">Country &amp; Region</th>
+                                <th class="px-3 py-3">Elevation &amp; Soil</th>
+                                <th class="px-3 py-3">Used In Blends</th>
+                                <th class="px-3 py-3">Map Coords</th>
+                                <th class="px-3 py-3">Status</th>
+                                <th class="px-3 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-if="origins.data.length === 0">
+                                <td
+                                    colspan="7"
+                                    class="py-10 text-center text-sm text-muted-foreground"
+                                >
+                                    No origins matched your filter.
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="origin in origins.data"
+                                :key="origin.id"
+                                class="hover:bg-muted/20"
+                            >
+                                <td class="px-3 py-3 font-mono">
+                                    {{ origin.sort_order }}
+                                </td>
+                                <td class="px-3 py-3">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-lg">{{
+                                            origin.flag
+                                        }}</span>
+                                        <div>
+                                            <p class="font-semibold">
+                                                {{ origin.country }}
+                                                <Badge
+                                                    variant="secondary"
+                                                    class="ml-1 text-[10px]"
+                                                    >{{ origin.badge }}</Badge
+                                                >
+                                            </p>
+                                            <p
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{ origin.region }}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="max-w-xs px-3 py-3 text-xs">
+                                    <p class="font-medium">
+                                        {{ origin.elevation }}
+                                    </p>
+                                    <p
+                                        class="line-clamp-1 text-muted-foreground"
+                                    >
+                                        {{ origin.soil }}
+                                    </p>
+                                </td>
+                                <td class="px-3 py-3 text-xs">
+                                    {{ origin.blends_used }}
+                                </td>
+                                <td
+                                    class="px-3 py-3 font-mono text-xs whitespace-nowrap"
+                                >
+                                    <span
+                                        class="inline-flex items-center gap-1"
+                                    >
+                                        <MapPin class="size-3" />
+                                        {{ origin.pin_x }}, {{ origin.pin_y }}
+                                    </span>
+                                </td>
+                                <td class="px-3 py-3">
+                                    <Badge
+                                        :variant="
+                                            origin.is_active
+                                                ? 'secondary'
+                                                : 'outline'
+                                        "
+                                    >
+                                        {{
+                                            origin.is_active ? 'Live' : 'Hidden'
+                                        }}
+                                    </Badge>
+                                </td>
+                                <td
+                                    class="px-3 py-3 text-right whitespace-nowrap"
+                                >
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="openEdit(origin)"
+                                    >
+                                        <Edit class="size-4" />
+                                    </Button>
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="removeOrigin(origin)"
+                                    >
+                                        <Trash2
+                                            class="size-4 text-destructive"
+                                        />
+                                    </Button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <PaginationBar
+                    :meta="origins"
+                    label="origins"
+                    @page="(p) => applyFilters(p)"
+                    @per-page="
+                        (n) => {
+                            filterForm.per_page = n;
+                            applyFilters(1);
+                        }
+                    "
+                />
+            </CardContent>
+        </Card>
 
         <Dialog v-model:open="modalOpen">
             <DialogContent class="max-h-[90vh] max-w-xl overflow-y-auto">

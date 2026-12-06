@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Edit, Link2, Plus, Save, Trash2 } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import {
+    Edit,
+    Link2,
+    Plus,
+    RotateCcw,
+    Save,
+    Search,
+    Trash2,
+} from '@lucide/vue';
+import { computed, reactive, ref, watch } from 'vue';
+import PaginationBar from '@/components/admin/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { type PaginatedResponse, visitAdminTable } from '@/lib/adminTable';
 import { dashboard } from '@/routes';
 import { quiz as quizRoute } from '@/routes/admin';
 import { destroy, mapping, store, update } from '@/routes/admin/quiz';
@@ -60,9 +70,16 @@ type BlendMappingRow = {
     in_stock: boolean;
 };
 
+type QuizFilters = {
+    search: string;
+    status: string;
+    per_page: number;
+};
+
 const props = defineProps<{
-    questions: QuizQuestionRow[];
+    questions: PaginatedResponse<QuizQuestionRow>;
     blends: BlendMappingRow[];
+    filters: QuizFilters;
 }>();
 
 defineOptions({
@@ -72,6 +89,50 @@ defineOptions({
             { title: 'Coffee Quiz & Mapping', href: quizRoute() },
         ],
     },
+});
+
+const filterForm = reactive<QuizFilters>({
+    search: props.filters.search ?? '',
+    status: props.filters.status ?? 'all',
+    per_page: props.filters.per_page ?? 15,
+});
+
+const blendSearch = ref('');
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function applyFilters(page = 1): void {
+    visitAdminTable(quizRoute.url(), { ...filterForm, page });
+}
+
+watch(
+    () => filterForm.search,
+    () => {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+        }
+        searchTimer = setTimeout(() => applyFilters(1), 320);
+    },
+);
+
+function resetFilters(): void {
+    filterForm.search = '';
+    filterForm.status = 'all';
+    filterForm.per_page = 15;
+    applyFilters(1);
+}
+
+const filteredMappingBlends = computed(() => {
+    const q = blendSearch.value.trim().toLowerCase();
+    if (!q) {
+        return props.blends;
+    }
+    return props.blends.filter(
+        (b) =>
+            b.name.toLowerCase().includes(q) ||
+            (b.quiz_key || '').toLowerCase().includes(q) ||
+            b.roast.toLowerCase().includes(q),
+    );
 });
 
 const mappedBlends = computed(() =>
@@ -156,7 +217,7 @@ function buildDefaultScores(): Record<string, number> {
 
 function openCreate(): void {
     editingId.value = null;
-    form.question_key = `q${props.questions.length + 1}`;
+    form.question_key = `q${props.questions.total + 1}`;
     form.topic = 'Taste Preference';
     form.category_label = 'Flavor Note • Step';
     form.question_text = 'New question?';
@@ -174,7 +235,7 @@ function openCreate(): void {
             scores: buildDefaultScores(),
         },
     ];
-    form.sort_order = props.questions.length + 1;
+    form.sort_order = props.questions.total + 1;
     form.is_active = true;
     modalOpen.value = true;
 }
@@ -264,139 +325,249 @@ function removeQuestion(q: QuizQuestionRow): void {
             </Button>
         </div>
 
-        <!-- Product Mapping Section -->
+        <!-- Product Mapping Table -->
         <Card>
-            <CardHeader>
-                <CardTitle class="flex items-center gap-2">
-                    <Link2 class="size-5" />
-                    Product-to-Quiz Mapping ({{ mappedBlends.length }} of
-                    {{ blends.length }} Products Mapped)
-                </CardTitle>
-                <CardDescription>
-                    Give any product a lowercase Quiz Key (e.g.
-                    <code>torino</code>, <code>malabar</code>) to include it in
-                    quiz question scoring and results.
-                </CardDescription>
-            </CardHeader>
-            <CardContent class="space-y-3">
-                <div
-                    v-for="blend in blends"
-                    :key="blend.id"
-                    class="grid gap-3 rounded-lg border bg-muted/20 p-3 md:grid-cols-12 md:items-end"
-                >
-                    <div class="md:col-span-3">
-                        <div class="flex items-center gap-2">
-                            <span
-                                class="size-4 shrink-0 rounded-full border"
-                                :style="{ backgroundColor: blend.color }"
-                            />
-                            <span class="text-sm font-semibold">{{
-                                blend.name
-                            }}</span>
-                        </div>
-                        <p class="mt-0.5 text-xs text-muted-foreground">
-                            Intensity {{ blend.intensity }}/13 &middot;
-                            {{ blend.roast }}
-                        </p>
-                    </div>
-                    <div class="md:col-span-2">
-                        <Label class="text-xs">Quiz Key</Label>
-                        <Input
-                            v-model="blendMapForms[blend.id].quiz_key"
-                            placeholder="e.g. torino"
-                            class="h-8 font-mono text-xs lowercase"
-                        />
-                    </div>
-                    <div class="md:col-span-2">
-                        <Label class="text-xs">Result Badge</Label>
-                        <Input
-                            v-model="blendMapForms[blend.id].quiz_badge"
-                            placeholder="Badge label"
-                            class="h-8 text-xs"
-                        />
-                    </div>
-                    <div class="md:col-span-4">
-                        <Label class="text-xs"
-                            >Custom Quiz Result Pitch (optional)</Label
-                        >
-                        <Input
-                            v-model="blendMapForms[blend.id].quiz_desc"
-                            placeholder="Shown in Rank #1 match card"
-                            class="h-8 text-xs"
-                        />
-                    </div>
-                    <div class="flex justify-end md:col-span-1">
-                        <Button
-                            size="sm"
-                            variant="secondary"
-                            :disabled="blendMapForms[blend.id].saving"
-                            @click="saveBlendMapping(blend.id)"
-                        >
-                            <Save class="size-3.5" />
-                        </Button>
-                    </div>
+            <CardHeader
+                class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+            >
+                <div>
+                    <CardTitle class="flex items-center gap-2">
+                        <Link2 class="size-5" />
+                        Product-to-Quiz Mapping ({{ mappedBlends.length }} of
+                        {{ blends.length }} Products Mapped)
+                    </CardTitle>
+                    <CardDescription>
+                        Assign a lowercase Quiz Key (e.g. <code>torino</code>,
+                        <code>malabar</code>) to include products in quiz
+                        scoring and results.
+                    </CardDescription>
                 </div>
+                <Input
+                    v-model="blendSearch"
+                    placeholder="Filter blends..."
+                    class="h-8 w-full sm:w-56"
+                />
+            </CardHeader>
+            <CardContent class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead
+                        class="border-b bg-muted/30 text-xs text-muted-foreground uppercase"
+                    >
+                        <tr>
+                            <th class="px-3 py-2.5">Blend</th>
+                            <th class="px-3 py-2.5">Quiz Key</th>
+                            <th class="px-3 py-2.5">Result Badge</th>
+                            <th class="px-3 py-2.5">Custom Result Pitch</th>
+                            <th class="px-3 py-2.5 text-right">Save</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        <tr
+                            v-for="blend in filteredMappingBlends"
+                            :key="blend.id"
+                        >
+                            <td class="px-3 py-2.5">
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="size-3.5 shrink-0 rounded-full border"
+                                        :style="{
+                                            backgroundColor: blend.color,
+                                        }"
+                                    />
+                                    <span class="font-semibold">{{
+                                        blend.name
+                                    }}</span>
+                                </div>
+                                <p class="text-[11px] text-muted-foreground">
+                                    {{ blend.intensity }}/13 &middot;
+                                    {{ blend.roast }}
+                                </p>
+                            </td>
+                            <td class="px-3 py-2.5">
+                                <Input
+                                    v-model="blendMapForms[blend.id].quiz_key"
+                                    placeholder="e.g. torino"
+                                    class="h-8 w-32 font-mono text-xs lowercase"
+                                />
+                            </td>
+                            <td class="px-3 py-2.5">
+                                <Input
+                                    v-model="blendMapForms[blend.id].quiz_badge"
+                                    placeholder="Badge label"
+                                    class="h-8 w-36 text-xs"
+                                />
+                            </td>
+                            <td class="px-3 py-2.5">
+                                <Input
+                                    v-model="blendMapForms[blend.id].quiz_desc"
+                                    placeholder="Shown in Rank #1 match card"
+                                    class="h-8 min-w-[200px] text-xs"
+                                />
+                            </td>
+                            <td class="px-3 py-2.5 text-right">
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    :disabled="blendMapForms[blend.id].saving"
+                                    @click="saveBlendMapping(blend.id)"
+                                >
+                                    <Save class="size-3.5" />
+                                </Button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </CardContent>
         </Card>
 
-        <!-- Questions List -->
-        <div class="space-y-4">
-            <Card v-for="q in questions" :key="q.id">
-                <CardHeader class="flex flex-row items-start justify-between">
-                    <div>
-                        <CardDescription>
-                            #{{ q.sort_order }} &middot; Key:
-                            <span class="font-mono">{{ q.question_key }}</span>
-                            &middot; {{ q.category_label }}
-                        </CardDescription>
-                        <CardTitle class="mt-1 text-lg">{{
-                            q.question_text
-                        }}</CardTitle>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <Badge :variant="q.is_active ? 'secondary' : 'outline'">
-                            {{ q.is_active ? 'Active' : 'Hidden' }}
-                        </Badge>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            @click="openEdit(q)"
+        <!-- Questions Filter Toolbar & Table -->
+        <Card>
+            <CardContent class="flex flex-wrap items-center gap-3 pt-5">
+                <div class="relative min-w-[240px] flex-1">
+                    <Search
+                        class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
+                    />
+                    <Input
+                        v-model="filterForm.search"
+                        placeholder="Search quiz key, topic, or question text..."
+                        class="pl-9"
+                    />
+                </div>
+                <select
+                    v-model="filterForm.status"
+                    class="h-9 rounded-md border bg-background px-3 text-xs font-medium"
+                    @change="applyFilters(1)"
+                >
+                    <option value="all">All Questions</option>
+                    <option value="active">Active Only</option>
+                    <option value="hidden">Hidden Only</option>
+                </select>
+                <Button size="sm" variant="ghost" @click="resetFilters">
+                    <RotateCcw class="mr-1.5 size-3.5" /> Reset
+                </Button>
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader class="pb-3">
+                <CardTitle>Quiz Questions ({{ questions.total }})</CardTitle>
+                <CardDescription>
+                    Sorted by display order; edit option weights for any mapped
+                    product.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-4">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead
+                            class="border-b bg-muted/30 text-xs text-muted-foreground uppercase"
                         >
-                            <Edit class="mr-1.5 size-3.5" /> Edit Scoring
-                        </Button>
-                        <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            @click="removeQuestion(q)"
-                        >
-                            <Trash2 class="size-4 text-destructive" />
-                        </Button>
-                    </div>
-                </CardHeader>
-                <CardContent class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div
-                        v-for="opt in q.options_json"
-                        :key="opt.code"
-                        class="rounded-lg border bg-muted/20 p-3 text-xs"
-                    >
-                        <p class="font-bold">{{ opt.code }}. {{ opt.title }}</p>
-                        <p class="mt-0.5 text-muted-foreground">
-                            {{ opt.subtitle }}
-                        </p>
-                        <div class="mt-2 flex flex-wrap gap-1">
-                            <Badge
-                                v-for="(pts, key) in opt.scores"
-                                :key="key"
-                                variant="outline"
-                                class="text-[10px]"
+                            <tr>
+                                <th class="px-3 py-3">Order &amp; Key</th>
+                                <th class="px-3 py-3">Question &amp; Topic</th>
+                                <th class="px-3 py-3">
+                                    Answer Options &amp; Scores
+                                </th>
+                                <th class="px-3 py-3">Status</th>
+                                <th class="px-3 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-if="questions.data.length === 0">
+                                <td
+                                    colspan="5"
+                                    class="py-10 text-center text-sm text-muted-foreground"
+                                >
+                                    No quiz questions matched your filter.
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="q in questions.data"
+                                :key="q.id"
+                                class="hover:bg-muted/20"
                             >
-                                {{ key }}: +{{ pts }}
-                            </Badge>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
+                                <td
+                                    class="px-3 py-3 align-top font-mono text-xs"
+                                >
+                                    #{{ q.sort_order }}
+                                    <p class="mt-0.5 text-muted-foreground">
+                                        {{ q.question_key }}
+                                    </p>
+                                </td>
+                                <td class="max-w-xs px-3 py-3 align-top">
+                                    <p class="font-semibold">
+                                        {{ q.question_text }}
+                                    </p>
+                                    <p
+                                        class="mt-0.5 text-xs text-muted-foreground"
+                                    >
+                                        {{ q.category_label }}
+                                    </p>
+                                </td>
+                                <td class="px-3 py-3 align-top">
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <span
+                                            v-for="opt in q.options_json"
+                                            :key="opt.code"
+                                            class="inline-flex items-center gap-1 rounded-md border bg-muted/20 px-2 py-0.5 text-[11px]"
+                                        >
+                                            <strong>{{ opt.code }}:</strong>
+                                            {{ opt.title }}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="px-3 py-3 align-top">
+                                    <Badge
+                                        :variant="
+                                            q.is_active
+                                                ? 'secondary'
+                                                : 'outline'
+                                        "
+                                    >
+                                        {{ q.is_active ? 'Active' : 'Hidden' }}
+                                    </Badge>
+                                </td>
+                                <td
+                                    class="px-3 py-3 text-right align-top whitespace-nowrap"
+                                >
+                                    <div class="inline-flex gap-1">
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            @click="openEdit(q)"
+                                        >
+                                            <Edit class="mr-1 size-3.5" />
+                                            Scoring
+                                        </Button>
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            @click="removeQuestion(q)"
+                                        >
+                                            <Trash2
+                                                class="size-4 text-destructive"
+                                            />
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <PaginationBar
+                    :meta="questions"
+                    label="questions"
+                    @page="(p) => applyFilters(p)"
+                    @per-page="
+                        (n) => {
+                            filterForm.per_page = n;
+                            applyFilters(1);
+                        }
+                    "
+                />
+            </CardContent>
+        </Card>
 
         <Dialog v-model:open="modalOpen">
             <DialogContent class="max-h-[90vh] max-w-3xl overflow-y-auto">

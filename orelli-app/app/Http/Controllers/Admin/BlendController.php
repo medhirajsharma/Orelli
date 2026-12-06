@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesAdminListing;
 use App\Http\Controllers\Controller;
 use App\Models\Blend;
 use Database\Seeders\OrelliDataSeeder;
@@ -14,12 +15,71 @@ use Inertia\Response;
 
 class BlendController extends Controller
 {
-    public function index(): Response
+    use HandlesAdminListing;
+
+    public function index(Request $request): Response
     {
         OrelliDataSeeder::ensureSeeded();
 
+        $perPage = $this->resolvePerPage($request, 15);
+        $query = Blend::query();
+
+        $this->applySearchFilter($query, $this->resolveSearch($request), [
+            'name',
+            'slug',
+            'tag',
+            'roast',
+            'tasting_notes',
+            'quiz_key',
+        ]);
+
+        $status = (string) $request->string('status', 'all');
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'hidden') {
+            $query->where('is_active', false);
+        }
+
+        $stock = (string) $request->string('stock', 'all');
+        if ($stock === 'in_stock') {
+            $query->where('in_stock', true);
+        } elseif ($stock === 'sold_out') {
+            $query->where('in_stock', false);
+        }
+
+        $roast = (string) $request->string('roast', 'all');
+        if ($roast !== '' && $roast !== 'all') {
+            $query->where('roast', $roast);
+        }
+
+        $sort = (string) $request->string('sort', 'sort_order');
+        match ($sort) {
+            'price_asc' => $query->orderBy('price')->orderBy('id'),
+            'price_desc' => $query->orderByDesc('price')->orderBy('id'),
+            'intensity_desc' => $query->orderByDesc('intensity')->orderBy('id'),
+            'newest' => $query->orderByDesc('id'),
+            default => $query->orderBy('sort_order')->orderBy('id'),
+        };
+
+        $roasts = Blend::query()->select('roast')->distinct()->orderBy('roast')->pluck('roast')->values()->toArray();
+
         return Inertia::render('admin/Blends', [
-            'blends' => Blend::query()->orderBy('sort_order')->orderBy('id')->get(),
+            'blends' => $query->paginate($perPage)->withQueryString(),
+            'roasts' => $roasts,
+            'stats' => [
+                'total' => Blend::query()->count(),
+                'active' => Blend::query()->where('is_active', true)->count(),
+                'in_stock' => Blend::query()->where('in_stock', true)->count(),
+                'sold_out' => Blend::query()->where('in_stock', false)->count(),
+            ],
+            'filters' => [
+                'search' => $this->resolveSearch($request),
+                'status' => $status,
+                'stock' => $stock,
+                'roast' => $roast,
+                'sort' => $sort,
+                'per_page' => $perPage,
+            ],
         ]);
     }
 
@@ -118,16 +178,18 @@ class BlendController extends Controller
     private function mergeGalleryImages(Request $request, array $existingUrls): array
     {
         $gallery = array_values(array_filter(
-            array_map(static fn (?string $u): string => trim((string) $u), $existingUrls),
-            static fn (string $u): bool => $u !== ''
+            array_map(fn (?string $u): string => trim((string) $u), $existingUrls),
+            fn (string $u): bool => $u !== ''
         ));
 
-        $files = $request->file('gallery_files');
+        $files = $request->file('gallery_files', []);
         if (is_array($files)) {
             foreach ($files as $file) {
-                $path = $file->store('blends/gallery', 'public');
-                if (is_string($path)) {
-                    $gallery[] = Storage::url($path);
+                if ($file->isValid()) {
+                    $path = $file->store('blends/gallery', 'public');
+                    if (is_string($path)) {
+                        $gallery[] = Storage::url($path);
+                    }
                 }
             }
         }

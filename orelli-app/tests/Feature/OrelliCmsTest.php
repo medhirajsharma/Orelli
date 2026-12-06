@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Blend;
 use App\Models\Coupon;
 use App\Models\Faq;
+use App\Models\Inquiry;
 use App\Models\Order;
 use App\Models\Origin;
 use App\Models\QuizQuestion;
@@ -422,5 +423,107 @@ class OrelliCmsTest extends TestCase
 
         // Confirm storefront HTML NEVER leaks razorpay_key_secret
         $this->get(route('home'))->assertDontSee('rzp_secret_987654');
+    }
+
+    public function test_admin_orders_inquiries_and_menus_support_pagination_filters_export_and_invoice(): void
+    {
+        $this->seed(OrelliDataSeeder::class);
+        $user = User::factory()->create();
+
+        // Create 18 orders so pagination, search, status, bulk-update & CSV export are exercised
+        $createdOrders = [];
+        for ($i = 1; $i <= 18; $i++) {
+            $createdOrders[] = Order::query()->create([
+                'order_number' => sprintf('ORL-BULK-%03d', $i),
+                'customer_name' => $i === 1 ? 'Zoya Khan' : 'Customer '.$i,
+                'customer_phone' => sprintf('98000000%02d', $i),
+                'customer_email' => "cust{$i}@example.com",
+                'shipping_address' => "{$i} MG Road",
+                'city' => $i === 1 ? 'Pune' : 'Mumbai',
+                'pincode' => '400001',
+                'payment_method' => $i % 2 === 0 ? 'cod' : 'upi',
+                'payment_status' => $i % 2 === 0 ? 'COD' : 'Paid',
+                'subtotal' => 499,
+                'discount_amount' => 0,
+                'shipping_fee' => 0,
+                'total_amount' => 499,
+                'status' => $i <= 5 ? 'Delivered' : 'Processing (Express 1-2 Days)',
+                'items_json' => [
+                    ['title' => 'Torino Cacao', 'variant' => '10 pods', 'qty' => 1, 'price' => 499, 'isSub' => true],
+                ],
+            ]);
+        }
+
+        // Paginated orders with search + status filter
+        $this->actingAs($user)
+            ->get(route('admin.orders', ['per_page' => 10, 'status' => 'Delivered']))
+            ->assertOk()
+            ->assertSee('Zoya Khan');
+
+        $this->actingAs($user)
+            ->get(route('admin.orders', ['search' => 'Zoya']))
+            ->assertOk()
+            ->assertSee('ORL-BULK-001');
+
+        // Bulk status update
+        $this->actingAs($user)
+            ->patch(route('admin.orders.bulk-status'), [
+                'ids' => [$createdOrders[6]->id, $createdOrders[7]->id],
+                'status' => 'Dispatched',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Dispatched', $createdOrders[6]->fresh()?->status);
+        $this->assertSame('Dispatched', $createdOrders[7]->fresh()?->status);
+
+        // Printable Invoice
+        $this->actingAs($user)
+            ->get(route('admin.orders.invoice', $createdOrders[0]))
+            ->assertOk()
+            ->assertSee('INV-ORL-BULK-001')
+            ->assertSee('Zoya Khan')
+            ->assertSee('Torino Cacao');
+
+        // CSV Export streaming
+        $csvResponse = $this->actingAs($user)->get(route('admin.orders.export', ['search' => 'Zoya']));
+        $csvResponse->assertOk();
+        $csv = $csvResponse->streamedContent();
+        $this->assertStringContainsString('ORL-BULK-001', $csv);
+        $this->assertStringContainsString('Zoya Khan', $csv);
+
+        // Inquiries filter, bulk update & export
+        $inq = Inquiry::query()->create([
+            'type' => 'corporate',
+            'ticket_no' => 'CORP-901',
+            'name' => 'Rohan Mehta',
+            'company' => 'Cafe Roastery',
+            'email' => 'rohan@roastery.in',
+            'monthly_requirement' => '500 capsules',
+            'status' => 'New',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('admin.inquiries', ['type' => 'corporate', 'search' => 'Roastery']))
+            ->assertOk()
+            ->assertSee('CORP-901');
+
+        $this->actingAs($user)
+            ->patch(route('admin.inquiries.bulk-status'), [
+                'ids' => [$inq->id],
+                'status' => 'Resolved',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Resolved', $inq->fresh()?->status);
+
+        $inqCsv = $this->actingAs($user)->get(route('admin.inquiries.export'))->streamedContent();
+        $this->assertStringContainsString('CORP-901', $inqCsv);
+
+        // Other Admin menus render with pagination & search filters
+        $this->actingAs($user)->get(route('admin.blends', ['search' => 'Torino', 'per_page' => 10]))->assertOk();
+        $this->actingAs($user)->get(route('admin.origins', ['status' => 'active', 'per_page' => 10]))->assertOk();
+        $this->actingAs($user)->get(route('admin.faqs', ['category' => 'subs', 'per_page' => 10]))->assertOk();
+        $this->actingAs($user)->get(route('admin.coupons', ['search' => 'WELCOME', 'per_page' => 10]))->assertOk();
+        $this->actingAs($user)->get(route('admin.quiz', ['search' => 'q1', 'per_page' => 10]))->assertOk();
     }
 }

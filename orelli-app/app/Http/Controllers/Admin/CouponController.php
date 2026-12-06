@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesAdminListing;
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use Database\Seeders\OrelliDataSeeder;
@@ -12,12 +13,38 @@ use Inertia\Response;
 
 class CouponController extends Controller
 {
-    public function index(): Response
+    use HandlesAdminListing;
+
+    public function index(Request $request): Response
     {
         OrelliDataSeeder::ensureSeeded();
 
+        $perPage = $this->resolvePerPage($request, 15);
+        $query = Coupon::query();
+
+        $this->applySearchFilter($query, $this->resolveSearch($request), [
+            'code',
+            'description',
+        ]);
+
+        $status = (string) $request->string('status', 'all');
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'disabled') {
+            $query->where('is_active', false);
+        }
+
         return Inertia::render('admin/Coupons', [
-            'coupons' => Coupon::query()->orderByDesc('id')->get(),
+            'coupons' => $query->orderByDesc('id')->paginate($perPage)->withQueryString(),
+            'stats' => [
+                'total' => Coupon::query()->count(),
+                'active' => Coupon::query()->where('is_active', true)->count(),
+            ],
+            'filters' => [
+                'search' => $this->resolveSearch($request),
+                'status' => $status,
+                'per_page' => $perPage,
+            ],
         ]);
     }
 

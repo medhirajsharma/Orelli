@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Edit, Plus, Trash2, Upload } from '@lucide/vue';
-import { ref } from 'vue';
+import { Edit, Plus, RotateCcw, Search, Trash2, Upload } from '@lucide/vue';
+import { reactive, ref, watch } from 'vue';
+import PaginationBar from '@/components/admin/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { type PaginatedResponse, visitAdminTable } from '@/lib/adminTable';
 import { dashboard } from '@/routes';
 import { blends as blendsIndexRoute } from '@/routes/admin';
 import { destroy, store, update } from '@/routes/admin/blends';
@@ -51,8 +53,25 @@ type BlendRow = {
     sort_order: number;
 };
 
-defineProps<{
-    blends: BlendRow[];
+type BlendFilters = {
+    search: string;
+    status: string;
+    stock: string;
+    roast: string;
+    sort: string;
+    per_page: number;
+};
+
+const props = defineProps<{
+    blends: PaginatedResponse<BlendRow>;
+    roasts: string[];
+    stats: {
+        total: number;
+        active: number;
+        in_stock: number;
+        sold_out: number;
+    };
+    filters: BlendFilters;
 }>();
 
 defineOptions({
@@ -63,6 +82,41 @@ defineOptions({
         ],
     },
 });
+
+const filterForm = reactive<BlendFilters>({
+    search: props.filters.search ?? '',
+    status: props.filters.status ?? 'all',
+    stock: props.filters.stock ?? 'all',
+    roast: props.filters.roast ?? 'all',
+    sort: props.filters.sort ?? 'sort_order',
+    per_page: props.filters.per_page ?? 15,
+});
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function applyFilters(page = 1): void {
+    visitAdminTable(blendsIndexRoute.url(), { ...filterForm, page });
+}
+
+watch(
+    () => filterForm.search,
+    () => {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+        }
+        searchTimer = setTimeout(() => applyFilters(1), 320);
+    },
+);
+
+function resetFilters(): void {
+    filterForm.search = '';
+    filterForm.status = 'all';
+    filterForm.stock = 'all';
+    filterForm.roast = 'all';
+    filterForm.sort = 'sort_order';
+    filterForm.per_page = 15;
+    applyFilters(1);
+}
 
 const serveOptions = [
     { icon: 'ristretto', label: 'Ristretto (25ml)' },
@@ -269,11 +323,11 @@ function deleteBlend(blend: BlendRow): void {
         >
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">
-                    Products & Coffee Blends
+                    Products &amp; Coffee Blends
                 </h1>
                 <p class="text-sm text-muted-foreground">
-                    Add new products, set 10-pod pricing, upload photos, toggle
-                    stock, and map products into the Coffee Quiz & Box Builder.
+                    Add products, set pricing, upload gallery photos, filter
+                    stock, and map products into the Quiz &amp; Box Builder.
                 </p>
             </div>
             <Button @click="openCreate">
@@ -282,36 +336,145 @@ function deleteBlend(blend: BlendRow): void {
             </Button>
         </div>
 
+        <div class="grid gap-3 sm:grid-cols-4">
+            <Card class="p-4">
+                <p class="text-xs font-medium text-muted-foreground">
+                    Total Products
+                </p>
+                <p class="mt-1 text-2xl font-bold">{{ stats.total }}</p>
+            </Card>
+            <Card class="p-4">
+                <p class="text-xs font-medium text-muted-foreground">
+                    Visible on Site
+                </p>
+                <p class="mt-1 text-2xl font-bold">{{ stats.active }}</p>
+            </Card>
+            <Card class="p-4">
+                <p class="text-xs font-medium text-muted-foreground">
+                    In Stock
+                </p>
+                <p class="mt-1 text-2xl font-bold text-emerald-600">
+                    {{ stats.in_stock }}
+                </p>
+            </Card>
+            <Card class="p-4">
+                <p class="text-xs font-medium text-muted-foreground">
+                    Sold Out
+                </p>
+                <p class="mt-1 text-2xl font-bold text-rose-600">
+                    {{ stats.sold_out }}
+                </p>
+            </Card>
+        </div>
+
+        <Card>
+            <CardContent class="grid gap-3 pt-5 md:grid-cols-12">
+                <div class="relative md:col-span-4">
+                    <Search
+                        class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
+                    />
+                    <Input
+                        v-model="filterForm.search"
+                        placeholder="Search blend name, tag, notes, quiz key..."
+                        class="pl-9"
+                    />
+                </div>
+                <select
+                    v-model="filterForm.stock"
+                    class="h-9 rounded-md border bg-background px-3 text-xs font-medium md:col-span-2"
+                    @change="applyFilters(1)"
+                >
+                    <option value="all">All Stock</option>
+                    <option value="in_stock">In Stock</option>
+                    <option value="sold_out">Sold Out</option>
+                </select>
+                <select
+                    v-model="filterForm.status"
+                    class="h-9 rounded-md border bg-background px-3 text-xs font-medium md:col-span-2"
+                    @change="applyFilters(1)"
+                >
+                    <option value="all">All Visibility</option>
+                    <option value="active">Visible Only</option>
+                    <option value="hidden">Hidden Only</option>
+                </select>
+                <select
+                    v-model="filterForm.roast"
+                    class="h-9 rounded-md border bg-background px-3 text-xs font-medium md:col-span-2"
+                    @change="applyFilters(1)"
+                >
+                    <option value="all">All Roasts</option>
+                    <option v-for="r in roasts" :key="r" :value="r">
+                        {{ r }}
+                    </option>
+                </select>
+                <div class="flex gap-2 md:col-span-2">
+                    <select
+                        v-model="filterForm.sort"
+                        class="h-9 flex-1 rounded-md border bg-background px-2 text-xs font-medium"
+                        @change="applyFilters(1)"
+                    >
+                        <option value="sort_order">Display Order</option>
+                        <option value="price_asc">Price: Low-High</option>
+                        <option value="price_desc">Price: High-Low</option>
+                        <option value="intensity_desc">
+                            Highest Intensity
+                        </option>
+                        <option value="newest">Newest</option>
+                    </select>
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        title="Reset"
+                        @click="resetFilters"
+                    >
+                        <RotateCcw class="size-4" />
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
+
         <Card>
             <CardHeader>
-                <CardTitle>Storefront Products ({{ blends.length }})</CardTitle>
+                <CardTitle>Storefront Products ({{ blends.total }})</CardTitle>
                 <CardDescription>
-                    Sorted by Display Order across homepage cards, Box Builder,
-                    and Quiz scoring.
+                    Sorted &amp; paginated catalog across homepage cards, Box
+                    Builder, and Quiz scoring.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="overflow-x-auto">
+            <CardContent class="space-y-4 overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead
-                        class="border-b text-xs text-muted-foreground uppercase"
+                        class="border-b bg-muted/30 text-xs text-muted-foreground uppercase"
                     >
                         <tr>
-                            <th class="py-3 pr-4">Order</th>
-                            <th class="py-3 pr-4">Product</th>
-                            <th class="py-3 pr-4">Price</th>
-                            <th class="py-3 pr-4">Intensity</th>
-                            <th class="py-3 pr-4">Quiz Key</th>
-                            <th class="py-3 pr-4">Stock</th>
-                            <th class="py-3 pr-4">Visibility</th>
-                            <th class="py-3 text-right">Actions</th>
+                            <th class="px-3 py-3">Order</th>
+                            <th class="px-3 py-3">Product</th>
+                            <th class="px-3 py-3">Price</th>
+                            <th class="px-3 py-3">Intensity</th>
+                            <th class="px-3 py-3">Quiz Key</th>
+                            <th class="px-3 py-3">Stock</th>
+                            <th class="px-3 py-3">Visibility</th>
+                            <th class="px-3 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y">
-                        <tr v-for="blend in blends" :key="blend.id">
-                            <td class="py-3 pr-4 font-mono">
+                        <tr v-if="blends.data.length === 0">
+                            <td
+                                colspan="8"
+                                class="py-10 text-center text-sm text-muted-foreground"
+                            >
+                                No products matched your filter.
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="blend in blends.data"
+                            :key="blend.id"
+                            class="hover:bg-muted/20"
+                        >
+                            <td class="px-3 py-3 font-mono">
                                 {{ blend.sort_order }}
                             </td>
-                            <td class="py-3 pr-4">
+                            <td class="px-3 py-3">
                                 <div class="flex items-center gap-3">
                                     <img
                                         v-if="blend.image_url"
@@ -358,13 +521,13 @@ function deleteBlend(blend: BlendRow): void {
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3 pr-4 font-semibold">
+                            <td class="px-3 py-3 font-semibold">
                                 ₹{{ blend.price }}
                             </td>
-                            <td class="py-3 pr-4">
+                            <td class="px-3 py-3">
                                 {{ blend.intensity }} / 13
                             </td>
-                            <td class="py-3 pr-4">
+                            <td class="px-3 py-3">
                                 <Badge
                                     v-if="blend.quiz_key"
                                     variant="outline"
@@ -378,7 +541,7 @@ function deleteBlend(blend: BlendRow): void {
                                     >Not mapped</span
                                 >
                             </td>
-                            <td class="py-3 pr-4">
+                            <td class="px-3 py-3">
                                 <Button
                                     size="sm"
                                     :variant="
@@ -393,7 +556,7 @@ function deleteBlend(blend: BlendRow): void {
                                     }}
                                 </Button>
                             </td>
-                            <td class="py-3 pr-4">
+                            <td class="px-3 py-3">
                                 <Button
                                     size="sm"
                                     :variant="
@@ -404,7 +567,7 @@ function deleteBlend(blend: BlendRow): void {
                                     {{ blend.is_active ? 'Visible' : 'Hidden' }}
                                 </Button>
                             </td>
-                            <td class="py-3 text-right">
+                            <td class="px-3 py-3 text-right">
                                 <div class="inline-flex gap-1">
                                     <Button
                                         size="icon-sm"
@@ -427,6 +590,18 @@ function deleteBlend(blend: BlendRow): void {
                         </tr>
                     </tbody>
                 </table>
+
+                <PaginationBar
+                    :meta="blends"
+                    label="products"
+                    @page="(p) => applyFilters(p)"
+                    @per-page="
+                        (n) => {
+                            filterForm.per_page = n;
+                            applyFilters(1);
+                        }
+                    "
+                />
             </CardContent>
         </Card>
 
