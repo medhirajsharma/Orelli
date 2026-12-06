@@ -232,7 +232,9 @@ function addSustainCard(): void {
 }
 
 function addParagraph(key: string): void {
-    asArray<string>(key).push('');
+    asArray<string>(key).push(
+        key === 'subscription_frequencies_json' ? 'Every 3 weeks' : '',
+    );
 }
 
 function addPolicySection(key: string): void {
@@ -722,12 +724,59 @@ function saveSettings(): void {
                         </div>
                     </div>
 
-                    <!-- String Array JSON (Story Paragraphs & Subscription Frequencies) -->
+                    <!-- Subscription Delivery Frequencies (Dropdown Options) -->
+                    <div
+                        v-else-if="row.key === 'subscription_frequencies_json'"
+                        class="space-y-3"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <Label class="text-sm font-semibold">{{
+                                    row.label
+                                }}</Label>
+                                <p class="text-xs text-muted-foreground">
+                                    Controls the Subscribe &amp; Save delivery
+                                    dropdown across Home Product Cards, Product
+                                    Detail, Custom Pack Builder, Quiz, and Cart.
+                                </p>
+                            </div>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                @click="addParagraph(row.key)"
+                            >
+                                <Plus class="mr-1 size-3.5" /> Add Frequency
+                            </Button>
+                        </div>
+                        <div
+                            v-for="(freq, idx) in asArray<string>(row.key)"
+                            :key="idx"
+                            class="flex items-center gap-2"
+                        >
+                            <Input
+                                :model-value="freq"
+                                placeholder="e.g. Every 3 weeks"
+                                class="flex-1"
+                                @update:model-value="
+                                    asArray<string>(row.key)[idx] =
+                                        String($event)
+                                "
+                            />
+                            <Button
+                                size="icon-sm"
+                                variant="ghost"
+                                @click="removeItem(row.key, idx)"
+                            >
+                                <Trash2 class="size-4 text-destructive" />
+                            </Button>
+                        </div>
+                    </div>
+
+                    <!-- String Array JSON (Story Paragraphs) -->
                     <div
                         v-else-if="
                             row.key === 'story_paragraphs_json' ||
-                            row.key === 'coffee_story_paragraphs_json' ||
-                            row.key === 'subscription_frequencies_json'
+                            row.key === 'coffee_story_paragraphs_json'
                         "
                         class="space-y-3"
                     >

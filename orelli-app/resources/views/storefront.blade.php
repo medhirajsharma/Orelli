@@ -993,7 +993,7 @@ body {
         @if($subEnabled)
         <label id="pFreqWrap" class="hidden mt-3 block text-xs font-medium text-mute">
           Deliver every:
-          <select id="pFreq" class="ml-2 rounded-lg border border-line bg-surface text-ink px-3 py-1.5 text-xs font-bold">
+          <select id="pFreq" onchange="window.syncProductView()" class="ml-2 rounded-lg border border-line bg-surface text-ink px-3 py-1.5 text-xs font-bold">
             @foreach($subFreqs as $freqIdx => $freqLabel)
             <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
             @endforeach
@@ -1220,19 +1220,24 @@ body {
   </div>
 
   <!-- Mobile Bottom Sticky Bar for Builder -->
-  <div class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line px-5 py-3 flex items-center justify-between gap-3 shadow-lg">
-    <div>
-      <div class="flex items-center gap-1.5">
+  <div class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line px-4 py-2.5 flex items-center justify-between gap-2.5 shadow-lg">
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-1.5">
         <p id="bMobCount" class="text-xs font-bold text-ink">0 of 30 selected</p>
         @if($subEnabled)
         <button type="button" data-act="toggle-sub" id="bMobSubToggle" class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-mute hover:border-brand transition">
           + {{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%
         </button>
+        <select id="bMobFreq" class="hidden rounded-lg border border-brand/40 bg-bg text-ink px-1.5 py-0.5 text-[10px] font-bold max-w-[130px]" onchange="if($('bFreq')) $('bFreq').value=this.value; if($('bStepFreq')) $('bStepFreq').value=this.value;">
+          @foreach($subFreqs as $freqIdx => $freqLabel)
+          <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+          @endforeach
+        </select>
         @endif
       </div>
       <p id="bMobTotal" class="text-sm font-extrabold text-brand">₹0</p>
     </div>
-    <button type="button" data-act="add" class="bCta bg-brand text-brandink font-bold rounded-full px-6 py-2.5 text-xs shadow disabled:opacity-40 disabled:cursor-not-allowed">
+    <button type="button" data-act="add" class="bCta bg-brand text-brandink font-bold rounded-full px-5 py-2.5 text-xs shadow disabled:opacity-40 disabled:cursor-not-allowed shrink-0">
       Add to Cart
     </button>
   </div>
@@ -2265,6 +2270,7 @@ body {
     subTitle: @json($s('subscription_sub_title', 'Subscribe & Save')),
     subDiscountRate: {{ $subPct / 100 }},
     subDiscountPct: {{ $subPct }},
+    subFreqs: @json(array_values($subFreqs)),
     defaultFreq: @json((string) ($subFreqs[1] ?? $subFreqs[0] ?? 'Every 4 weeks (Most Popular)')),
     defaultTheme: @json($defaultTheme),
     welcomeCoupon: @json($welcomeCoupon),
@@ -2766,6 +2772,35 @@ body {
     saveCart();
   };
 
+  window.updateCartItemFreq = function(id, newFreq) {
+    var idx = state.cart.findIndex(function(it) { return it.id === id; });
+    if (idx === -1) return;
+    var item = state.cart[idx];
+    if (!item || !item.isSub) return;
+
+    item.subFreq = newFreq;
+    if (typeof item.variant === 'string') {
+      if (item.variant.indexOf('(') !== -1 && item.variant.lastIndexOf(')') > item.variant.lastIndexOf('(')) {
+        var prefix = item.variant.slice(0, item.variant.lastIndexOf('(')).trim();
+        item.variant = prefix + ' (' + newFreq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)';
+      } else {
+        item.variant = item.variant + ' (' + newFreq + ')';
+      }
+    }
+
+    if (typeof item.id === 'string' && item.id.indexOf('blend-') === 0 && item.id.indexOf('-sub') !== -1) {
+      var nextId = item.id.replace(/-sub.*$/, '-sub-' + slugifyFreq(newFreq));
+      var mergeTarget = state.cart.find(function(other, oIdx) { return oIdx !== idx && other.id === nextId; });
+      if (mergeTarget) {
+        mergeTarget.qty += item.qty;
+        state.cart.splice(idx, 1);
+      } else {
+        item.id = nextId;
+      }
+    }
+    saveCart();
+  };
+
   function renderCart() {
     var totalQty = state.cart.reduce(function(sum, it) { return sum + it.qty; }, 0);
     $('cartCountBadge').textContent = totalQty;
@@ -2787,6 +2822,22 @@ body {
       `;
     } else {
       container.innerHTML = state.cart.map(function(item) {
+        var subBadgeHtml = '';
+        if (item.isSub) {
+          var currentFreq = item.subFreq || ORELLI_CONFIG.defaultFreq;
+          var freqs = (Array.isArray(ORELLI_CONFIG.subFreqs) && ORELLI_CONFIG.subFreqs.length > 0)
+            ? ORELLI_CONFIG.subFreqs
+            : [currentFreq];
+          var freqOpts = freqs.map(function(f) {
+            var safeF = String(f).replace(/"/g, '&quot;');
+            return '<option value="' + safeF + '"' + (f === currentFreq ? ' selected' : '') + '>' + safeF + '</option>';
+          }).join('');
+          subBadgeHtml =
+            '<div class="mt-1 flex flex-wrap items-center gap-1">' +
+              '<span class="inline-block bg-accent/20 border border-accent/40 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Save ' + ORELLI_CONFIG.subDiscountPct + '%</span>' +
+              '<select onchange="window.updateCartItemFreq(\'' + String(item.id).replace(/'/g, "\\'") + '\', this.value)" class="rounded border border-brand/30 bg-bg text-ink px-1.5 py-0.5 text-[9px] font-bold max-w-[145px] truncate cursor-pointer" aria-label="Delivery frequency">' + freqOpts + '</select>' +
+            '</div>';
+        }
         return `
           <div class="py-2.5 sm:py-3.5 flex gap-2.5 sm:gap-3 items-center">
             <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center font-bold text-white shrink-0 shadow-sm text-base" style="background:${item.color || 'var(--brand)'}">
@@ -2795,7 +2846,7 @@ body {
             <div class="flex-1 min-w-0">
               <h4 class="font-bold text-xs sm:text-sm text-ink truncate">${item.title}</h4>
               <p class="text-[10px] sm:text-[11px] text-mute line-clamp-1">${item.variant}</p>
-              ${item.isSub ? '<span class="inline-block mt-0.5 bg-accent/20 border border-accent/40 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Subscribed (' + ORELLI_CONFIG.subDiscountPct + '% Off)</span>' : ''}
+              ${subBadgeHtml}
               <p class="text-xs font-bold text-ink mt-0.5">${inr(item.price)}</p>
             </div>
             <div class="flex items-center border border-line rounded-full bg-bg shrink-0">
@@ -3144,9 +3195,19 @@ body {
   // -------------------------------------------------------------
   // HOME VIEW CARDS & PRODUCTS RENDERING
   // -------------------------------------------------------------
-  // Separate state tracking for each of the 3 variant sections
+  function getAvailableSubFreqs() {
+    if (Array.isArray(ORELLI_CONFIG.subFreqs) && ORELLI_CONFIG.subFreqs.length > 0) {
+      return ORELLI_CONFIG.subFreqs;
+    }
+    return [ORELLI_CONFIG.defaultFreq || 'Every 4 weeks (Most Popular)'];
+  }
+
+  function slugifyFreq(freq) {
+    return String(freq || 'monthly').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'monthly';
+  }
+
   var homeCardState = {
-    v3: BLENDS.map(function() { return { pk: 0, sub: false }; })
+    v3: BLENDS.map(function() { return { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq }; })
   };
 
   window.updateHomeCardPack = function(e, variantKey, bIdx, pkIdx) {
@@ -3157,10 +3218,10 @@ body {
       variantKey = 'v3';
     }
     if (!homeCardState[variantKey]) {
-      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false }; });
+      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq }; });
     }
     if (!homeCardState[variantKey][bIdx]) {
-      homeCardState[variantKey][bIdx] = { pk: 0, sub: false };
+      homeCardState[variantKey][bIdx] = { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq };
     }
 
     homeCardState[variantKey][bIdx].pk = pkIdx;
@@ -3178,8 +3239,12 @@ body {
     window.updateHomeCardPrice(variantKey, bIdx);
   };
 
-  function getHomeCardItemId(b, pk, isSub) {
-    return 'blend-' + b.id + '-' + pk.n + (isSub ? '-sub' : '');
+  function getBlendCartItemId(blendId, packPods, isSub, freq) {
+    return 'blend-' + blendId + '-' + packPods + (isSub ? '-sub-' + slugifyFreq(freq || ORELLI_CONFIG.defaultFreq) : '');
+  }
+
+  function getHomeCardItemId(b, pk, isSub, freq) {
+    return getBlendCartItemId(b.id, pk.n, isSub, freq);
   }
 
   function getCartQtyForItemId(itemId) {
@@ -3198,7 +3263,8 @@ body {
   function getCartQtyForBlendPack(bId, packPods) {
     var baseId = 'blend-' + bId + '-' + packPods;
     return state.cart.reduce(function(sum, it) {
-      return (it.id === baseId || it.id === baseId + '-sub') ? sum + (it.qty || 0) : sum;
+      if (typeof it.id !== 'string') return sum;
+      return (it.id === baseId || it.id.indexOf(baseId + '-sub') === 0) ? sum + (it.qty || 0) : sum;
     }, 0);
   }
 
@@ -3206,17 +3272,28 @@ body {
     var b = BLENDS[bIdx];
     if (!b) return;
     if (!homeCardState[variantKey]) {
-      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false }; });
+      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq }; });
     }
-    var st = homeCardState[variantKey][bIdx] || { pk: 0, sub: false };
+    var st = homeCardState[variantKey][bIdx] || { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq };
     var subCheckbox = $('homeSub-' + variantKey + '-' + bIdx);
     var isSub = subCheckbox ? subCheckbox.checked : !!st.sub;
     st.sub = isSub;
 
+    var freqWrap = $('homeFreqWrap-' + variantKey + '-' + bIdx);
+    var freqSelect = $('homeFreq-' + variantKey + '-' + bIdx);
+    if (freqSelect && freqSelect.value) {
+      st.freq = freqSelect.value;
+    } else if (!st.freq) {
+      st.freq = ORELLI_CONFIG.defaultFreq;
+    }
+    if (freqWrap) {
+      freqWrap.classList.toggle('hidden', !isSub);
+    }
+
     var pk = PACKS[st.pk] || PACKS[0];
     var basePrice = b.p * pk.m;
     var finalPrice = isSub ? Math.round(basePrice * (1 - ORELLI_CONFIG.subDiscountRate)) : basePrice;
-    var itemId = getHomeCardItemId(b, pk, isSub);
+    var itemId = getHomeCardItemId(b, pk, isSub, st.freq);
     var variantQty = getCartQtyForItemId(itemId);
     var blendTotalQty = getCartQtyForBlend(b.id);
 
@@ -3283,7 +3360,7 @@ body {
 
     var perEl = $('homePer-' + variantKey + '-' + bIdx) || $('homePer-' + bIdx);
     if (perEl) {
-      var perText = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • Save ' + ORELLI_CONFIG.subDiscountPct + '% (Monthly)' : ' • 1-2 day express');
+      var perText = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • ' + st.freq : ' • 1-2 day express');
       if (variantQty > 0) {
         perEl.innerHTML = '<span class="text-brand font-bold">' + perText + '</span> • <button type="button" onclick="window.openCart()" class="underline font-bold text-brand hover:opacity-80">View Cart →</button>';
       } else {
@@ -3306,16 +3383,27 @@ body {
     renderHomeCardFooter(variantKey || 'v3', bIdx);
   };
 
+  window.updateHomeCardFreq = function(variantKey, bIdx) {
+    var freqSelect = $('homeFreq-' + (variantKey || 'v3') + '-' + bIdx);
+    if (homeCardState[variantKey || 'v3'] && homeCardState[variantKey || 'v3'][bIdx] && freqSelect) {
+      homeCardState[variantKey || 'v3'][bIdx].freq = freqSelect.value;
+    }
+    renderHomeCardFooter(variantKey || 'v3', bIdx);
+  };
+
   window.addHomeCardToCart = function(variantKey, bIdx) {
-    // Backwards compatibility if called with (bIdx)
     if (bIdx === undefined && typeof variantKey === 'number') {
       bIdx = variantKey;
       variantKey = 'v3';
     }
     if (!homeCardState[variantKey]) {
-      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false }; });
+      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq }; });
     }
-    var st = homeCardState[variantKey][bIdx] || { pk: 0, sub: false };
+    var st = homeCardState[variantKey][bIdx] || { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq };
+    var freqSelect = $('homeFreq-' + variantKey + '-' + bIdx);
+    var freq = (freqSelect && freqSelect.value) || st.freq || ORELLI_CONFIG.defaultFreq;
+    st.freq = freq;
+
     var b = BLENDS[bIdx];
     if (!b) return;
     var pk = PACKS[st.pk] || PACKS[0];
@@ -3323,17 +3411,18 @@ body {
     var finalPrice = st.sub ? Math.round(basePrice * (1 - ORELLI_CONFIG.subDiscountRate)) : basePrice;
 
     var item = {
-      id: getHomeCardItemId(b, pk, st.sub),
+      id: getHomeCardItemId(b, pk, st.sub, freq),
       title: b.n,
-      variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (st.sub ? ' (Monthly Sub • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
+      variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (st.sub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
       price: finalPrice,
       qty: 1,
       color: b.c,
-      isSub: st.sub
+      isSub: st.sub,
+      subFreq: st.sub ? freq : null
     };
 
     addItemToCart(item);
-    showToast('✓ ' + b.n + ' (' + pk.n + ' pods) added to cart');
+    showToast('✓ ' + b.n + ' (' + pk.n + ' pods' + (st.sub ? ' • ' + freq : '') + ') added to cart');
   };
 
   // -------------------------------------------------------------
@@ -3418,13 +3507,25 @@ body {
               </div>
             </div>
 
-            ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v3-${idx}">
-              <span class="flex items-center gap-1.5 text-ink font-semibold">
-                <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
-                <span>${ORELLI_CONFIG.subTitle}</span>
-              </span>
-              <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
-            </label>` : ''}
+            ${ORELLI_CONFIG.subEnabled ? `
+              <label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v3-${idx}">
+                <span class="flex items-center gap-1.5 text-ink font-semibold">
+                  <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
+                  <span>${ORELLI_CONFIG.subTitle}</span>
+                </span>
+                <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
+              </label>
+              <div id="homeFreqWrap-v3-${idx}" class="hidden mt-1.5 flex items-center justify-between gap-1.5 bg-bg border border-brand/40 rounded-lg px-2 py-1">
+                <span class="text-[10px] font-bold text-mute shrink-0">Deliver:</span>
+                <select id="homeFreq-v3-${idx}" onchange="window.updateHomeCardFreq('v3', ${idx})" class="flex-1 min-w-0 bg-transparent text-[10px] font-bold text-ink focus:outline-none cursor-pointer truncate" aria-label="Subscription delivery frequency">
+                  ${getAvailableSubFreqs().map(function(freqLabel) {
+                    var safeFreq = String(freqLabel).replace(/"/g, '&quot;');
+                    var isSel = (freqLabel === ORELLI_CONFIG.defaultFreq);
+                    return '<option value="' + safeFreq + '"' + (isSel ? ' selected' : '') + '>' + safeFreq + '</option>';
+                  }).join('')}
+                </select>
+              </div>
+            ` : ''}
           </div>
 
           <!-- Integrated Luxury Buy CTA Button / Cart Stepper -->
@@ -3577,7 +3678,8 @@ body {
     $('pQty').textContent = state.product.q;
 
     var cta = $('pCta');
-    var pdpItemId = getHomeCardItemId(b, pk, state.product.buy === 'sub');
+    var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
+    var pdpItemId = getHomeCardItemId(b, pk, state.product.buy === 'sub', pdpFreq);
     var inCartQty = getCartQtyForItemId(pdpItemId);
     if (b.s) {
       cta.textContent = inCartQty > 0
@@ -3670,16 +3772,18 @@ body {
       }
       var pk = PACKS[state.product.k];
       var isSub = state.product.buy === 'sub';
+      var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
       var unitPrice = Math.round(isSub ? (b.p * pk.m * (1 - ORELLI_CONFIG.subDiscountRate)) : (b.p * pk.m));
 
       var item = {
-        id: 'blend-' + b.id + '-' + pk.n + (isSub ? '-sub' : ''),
+        id: getHomeCardItemId(b, pk, isSub, pdpFreq),
         title: b.n,
-        variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (isSub ? ' (' + $('pFreq').value + ' Subscription)' : ' (One-time)'),
+        variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (isSub ? ' (' + pdpFreq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
         price: unitPrice,
         qty: state.product.q,
         color: b.c,
-        isSub: isSub
+        isSub: isSub,
+        subFreq: isSub ? pdpFreq : null
       };
 
       addItemToCart(item);
@@ -3687,6 +3791,7 @@ body {
       showToast('Added ' + b.n + ' to cart');
     }
   });
+  window.syncProductView = renderProductView;
 
   // -------------------------------------------------------------
   // BUILDER VIEW
@@ -3847,6 +3952,9 @@ body {
     if ($('bStepFreqWrap')) {
       $('bStepFreqWrap').classList.toggle('hidden', !isSub);
     }
+    if ($('bMobFreq')) {
+      $('bMobFreq').classList.toggle('hidden', !isSub);
+    }
 
     $('bShip').textContent = total >= ORELLI_CONFIG.freeShipMin 
       ? '✓ Free Pan India Express Shipping (1-2 Days) applied!' 
@@ -3924,18 +4032,19 @@ body {
       var packDiscount = Math.round(subtotal * sz.d);
       var packPrice = subtotal - packDiscount;
       var isSub = state.builder.buy === 'sub';
-      var subDiscount = isSub ? Math.round(packPrice * 0.10) : 0;
+      var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subDiscountRate) : 0;
       var totalPrice = packPrice - subDiscount;
-      var freq = $('bFreq') ? $('bFreq').value : 'Every 4 weeks (Most Popular)';
+      var freq = ($('bFreq') && $('bFreq').value) || ORELLI_CONFIG.defaultFreq;
 
       var item = {
-        id: 'custom-pack-' + sz.n + (isSub ? '-sub' : '') + '-' + Date.now(),
+        id: 'custom-pack-' + sz.n + (isSub ? '-sub-' + slugifyFreq(freq) : '') + '-' + Date.now(),
         title: 'Custom ' + sz.n + '-Capsule Pack',
-        variant: breakdown.join(', ') + (isSub ? ' (' + freq + ' • 10% Sub Off)' : ' (One-time)'),
+        variant: breakdown.join(', ') + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Sub Off)' : ' (One-time)'),
         price: totalPrice,
         qty: 1,
         color: '#154734',
-        isSub: isSub
+        isSub: isSub,
+        subFreq: isSub ? freq : null
       };
 
       addItemToCart(item);
@@ -4222,10 +4331,35 @@ body {
     var best = QUIZ_BLENDS[quizState.result.bestKey];
     var runner = QUIZ_BLENDS[quizState.result.runnerKey];
 
-    var duoSubtotal = best.price + runner.price;
+    var quizSubChecked = Boolean(quizState.isSub);
+    var quizFreqVal = quizState.subFreq || ORELLI_CONFIG.defaultFreq;
+    var subFactor = (ORELLI_CONFIG.subEnabled && quizSubChecked) ? (1 - ORELLI_CONFIG.subDiscountRate) : 1;
+    var bestPrice = Math.round(best.price * subFactor);
+    var runnerPrice = Math.round(runner.price * subFactor);
+
+    var duoSubtotal = bestPrice + runnerPrice;
     var duoDiscountRate = (ORELLI_CONFIG.quizDuoDiscountPct || 10) / 100;
     var duoDiscount = Math.round(duoSubtotal * duoDiscountRate);
     var duoTotal = duoSubtotal - duoDiscount;
+
+    var quizSubControlHtml = ORELLI_CONFIG.subEnabled ? `
+      <div class="p-3 rounded-2xl border border-line bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <label class="flex items-center gap-2 text-xs font-bold text-ink cursor-pointer select-none">
+          <input type="checkbox" id="quizSubToggle" ${quizSubChecked ? 'checked' : ''} onchange="window.toggleQuizSub(this.checked)" class="accent-brand rounded cursor-pointer">
+          <span>${ORELLI_CONFIG.subTitle}</span>
+          <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
+        </label>
+        <div class="${quizSubChecked ? 'flex' : 'hidden'} items-center gap-1.5">
+          <span class="text-[11px] text-mute font-medium">Deliver:</span>
+          <select id="quizSubFreq" onchange="window.updateQuizSubFreq(this.value)" class="rounded-lg border border-brand/40 bg-bg text-ink px-2 py-1 text-[11px] font-bold">
+            ${getAvailableSubFreqs().map(function(freqLabel) {
+              var safeFreq = String(freqLabel).replace(/"/g, '&quot;');
+              return '<option value="' + safeFreq + '"' + (freqLabel === quizFreqVal ? ' selected' : '') + '>' + safeFreq + '</option>';
+            }).join('')}
+          </select>
+        </div>
+      </div>
+    ` : '';
 
     var html = `
       <div class="space-y-4 animate-fade-in">
@@ -4236,6 +4370,8 @@ body {
           </span>
           <h3 class="font-display font-bold text-2xl text-ink">Here is Your Coffee Soulmate!</h3>
         </div>
+
+        ${quizSubControlHtml}
 
         <!-- RANK #1: THE SOULMATE (Hero Card) -->
         <div class="p-4 sm:p-5 rounded-3xl border-2 border-brand bg-brand/5 shadow-md relative overflow-hidden">
@@ -4262,8 +4398,8 @@ body {
 
           <div class="mt-4 pt-3 border-t border-line flex items-center justify-between gap-3">
             <div>
-              <span class="text-xs text-mute block font-medium">10 Aluminium Pods</span>
-              <span class="font-bold text-lg text-ink">₹${best.price}</span>
+              <span class="text-xs text-mute block font-medium">10 Aluminium Pods${quizSubChecked ? ' • ' + quizFreqVal : ''}</span>
+              <span class="font-bold text-lg text-ink">${quizSubChecked ? '<span class="text-xs line-through text-mute mr-1 font-normal">₹' + best.price + '</span>' : ''}₹${bestPrice}</span>
             </div>
             <button type="button" onclick="window.addQuizBlendToCart('${quizState.result.bestKey}')" class="bg-brand text-brandink px-5 py-2.5 rounded-full text-xs font-bold hover:opacity-95 transition shadow flex items-center gap-1.5">
               <span>Add 10-Pack to Cart</span> <span>&rarr;</span>
@@ -4284,7 +4420,7 @@ body {
             </div>
           </div>
           <button type="button" onclick="window.addQuizBlendToCart('${quizState.result.runnerKey}')" class="border border-line hover:border-brand text-ink hover:text-brand px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0">
-            Add ₹${runner.price}
+            Add ₹${runnerPrice}
           </button>
         </div>
 
@@ -4325,22 +4461,36 @@ body {
     $('quizResultsScreen').innerHTML = html;
   };
 
+  window.toggleQuizSub = function(checked) {
+    quizState.isSub = !!checked;
+    if (!quizState.subFreq) quizState.subFreq = ORELLI_CONFIG.defaultFreq;
+    window.renderQuizResults();
+  };
+
+  window.updateQuizSubFreq = function(freq) {
+    quizState.subFreq = freq || ORELLI_CONFIG.defaultFreq;
+    window.renderQuizResults();
+  };
+
   window.addQuizBlendToCart = function(blendKey) {
     var b = QUIZ_BLENDS[blendKey];
     if (!b) return;
+    var isSub = !!(ORELLI_CONFIG.subEnabled && quizState.isSub);
+    var freq = quizState.subFreq || ORELLI_CONFIG.defaultFreq;
+    var unitPrice = isSub ? Math.round(b.price * (1 - ORELLI_CONFIG.subDiscountRate)) : b.price;
 
     window.addItemToCart({
-      id: 'blend-' + b.id + '-10-false',
+      id: getBlendCartItemId(b.id, 10, isSub, freq),
       blendId: b.id,
       title: b.name,
-      variant: '10 pods (' + b.intensity + ' Intensity)',
-      price: b.price,
+      variant: '10 pods (' + b.intensity + ' Intensity)' + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
+      price: unitPrice,
       qty: 1,
       color: b.color,
-      isSub: false
+      isSub: isSub,
+      subFreq: isSub ? freq : null
     });
 
-    window.saveCart();
     window.closeQuizModal();
     window.openCart();
   };
@@ -4349,27 +4499,32 @@ body {
     var b1 = QUIZ_BLENDS[bestKey];
     var b2 = QUIZ_BLENDS[runnerKey];
     if (!b1 || !b2) return;
+    var isSub = !!(ORELLI_CONFIG.subEnabled && quizState.isSub);
+    var freq = quizState.subFreq || ORELLI_CONFIG.defaultFreq;
+    var factor = isSub ? (1 - ORELLI_CONFIG.subDiscountRate) : 1;
 
     window.addItemToCart({
-      id: 'blend-' + b1.id + '-10-false',
+      id: getBlendCartItemId(b1.id, 10, isSub, freq),
       blendId: b1.id,
       title: b1.name,
-      variant: '10 pods (' + b1.intensity + ' Intensity)',
-      price: b1.price,
+      variant: '10 pods (' + b1.intensity + ' Intensity)' + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
+      price: Math.round(b1.price * factor),
       qty: 1,
       color: b1.color,
-      isSub: false
+      isSub: isSub,
+      subFreq: isSub ? freq : null
     });
 
     window.addItemToCart({
-      id: 'blend-' + b2.id + '-10-false',
+      id: getBlendCartItemId(b2.id, 10, isSub, freq),
       blendId: b2.id,
       title: b2.name,
-      variant: '10 pods (' + b2.intensity + ' Intensity)',
-      price: b2.price,
+      variant: '10 pods (' + b2.intensity + ' Intensity)' + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
+      price: Math.round(b2.price * factor),
       qty: 1,
       color: b2.color,
-      isSub: false
+      isSub: isSub,
+      subFreq: isSub ? freq : null
     });
 
     state.discountCode = ORELLI_CONFIG.welcomeCoupon || 'WELCOME10';
