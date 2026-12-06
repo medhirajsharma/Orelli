@@ -657,28 +657,34 @@ function saveSettings(): void {
                             </div>
                             <div class="md:col-span-3">
                                 <p class="text-[11px] font-semibold">
-                                    Preview (₹499 base):
+                                    Effective Total Off:
                                 </p>
                                 <p class="text-xs text-muted-foreground">
-                                    ₹{{
-                                        previewSamplePrice(
-                                            item.n,
-                                            item.m,
-                                            item.n <= 10 ? 'single' : 'group',
-                                        ).once
-                                    }}
-                                    once &rarr;
+                                    {{ packDiscountPct(item) }}% pack +
+                                    {{
+                                        Number(
+                                            item.n <= 10
+                                                ? formState.subscription_discount_percent
+                                                : formState.subscription_group_discount_percent,
+                                        ) || 0
+                                    }}% sub =
                                     <strong class="text-emerald-700"
-                                        >₹{{
-                                            previewSamplePrice(
-                                                item.n,
-                                                item.m,
-                                                item.n <= 10
-                                                    ? 'single'
-                                                    : 'group',
-                                            ).sub
-                                        }}
-                                        sub</strong
+                                        >{{
+                                            Math.round(
+                                                (1 -
+                                                    (1 -
+                                                        packDiscountPct(item) /
+                                                            100) *
+                                                        (1 -
+                                                            (Number(
+                                                                item.n <= 10
+                                                                    ? formState.subscription_discount_percent
+                                                                    : formState.subscription_group_discount_percent,
+                                                            ) || 0) /
+                                                                100)) *
+                                                    100,
+                                            )
+                                        }}% off</strong
                                     >
                                 </p>
                             </div>
@@ -759,27 +765,28 @@ function saveSettings(): void {
                             </div>
                             <div class="md:col-span-3">
                                 <p class="text-[11px] font-semibold">
-                                    Preview (₹499 base):
+                                    Effective Total Off:
                                 </p>
                                 <p class="text-xs text-muted-foreground">
-                                    ₹{{
-                                        previewSamplePrice(
-                                            item.n,
-                                            (item.n / 10) * (1 - (item.d || 0)),
-                                            'builder',
-                                        ).once
-                                    }}
-                                    once &rarr;
+                                    {{ Math.round((item.d || 0) * 100) }}% box +
+                                    {{
+                                        Number(
+                                            formState.subscription_builder_discount_percent,
+                                        ) || 0
+                                    }}% sub =
                                     <strong class="text-emerald-700"
-                                        >₹{{
-                                            previewSamplePrice(
-                                                item.n,
-                                                (item.n / 10) *
-                                                    (1 - (item.d || 0)),
-                                                'builder',
-                                            ).sub
-                                        }}
-                                        sub</strong
+                                        >{{
+                                            Math.round(
+                                                (1 -
+                                                    (1 - (item.d || 0)) *
+                                                        (1 -
+                                                            (Number(
+                                                                formState.subscription_builder_discount_percent,
+                                                            ) || 0) /
+                                                                100)) *
+                                                    100,
+                                            )
+                                        }}% off</strong
                                     >
                                 </p>
                             </div>
