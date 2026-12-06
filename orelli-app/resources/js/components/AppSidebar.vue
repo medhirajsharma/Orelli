@@ -12,6 +12,7 @@ import {
     RefreshCw,
     ShieldCheck,
     ShoppingBag,
+    ShoppingCart,
     SlidersHorizontal,
     Sparkles,
     Ticket,
@@ -93,6 +94,11 @@ const mainNavItems: NavItem[] = [
         title: 'Orders & Invoices',
         href: orders(),
         icon: ShoppingBag,
+    },
+    {
+        title: 'Active Carts',
+        href: '/admin/abandoned-carts',
+        icon: ShoppingCart,
     },
     {
         title: 'Dispatch Schedule',

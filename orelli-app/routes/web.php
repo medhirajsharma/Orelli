@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AbandonedCartController;
 use App\Http\Controllers\Admin\BlendController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -79,6 +80,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
 
+        Route::get('abandoned-carts', [AbandonedCartController::class, 'index'])->name('abandoned-carts');
         Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions');
         Route::get('subscriptions/export', [SubscriptionController::class, 'exportCsv'])->name('subscriptions.export');
         Route::patch('subscriptions/bulk-status', [SubscriptionController::class, 'bulkStatus'])->name('subscriptions.bulk-status');
