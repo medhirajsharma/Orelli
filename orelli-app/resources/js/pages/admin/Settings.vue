@@ -166,17 +166,38 @@ const formState = reactive<Record<string, unknown>>(
     ),
 );
 
+const showAdvancedText = ref(false);
+
 const activeSettings = computed(() => {
     const items = props.settings.filter((s) => s.group === activeGroup.value);
     if (
         activeGroup.value === 'bundles' ||
         activeGroup.value === 'subscriptions'
     ) {
-        const rank = (t: string): number =>
-            t === 'boolean' ? 0 : t === 'number' ? 1 : t === 'json' ? 2 : 3;
-        return [...items].sort((a, b) => rank(a.type) - rank(b.type));
+        return items.filter(
+            (s) =>
+                s.type === 'boolean' ||
+                s.type === 'number' ||
+                s.type === 'json',
+        );
     }
     return items;
+});
+
+const advancedTextSettings = computed(() => {
+    if (
+        activeGroup.value !== 'bundles' &&
+        activeGroup.value !== 'subscriptions'
+    ) {
+        return [];
+    }
+    return props.settings.filter(
+        (s) =>
+            s.group === activeGroup.value &&
+            s.type !== 'boolean' &&
+            s.type !== 'number' &&
+            s.type !== 'json',
+    );
 });
 
 function onMediaFileSelected(settingKey: string, event: Event): void {
@@ -286,6 +307,50 @@ function addSustainCard(): void {
         title: 'New Card',
         body: 'Sustainability commitment details.',
         footer: 'Thoughtfully Made →',
+    });
+}
+
+interface SubFreqItem {
+    label: string;
+    days: number;
+}
+
+function normalizeSubFreq(item: unknown): SubFreqItem {
+    if (typeof item === 'object' && item !== null && 'label' in item) {
+        const obj = item as { label?: unknown; days?: unknown };
+        return {
+            label: String(obj.label ?? ''),
+            days: Math.max(1, Number(obj.days ?? 28) || 28),
+        };
+    }
+    const label = String(item ?? '');
+    const m = label.match(/(\d+)\s*(day|week|month)/i);
+    let days = 28;
+    if (m) {
+        const n = Math.max(1, Number(m[1]));
+        const u = m[2].toLowerCase();
+        days = u.startsWith('day') ? n : u.startsWith('week') ? n * 7 : n * 30;
+    }
+    return { label, days };
+}
+
+function updateSubFreq(
+    idx: number,
+    field: 'label' | 'days',
+    val: string | number,
+): void {
+    const arr = asArray<unknown>('subscription_frequencies_json');
+    const cur = normalizeSubFreq(arr[idx]);
+    arr[idx] = {
+        label: field === 'label' ? String(val) : cur.label,
+        days: field === 'days' ? Math.max(1, Number(val) || 1) : cur.days,
+    };
+}
+
+function addSubFreq(): void {
+    asArray<unknown>('subscription_frequencies_json').push({
+        label: 'Every 3 weeks',
+        days: 21,
     });
 }
 
@@ -901,25 +966,54 @@ function saveSettings(): void {
                             <Button
                                 size="sm"
                                 variant="outline"
-                                @click="addParagraph(row.key)"
+                                @click="addSubFreq"
                             >
                                 <Plus class="mr-1 size-3.5" /> Add Frequency
                             </Button>
                         </div>
                         <div
-                            v-for="(freq, idx) in asArray<string>(row.key)"
+                            v-for="(freq, idx) in asArray<unknown>(row.key)"
                             :key="idx"
                             class="flex items-center gap-2"
                         >
                             <Input
-                                :model-value="freq"
-                                placeholder="e.g. Every 3 weeks"
+                                :model-value="normalizeSubFreq(freq).label"
+                                placeholder="Label (e.g. Fortnightly, Every 2 weeks)"
                                 class="flex-1"
                                 @update:model-value="
-                                    asArray<string>(row.key)[idx] =
-                                        String($event)
+                                    updateSubFreq(idx, 'label', $event)
                                 "
                             />
+                            <div class="flex items-center gap-1.5">
+                                <Input
+                                    :model-value="normalizeSubFreq(freq).days"
+                                    type="number"
+                                    min="1"
+                                    class="w-20"
+                                    @update:model-value="
+                                        updateSubFreq(idx, 'days', $event)
+                                    "
+                                />
+                                <span
+                                    class="text-xs whitespace-nowrap text-muted-foreground"
+                                    >days</span
+                                >
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <Input
+                                    :model-value="normalizeSubFreq(freq).days"
+                                    type="number"
+                                    min="1"
+                                    class="w-20"
+                                    @update:model-value="
+                                        updateSubFreq(idx, 'days', $event)
+                                    "
+                                />
+                                <span
+                                    class="text-xs text-muted-foreground whitespace-nowrap"
+                                    >days</span
+                                >
+                            </div>
                             <Button
                                 size="icon-sm"
                                 variant="ghost"
@@ -1121,6 +1215,54 @@ function saveSettings(): void {
                 </div>
             </CardContent>
         </Card>
+
+        <div v-if="advancedTextSettings.length > 0" class="space-y-2.5">
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="text-xs"
+                @click="showAdvancedText = !showAdvancedText"
+            >
+                {{
+                    showAdvancedText
+                        ? 'Hide Advanced Page Text & Labels'
+                        : `Customize Page Text & Labels (${advancedTextSettings.length})`
+                }}
+            </Button>
+
+            <Card v-if="showAdvancedText">
+                <CardContent class="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    <div
+                        v-for="row in advancedTextSettings"
+                        :key="row.key"
+                        class="space-y-1.5 rounded-lg border p-3"
+                    >
+                        <Label class="text-xs font-semibold">{{
+                            row.label
+                        }}</Label>
+                        <textarea
+                            v-if="row.type === 'textarea'"
+                            :value="String(formState[row.key] ?? '')"
+                            rows="2"
+                            class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                            @input="
+                                formState[row.key] = (
+                                    $event.target as HTMLTextAreaElement
+                                ).value
+                            "
+                        />
+                        <Input
+                            v-else
+                            :model-value="String(formState[row.key] ?? '')"
+                            @update:model-value="
+                                (v) => (formState[row.key] = v)
+                            "
+                        />
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
 
         <div class="flex justify-end">
             <Button size="lg" :disabled="saving" @click="saveSettings">

@@ -4026,7 +4026,9 @@ body {
   // -------------------------------------------------------------
   function getAvailableSubFreqs() {
     if (Array.isArray(ORELLI_CONFIG.subFreqs) && ORELLI_CONFIG.subFreqs.length > 0) {
-      return ORELLI_CONFIG.subFreqs;
+      return ORELLI_CONFIG.subFreqs.map(function(f) {
+        return (typeof f === 'object' && f !== null && f.label) ? String(f.label) : String(f);
+      });
     }
     return [ORELLI_CONFIG.defaultFreq || 'Every 4 weeks (Most Popular)'];
   }
