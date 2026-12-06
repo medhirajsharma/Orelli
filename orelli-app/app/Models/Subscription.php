@@ -98,9 +98,25 @@ class Subscription extends Model
 
     public static function parseIntervalDays(string $frequency): int
     {
-        $lower = strtolower(trim($frequency));
+        $trimmed = trim($frequency);
+        $lower = strtolower($trimmed);
         if ($lower === '') {
             return 28;
+        }
+
+        // Check explicit Admin cadence {label, days} entries first
+        $rawFreqs = SiteSetting::query()->where('key', 'subscription_frequencies_json')->value('value');
+        if (is_string($rawFreqs) && $rawFreqs !== '') {
+            $decoded = json_decode($rawFreqs, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $entry) {
+                    if (is_array($entry) && isset($entry['label'], $entry['days'])) {
+                        if (strtolower(trim((string) $entry['label'])) === $lower) {
+                            return max(1, (int) $entry['days']);
+                        }
+                    }
+                }
+            }
         }
 
         if (preg_match('/(\d+)\s*week/i', $lower, $m)) {

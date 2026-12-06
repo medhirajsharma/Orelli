@@ -1186,9 +1186,11 @@ body {
               <span class="font-bold text-ink">{{ $s('subscription_once_short_title', 'One-time') }}</span>
               <span class="text-[10px] text-mute mt-0.5">{{ $s('subscription_once_desc', 'Single delivery') }}</span>
             </button>
-            <button type="button" class="bBuyBtn opt p-2.5 rounded-xl border text-left text-xs transition flex flex-col justify-between relative" data-bbuy="sub" aria-pressed="false">
-              <span class="absolute -top-2.5 right-1.5 bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-2xs">Save {{ $subBuilderPct }}%</span>
-              <span class="font-bold text-ink">{{ $s('subscription_sub_short_title', 'Subscribe') }}</span>
+            <button type="button" class="bBuyBtn opt p-2.5 rounded-xl border text-left text-xs transition flex flex-col justify-between" data-bbuy="sub" aria-pressed="false">
+              <div class="flex items-center justify-between gap-1 w-full">
+                <span class="font-bold text-ink">{{ $s('subscription_sub_short_title', 'Subscribe') }}</span>
+                <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">Save {{ $subBuilderPct }}%</span>
+              </div>
               <span class="text-[10px] text-mute mt-0.5">{{ $s('subscription_sub_short_desc', 'Auto-refill') }}</span>
             </button>
           </div>
@@ -4721,7 +4723,7 @@ body {
     document.querySelectorAll('[data-d]').forEach(function(e) {
       var i = +e.dataset.i;
       var d = +e.dataset.d;
-      e.disabled = d > 0 ? (remaining <= 0) : (state.builder.q[i] <= 0);
+      e.disabled = d > 0 ? (remaining <= 0 || !BLENDS[i] || !BLENDS[i].s) : (state.builder.q[i] <= 0);
     });
 
     var subtotal = 0;
