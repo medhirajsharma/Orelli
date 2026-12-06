@@ -391,11 +391,18 @@ function saveSettings(): void {
                     saving.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="space-y-3">
+            <CardContent class="grid grid-cols-1 gap-2.5 md:grid-cols-6">
                 <div
                     v-for="row in activeSettings"
                     :key="row.key"
-                    class="rounded-lg border p-3"
+                    :class="[
+                        'rounded-lg border p-3',
+                        row.type === 'number'
+                            ? 'md:col-span-2'
+                            : row.type === 'text' || row.type === 'color'
+                              ? 'md:col-span-3'
+                              : 'md:col-span-6',
+                    ]"
                 >
                     <!-- Boolean Toggle -->
                     <div
