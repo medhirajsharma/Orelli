@@ -3452,9 +3452,21 @@ body {
     }
     try {
       var coupon = localStorage.getItem('orelli_coupon');
-      if (coupon === ORELLI_CONFIG.welcomeCoupon) {
-        state.discountCode = ORELLI_CONFIG.welcomeCoupon;
-        state.discountRate = 0.10;
+      if (coupon) {
+        var subForCoupon = state.cart.reduce(function(sum, it) { return sum + (it.price * it.qty); }, 0);
+        postJson(ORELLI_CONFIG.endpoints.coupon, { code: coupon, subtotal: subForCoupon })
+          .then(function(res) {
+            if (res.ok && res.data && res.data.ok) {
+              state.discountCode = res.data.code;
+              state.discountRate = (Number(res.data.discount_percent) || 0) / 100;
+            } else {
+              state.discountCode = null;
+              state.discountRate = 0;
+              try { localStorage.removeItem('orelli_coupon'); } catch(e2) {}
+            }
+            renderCart();
+          })
+          .catch(function() {});
       }
     } catch(e) {}
     renderCart();
