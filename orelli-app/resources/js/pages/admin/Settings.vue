@@ -428,20 +428,24 @@ function saveSettings(): void {
             </div>
         </div>
 
-        <div class="flex flex-wrap gap-1.5">
-            <Button
-                v-for="group in groups"
-                :key="group.id"
-                :variant="activeGroup === group.id ? 'default' : 'outline'"
-                size="sm"
-                class="h-8 text-xs"
-                @click="activeGroup = group.id"
+        <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+            <aside
+                class="flex flex-row gap-1 overflow-x-auto rounded-xl border bg-card p-2 lg:sticky lg:top-4 lg:col-span-3 lg:flex-col"
             >
-                {{ group.label }}
-            </Button>
-        </div>
+                <Button
+                    v-for="group in groups"
+                    :key="group.id"
+                    :variant="activeGroup === group.id ? 'default' : 'ghost'"
+                    size="sm"
+                    class="h-8 shrink-0 justify-start text-xs lg:w-full"
+                    @click="activeGroup = group.id"
+                >
+                    {{ group.label }}
+                </Button>
+            </aside>
 
-        <!-- Settings Card -->
+            <div class="space-y-3 lg:col-span-9">
+                <!-- Settings Card -->
 
         <Card>
             <CardHeader class="px-4 pt-3.5 pb-2">
@@ -1247,6 +1251,9 @@ function saveSettings(): void {
                     </div>
                 </CardContent>
             </Card>
+        </div>
+
+            </div>
         </div>
 
         <div class="flex justify-end">
