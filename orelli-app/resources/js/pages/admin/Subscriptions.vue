@@ -303,101 +303,102 @@ function dueBadgeClass(sub: SubRow): string {
 <template>
     <Head title="Subscriptions & Dispatch Schedule" />
 
-    <div class="flex flex-1 flex-col gap-5 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
         <!-- Header -->
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-2.5 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
                 <h1
-                    class="flex items-center gap-2 text-2xl font-bold tracking-tight"
+                    class="flex items-center gap-2 text-xl font-bold tracking-tight"
                 >
-                    <CalendarClock class="size-6" />
+                    <CalendarClock class="size-5" />
                     Subscriptions &amp; Dispatch Schedule
                 </h1>
-                <p class="text-sm text-muted-foreground">
-                    Daily packing calendar showing who needs which coffee
-                    capsules dispatched on which date, upcoming cycles, skip,
-                    pause/cancel, and 1-click refill order generation.
+                <p class="text-xs text-muted-foreground">
+                    Daily packing calendar, due dispatches, cycle skips &amp;
+                    1-click refill orders.
                 </p>
             </div>
-            <Button as="a" :href="exportUrl" variant="outline">
-                <Download class="mr-2 size-4" /> Export Packing CSV
+            <Button size="sm" as="a" :href="exportUrl" variant="outline">
+                <Download class="mr-1.5 size-3.5" /> Export Packing CSV
             </Button>
         </div>
 
         <!-- KPI Strip -->
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             <Card
-                class="cursor-pointer p-4 transition hover:border-primary"
+                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('due_today')"
             >
-                <p class="text-xs font-medium text-muted-foreground">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Due Today / Overdue
                 </p>
-                <p class="mt-1 text-2xl font-bold text-rose-600">
+                <p class="mt-0.5 text-xl leading-tight font-bold text-rose-600">
                     {{ stats.due_today.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
-                    Immediate packing queue
-                </p>
+                <p class="text-[10px] text-muted-foreground">Pack &amp; ship</p>
             </Card>
             <Card
-                class="cursor-pointer p-4 transition hover:border-primary"
+                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('next_7_days')"
             >
-                <p class="text-xs font-medium text-muted-foreground">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Due Next 7 Days
                 </p>
-                <p class="mt-1 text-2xl font-bold text-amber-600">
+                <p
+                    class="mt-0.5 text-xl leading-tight font-bold text-amber-600"
+                >
                     {{ stats.due_7_days.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
-                    7-day roast &amp; box forecast
-                </p>
+                <p class="text-[10px] text-muted-foreground">7-day forecast</p>
             </Card>
             <Card
-                class="cursor-pointer p-4 transition hover:border-primary"
+                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('all')"
             >
-                <p class="text-xs font-medium text-muted-foreground">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Active Plans
                 </p>
-                <p class="mt-1 text-2xl font-bold text-emerald-600">
+                <p
+                    class="mt-0.5 text-xl leading-tight font-bold text-emerald-600"
+                >
                     {{ stats.active_count.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
-                    Cycle value {{ formatInr(stats.active_value) }}
+                <p class="text-[10px] text-muted-foreground">
+                    {{ formatInr(stats.active_value) }} / cycle
                 </p>
             </Card>
             <Card
-                class="cursor-pointer p-4 transition hover:border-primary"
+                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('paused')"
             >
-                <p class="text-xs font-medium text-muted-foreground">Paused</p>
-                <p class="mt-1 text-2xl font-bold">
+                <p class="text-[11px] font-medium text-muted-foreground">
+                    Paused
+                </p>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ stats.paused_count.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
-                    Temporarily on hold
-                </p>
+                <p class="text-[10px] text-muted-foreground">On hold</p>
             </Card>
             <Card
-                class="cursor-pointer p-4 transition hover:border-primary"
+                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('cancelled')"
             >
-                <p class="text-xs font-medium text-muted-foreground">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Cancelled
                 </p>
-                <p class="mt-1 text-2xl font-bold text-muted-foreground">
+                <p
+                    class="mt-0.5 text-xl leading-tight font-bold text-muted-foreground"
+                >
                     {{ stats.cancelled_count.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">Stopped plans</p>
+                <p class="text-[10px] text-muted-foreground">Stopped</p>
             </Card>
         </div>
 
         <!-- Queue Tabs -->
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-1.5">
             <Button
                 size="sm"
                 :variant="filterForm.queue === 'all' ? 'default' : 'outline'"
@@ -452,7 +453,7 @@ function dueBadgeClass(sub: SubRow): string {
 
         <!-- Filter Toolbar -->
         <Card>
-            <CardContent class="space-y-3 pt-5">
+            <CardContent class="space-y-2.5 p-3">
                 <div class="grid gap-3 md:grid-cols-12">
                     <div class="relative md:col-span-4">
                         <Search

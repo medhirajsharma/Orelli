@@ -83,10 +83,10 @@ const groups = [
     { id: 'brand', label: 'Brand & Colors' },
     { id: 'announcement', label: 'Announcement' },
     { id: 'hero', label: 'Hero & Pillars' },
-    { id: 'sections', label: 'Catalog & Variants' },
-    { id: 'bundles', label: 'Bundles & Packs' },
-    { id: 'subscriptions', label: 'Subscribe & Plans' },
-    { id: 'cart_policies', label: 'Cart & Policies' },
+    { id: 'sections', label: 'Catalog & Section Copy' },
+    { id: 'bundles', label: 'Packs & Custom Builder' },
+    { id: 'subscriptions', label: 'Subscribe Discounts & Plans' },
+    { id: 'cart_policies', label: 'Cart, Razorpay & Policies' },
     { id: 'origins', label: 'Origins & Roastery' },
     { id: 'story', label: 'Brand Story' },
     { id: 'sustainability', label: 'Sustainability' },
@@ -214,6 +214,55 @@ function addBuilderSize(): void {
     });
 }
 
+function packDiscountPct(item: PackOption): number {
+    const pods = Math.max(10, Number(item.n) || 10);
+    const fullMult = pods / 10;
+    const raw = (1 - (Number(item.m) || fullMult) / fullMult) * 100;
+    return Math.max(0, Math.min(80, Math.round(raw)));
+}
+
+function updatePackDiscountPct(item: PackOption, pctInput: number): void {
+    const pct = Math.max(0, Math.min(80, Number(pctInput) || 0));
+    const pods = Math.max(10, Number(item.n) || 10);
+    item.m = Number(((pods / 10) * (1 - pct / 100)).toFixed(3));
+    if (
+        !item.disc ||
+        item.disc === 'Standard' ||
+        item.disc.startsWith('Save ')
+    ) {
+        item.disc = pct > 0 ? `Save ${pct}%` : 'Standard';
+    }
+}
+
+function updatePackPods(item: PackOption, nextPods: number): void {
+    const pct = packDiscountPct(item);
+    item.n = Math.max(5, Number(nextPods) || 10);
+    item.m = Number(((item.n / 10) * (1 - pct / 100)).toFixed(3));
+}
+
+function subRateForMode(mode: 'single' | 'group' | 'builder'): number {
+    const fallback =
+        Number(formState.subscription_discount_percent ?? 10) || 10;
+    const raw =
+        mode === 'group'
+            ? formState.subscription_group_discount_percent
+            : mode === 'builder'
+              ? formState.subscription_builder_discount_percent
+              : formState.subscription_discount_percent;
+    return Math.max(0, Math.min(80, Number(raw ?? fallback))) / 100;
+}
+
+function previewSamplePrice(
+    pods: number,
+    mult: number,
+    mode: 'single' | 'group' | 'builder',
+): { once: number; sub: number } {
+    const base10 = 499;
+    const once = Math.round(base10 * mult);
+    const sub = Math.round(once * (1 - subRateForMode(mode)));
+    return { once, sub };
+}
+
 function addWhyPillar(): void {
     asArray<WhyPillar>('why_pillars_json').push({
         kicker: '04 / Quality',
@@ -278,63 +327,153 @@ function saveSettings(): void {
 <template>
     <Head title="Website CMS (A-Z)" />
 
-    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3.5 p-3 md:p-4">
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">
+                <h1 class="text-xl font-bold tracking-tight">
                     Website CMS (A-Z Editor)
                 </h1>
-                <p class="text-sm text-muted-foreground">
-                    Edit every heading, color, badge, shipping threshold, pack
-                    tier, story paragraph, and legal notice on the storefront.
+                <p class="text-xs text-muted-foreground">
+                    Edit headings, colors, pricing/discount rules, Razorpay
+                    &amp; legal copy synced live to the storefront.
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <Button variant="outline" as-child>
+                <Button size="sm" variant="outline" as-child>
                     <a :href="home.url()" target="_blank" rel="noopener">
-                        <ExternalLink class="mr-2 size-4" />
-                        Preview Storefront
+                        <ExternalLink class="mr-1.5 size-3.5" />
+                        Preview Site
                     </a>
                 </Button>
-                <Button :disabled="saving" @click="saveSettings">
-                    <Save class="mr-2 size-4" />
-                    {{ saving ? 'Saving...' : 'Save All Changes' }}
+                <Button size="sm" :disabled="saving" @click="saveSettings">
+                    <Save class="mr-1.5 size-3.5" />
+                    {{ saving ? 'Saving...' : 'Save Changes' }}
                 </Button>
             </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-1.5">
             <Button
                 v-for="group in groups"
                 :key="group.id"
                 :variant="activeGroup === group.id ? 'default' : 'outline'"
                 size="sm"
+                class="h-8 text-xs"
                 @click="activeGroup = group.id"
             >
                 {{ group.label }}
             </Button>
         </div>
 
+        <!-- Unified 3-Mode Pricing & Discount Matrix (Bundles & Subscriptions) -->
+        <Card
+            v-if="activeGroup === 'bundles' || activeGroup === 'subscriptions'"
+            class="border-primary/30 bg-primary/5"
+        >
+            <CardContent class="space-y-2.5 px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p
+                            class="text-xs font-bold tracking-wider text-primary uppercase"
+                        >
+                            How Pricing &amp; Subscribe Discounts Stack (Sample
+                            ₹499 / 10-pod Base)
+                        </p>
+                        <p class="text-[11px] text-muted-foreground">
+                            Formula: <strong>Base Blend Price</strong> &rarr;
+                            <strong>Pack / Builder Tier Discount %</strong>
+                            &rarr;
+                            <strong>Subscribe &amp; Save % (per mode)</strong>
+                        </p>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <Button
+                            size="sm"
+                            class="h-7 text-xs"
+                            :variant="
+                                activeGroup === 'bundles'
+                                    ? 'default'
+                                    : 'outline'
+                            "
+                            @click="activeGroup = 'bundles'"
+                        >
+                            1. Edit Pack &amp; Builder Slabs
+                        </Button>
+                        <Button
+                            size="sm"
+                            class="h-7 text-xs"
+                            :variant="
+                                activeGroup === 'subscriptions'
+                                    ? 'default'
+                                    : 'outline'
+                            "
+                            @click="activeGroup = 'subscriptions'"
+                        >
+                            2. Edit Subscribe % Discounts
+                        </Button>
+                    </div>
+                </div>
+
+                <div class="grid gap-2.5 text-xs sm:grid-cols-3">
+                    <div class="rounded-lg border bg-card px-3 py-2">
+                        <p class="font-bold">1. Single Product (10 pods)</p>
+                        <p class="text-[11px] text-muted-foreground">
+                            One-Time: <strong>₹499</strong> &middot; Sub ({{
+                                formState.subscription_discount_percent ?? 10
+                            }}% off):
+                            <strong class="text-emerald-700"
+                                >₹{{
+                                    previewSamplePrice(10, 1, 'single').sub
+                                }}</strong
+                            >
+                        </p>
+                    </div>
+                    <div class="rounded-lg border bg-card px-3 py-2">
+                        <p class="font-bold">2. Group Packs (30 / 55 pods)</p>
+                        <p class="text-[11px] text-muted-foreground">
+                            Pack Discount + Group Sub ({{
+                                formState.subscription_group_discount_percent ??
+                                formState.subscription_discount_percent ??
+                                10
+                            }}% extra off)
+                        </p>
+                    </div>
+                    <div class="rounded-lg border bg-card px-3 py-2">
+                        <p class="font-bold">
+                            3. Custom Box (20 / 30 / 50 pods)
+                        </p>
+                        <p class="text-[11px] text-muted-foreground">
+                            Builder Tier % + Custom Sub ({{
+                                formState.subscription_builder_discount_percent ??
+                                formState.subscription_discount_percent ??
+                                10
+                            }}% extra off)
+                        </p>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+
         <Card>
-            <CardHeader>
-                <CardTitle>
+            <CardHeader class="px-4 pt-3.5 pb-2">
+                <CardTitle class="text-base">
                     {{
                         groups.find((g) => g.id === activeGroup)?.label ??
                         activeGroup
                     }}
                 </CardTitle>
-                <CardDescription>
-                    Changes take effect immediately on the live `.blade.php`
-                    storefront after saving.
+                <CardDescription class="text-xs">
+                    Changes sync live to the Blade storefront right after
+                    saving.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="space-y-6">
+            <CardContent class="space-y-3 px-4 pb-4">
                 <div
                     v-for="row in activeSettings"
                     :key="row.key"
-                    class="rounded-lg border p-4"
+                    class="rounded-lg border p-3"
                 >
                     <!-- Boolean Toggle -->
                     <div
@@ -459,16 +598,17 @@ function saveSettings(): void {
                     <!-- Pack Options JSON -->
                     <div
                         v-else-if="row.key === 'pack_options_json'"
-                        class="space-y-3"
+                        class="space-y-2.5"
                     >
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <div>
-                                <Label class="text-sm font-semibold">{{
-                                    row.label
-                                }}</Label>
+                                <Label class="text-sm font-semibold">
+                                    Single &amp; Group Pack Sizes (Product
+                                    Cards)
+                                </Label>
                                 <p class="text-xs text-muted-foreground">
-                                    Pods count (`n`), price multiplier (`m`),
-                                    and badge label (`disc`).
+                                    Set Pod Count &amp; Pack Discount (%) — live
+                                    ₹ price preview shown on a ₹499 base blend.
                                 </p>
                             </div>
                             <Button
@@ -482,27 +622,67 @@ function saveSettings(): void {
                         <div
                             v-for="(item, idx) in asArray<PackOption>(row.key)"
                             :key="idx"
-                            class="grid gap-2 rounded-md border bg-muted/20 p-3 md:grid-cols-12"
+                            class="grid items-end gap-2 rounded-md border bg-muted/20 p-2.5 md:grid-cols-12"
                         >
-                            <div class="md:col-span-3">
+                            <div class="md:col-span-2">
                                 <Label class="text-xs">Pods</Label>
-                                <Input v-model.number="item.n" type="number" />
-                            </div>
-                            <div class="md:col-span-3">
-                                <Label class="text-xs">Price Multiplier</Label>
                                 <Input
-                                    v-model.number="item.m"
+                                    :model-value="item.n"
                                     type="number"
-                                    step="0.1"
+                                    min="5"
+                                    @update:model-value="
+                                        (v) => updatePackPods(item, Number(v))
+                                    "
                                 />
                             </div>
-                            <div class="md:col-span-5">
+                            <div class="md:col-span-3">
+                                <Label class="text-xs">Pack Discount (%)</Label>
+                                <Input
+                                    :model-value="packDiscountPct(item)"
+                                    type="number"
+                                    min="0"
+                                    max="80"
+                                    @update:model-value="
+                                        (v) =>
+                                            updatePackDiscountPct(
+                                                item,
+                                                Number(v),
+                                            )
+                                    "
+                                />
+                            </div>
+                            <div class="md:col-span-3">
                                 <Label class="text-xs">Badge Text</Label>
                                 <Input v-model="item.disc" />
                             </div>
-                            <div
-                                class="flex items-end justify-end md:col-span-1"
-                            >
+                            <div class="md:col-span-3">
+                                <p class="text-[11px] font-semibold">
+                                    Preview (₹499 base):
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    ₹{{
+                                        previewSamplePrice(
+                                            item.n,
+                                            item.m,
+                                            item.n <= 10 ? 'single' : 'group',
+                                        ).once
+                                    }}
+                                    once &rarr;
+                                    <strong class="text-emerald-700"
+                                        >₹{{
+                                            previewSamplePrice(
+                                                item.n,
+                                                item.m,
+                                                item.n <= 10
+                                                    ? 'single'
+                                                    : 'group',
+                                            ).sub
+                                        }}
+                                        sub</strong
+                                    >
+                                </p>
+                            </div>
+                            <div class="flex justify-end md:col-span-1">
                                 <Button
                                     size="icon-sm"
                                     variant="ghost"
@@ -517,16 +697,17 @@ function saveSettings(): void {
                     <!-- Builder Box Tiers JSON -->
                     <div
                         v-else-if="row.key === 'builder_sizes_json'"
-                        class="space-y-3"
+                        class="space-y-2.5"
                     >
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <div>
-                                <Label class="text-sm font-semibold">{{
-                                    row.label
-                                }}</Label>
+                                <Label class="text-sm font-semibold">
+                                    Custom Pack Builder Tiers (#builder)
+                                </Label>
                                 <p class="text-xs text-muted-foreground">
-                                    Capsule target (`n`), decimal discount rate
-                                    (`d`, e.g. 0.10 = 10%), and tier label.
+                                    Set Box Capsules &amp; Tier Discount (%). If
+                                    customer subscribes, Custom Sub % stacks on
+                                    top.
                                 </p>
                             </div>
                             <Button
@@ -540,27 +721,69 @@ function saveSettings(): void {
                         <div
                             v-for="(item, idx) in asArray<BuilderSize>(row.key)"
                             :key="idx"
-                            class="grid gap-2 rounded-md border bg-muted/20 p-3 md:grid-cols-12"
+                            class="grid items-end gap-2 rounded-md border bg-muted/20 p-2.5 md:grid-cols-12"
                         >
-                            <div class="md:col-span-3">
+                            <div class="md:col-span-2">
                                 <Label class="text-xs">Capsules</Label>
-                                <Input v-model.number="item.n" type="number" />
-                            </div>
-                            <div class="md:col-span-3">
-                                <Label class="text-xs">Discount (0-1)</Label>
                                 <Input
-                                    v-model.number="item.d"
+                                    v-model.number="item.n"
                                     type="number"
-                                    step="0.01"
+                                    min="10"
                                 />
                             </div>
-                            <div class="md:col-span-5">
+                            <div class="md:col-span-3">
+                                <Label class="text-xs">Box Discount (%)</Label>
+                                <Input
+                                    :model-value="
+                                        Math.round((item.d || 0) * 100)
+                                    "
+                                    type="number"
+                                    min="0"
+                                    max="80"
+                                    @update:model-value="
+                                        (v) =>
+                                            (item.d =
+                                                Math.max(
+                                                    0,
+                                                    Math.min(
+                                                        80,
+                                                        Number(v) || 0,
+                                                    ),
+                                                ) / 100)
+                                    "
+                                />
+                            </div>
+                            <div class="md:col-span-3">
                                 <Label class="text-xs">Tier Label</Label>
                                 <Input v-model="item.label" />
                             </div>
-                            <div
-                                class="flex items-end justify-end md:col-span-1"
-                            >
+                            <div class="md:col-span-3">
+                                <p class="text-[11px] font-semibold">
+                                    Preview (₹499 base):
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    ₹{{
+                                        previewSamplePrice(
+                                            item.n,
+                                            (item.n / 10) * (1 - (item.d || 0)),
+                                            'builder',
+                                        ).once
+                                    }}
+                                    once &rarr;
+                                    <strong class="text-emerald-700"
+                                        >₹{{
+                                            previewSamplePrice(
+                                                item.n,
+                                                (item.n / 10) *
+                                                    (1 - (item.d || 0)),
+                                                'builder',
+                                            ).sub
+                                        }}
+                                        sub</strong
+                                    >
+                                </p>
+                            </div>
+                            <div class="flex justify-end md:col-span-1">
                                 <Button
                                     size="icon-sm"
                                     variant="ghost"

@@ -317,58 +317,64 @@ function deleteBlend(blend: BlendRow): void {
 <template>
     <Head title="Products & Blends" />
 
-    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-2.5 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">
+                <h1 class="text-xl font-bold tracking-tight">
                     Products &amp; Coffee Blends
                 </h1>
-                <p class="text-sm text-muted-foreground">
-                    Add products, set pricing, upload gallery photos, filter
-                    stock, and map products into the Quiz &amp; Box Builder.
+                <p class="text-xs text-muted-foreground">
+                    Set base 10-pod pricing, stock, gallery photos &amp; quiz
+                    mapping.
                 </p>
             </div>
-            <Button @click="openCreate">
-                <Plus class="mr-2 size-4" />
-                Add New Product
+            <Button size="sm" @click="openCreate">
+                <Plus class="mr-1.5 size-3.5" />
+                Add Product
             </Button>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-4">
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+        <div class="grid gap-2.5 sm:grid-cols-4">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Total Products
                 </p>
-                <p class="mt-1 text-2xl font-bold">{{ stats.total }}</p>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
+                    {{ stats.total }}
+                </p>
             </Card>
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Visible on Site
                 </p>
-                <p class="mt-1 text-2xl font-bold">{{ stats.active }}</p>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
+                    {{ stats.active }}
+                </p>
             </Card>
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     In Stock
                 </p>
-                <p class="mt-1 text-2xl font-bold text-emerald-600">
+                <p
+                    class="mt-0.5 text-xl leading-tight font-bold text-emerald-600"
+                >
                     {{ stats.in_stock }}
                 </p>
             </Card>
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Sold Out
                 </p>
-                <p class="mt-1 text-2xl font-bold text-rose-600">
+                <p class="mt-0.5 text-xl leading-tight font-bold text-rose-600">
                     {{ stats.sold_out }}
                 </p>
             </Card>
         </div>
 
         <Card>
-            <CardContent class="grid gap-3 pt-5 md:grid-cols-12">
+            <CardContent class="grid gap-2.5 p-3 md:grid-cols-12">
                 <div class="relative md:col-span-4">
                     <Search
                         class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"

@@ -179,23 +179,23 @@ function removeFaq(faq: FaqRow): void {
 <template>
     <Head title="FAQs Manager" />
 
-    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">FAQs Manager</h1>
-                <p class="text-sm text-muted-foreground">
+                <h1 class="text-xl font-bold tracking-tight">FAQs Manager</h1>
+                <p class="text-xs text-muted-foreground">
                     Manage homepage preview questions and categorized full FAQ
                     accordion items.
                 </p>
             </div>
-            <Button @click="openCreate">
-                <Plus class="mr-2 size-4" /> Add FAQ
+            <Button size="sm" @click="openCreate">
+                <Plus class="mr-1.5 size-4" /> Add FAQ
             </Button>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-1.5">
             <Button
                 size="sm"
                 :variant="filterForm.category === 'all' ? 'default' : 'outline'"
@@ -215,7 +215,7 @@ function removeFaq(faq: FaqRow): void {
         </div>
 
         <Card>
-            <CardContent class="flex flex-wrap items-center gap-3 pt-5">
+            <CardContent class="flex flex-wrap items-center gap-2.5 p-3">
                 <div class="relative min-w-[240px] flex-1">
                     <Search
                         class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"

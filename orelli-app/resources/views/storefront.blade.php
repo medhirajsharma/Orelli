@@ -12,6 +12,8 @@
   $stdShip = $sNum('standard_shipping_fee', 139);
   $subEnabled = $sBool('subscription_enabled', true);
   $subPct = $sNum('subscription_discount_percent', 10);
+  $subGroupPct = $sNum('subscription_group_discount_percent', $subPct);
+  $subBuilderPct = $sNum('subscription_builder_discount_percent', $subPct);
   $subFreqs = $sArr('subscription_frequencies_json', [
     'Every 2 weeks',
     'Every 4 weeks (Most Popular)',
@@ -989,10 +991,10 @@ body {
           @if($subEnabled)
           <button type="button" class="opt flex items-center justify-between" data-buy="sub" aria-pressed="false">
             <div>
-              <span class="font-bold text-sm">{{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%</span>
+              <span id="pSubTitle" class="font-bold text-sm">{{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%</span>
               <span class="block text-xs text-mute">{{ $s('subscription_sub_product_desc', 'Skip or cancel anytime') }}</span>
             </div>
-            <span class="bg-accent text-ink text-xs font-bold px-2 py-0.5 rounded">Save {{ $subPct }}%</span>
+            <span id="pSubBadge" class="bg-accent text-ink text-xs font-bold px-2 py-0.5 rounded">Save {{ $subPct }}%</span>
           </button>
           @endif
         </div>
@@ -1116,7 +1118,7 @@ body {
       <div class="mt-8 pt-6 border-t border-line">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-display font-bold text-lg text-ink">{{ $s('builder_step3_title', 'Step 3: Select delivery frequency') }}</h2>
-          <span class="text-xs font-bold bg-accent/20 text-ink border border-accent/40 px-2.5 py-0.5 rounded-full">Save Extra {{ $subPct }}%</span>
+          <span class="text-xs font-bold bg-accent/20 text-ink border border-accent/40 px-2.5 py-0.5 rounded-full">Save Extra {{ $subBuilderPct }}%</span>
         </div>
         <div class="grid sm:grid-cols-2 gap-3">
           <button type="button" class="bBuyStepBtn opt p-3.5 rounded-2xl border text-left transition flex items-center justify-between" data-bbuy="once" aria-pressed="true">
@@ -1131,8 +1133,8 @@ body {
           <button type="button" class="bBuyStepBtn opt p-3.5 rounded-2xl border text-left transition flex items-center justify-between relative" data-bbuy="sub" aria-pressed="false">
             <div>
               <div class="flex items-center gap-1.5">
-                <p class="font-bold text-sm text-ink">{{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%</p>
-                <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">Save {{ $subPct }}%</span>
+                <p class="font-bold text-sm text-ink">{{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subBuilderPct }}%</p>
+                <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">Save {{ $subBuilderPct }}%</span>
               </div>
               <p class="text-xs text-mute mt-0.5">{{ $s('subscription_sub_desc', 'Auto-refill to your door • Cancel anytime') }}</p>
             </div>
@@ -1185,7 +1187,7 @@ body {
               <span class="text-[10px] text-mute mt-0.5">{{ $s('subscription_once_desc', 'Single delivery') }}</span>
             </button>
             <button type="button" class="bBuyBtn opt p-2.5 rounded-xl border text-left text-xs transition flex flex-col justify-between relative" data-bbuy="sub" aria-pressed="false">
-              <span class="absolute -top-2.5 right-1.5 bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-2xs">Save {{ $subPct }}%</span>
+              <span class="absolute -top-2.5 right-1.5 bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-2xs">Save {{ $subBuilderPct }}%</span>
               <span class="font-bold text-ink">{{ $s('subscription_sub_short_title', 'Subscribe') }}</span>
               <span class="text-[10px] text-mute mt-0.5">{{ $s('subscription_sub_short_desc', 'Auto-refill') }}</span>
             </button>
@@ -1209,7 +1211,7 @@ body {
         <dl class="mt-4 text-xs sm:text-sm space-y-2 border-t border-line pt-4">
           <div class="flex justify-between"><dt class="text-mute">Subtotal</dt><dd id="bSub" class="font-bold">₹0</dd></div>
           <div class="flex justify-between text-brand font-bold"><dt id="bDiscLbl">Pack discount (10%)</dt><dd id="bDisc">−₹0</dd></div>
-          <div id="bSubRow" class="hidden flex justify-between text-brand font-bold"><dt>Subscription discount ({{ $subPct }}%)</dt><dd id="bSubDisc">−₹0</dd></div>
+          <div id="bSubRow" class="hidden flex justify-between text-brand font-bold"><dt>Subscription discount ({{ $subBuilderPct }}%)</dt><dd id="bSubDisc">−₹0</dd></div>
           <div class="flex justify-between text-mute"><dt>Pan India Shipping (1-2 Days)</dt><dd id="bShipFee" class="font-bold text-brand">FREE</dd></div>
           <div class="flex justify-between text-base font-bold border-t border-line pt-3 text-ink"><dt>Total Amount</dt><dd id="bTotal">₹0</dd></div>
           <div class="flex justify-between text-xs text-mute"><dt>Cost per capsule</dt><dd id="bPer" class="font-bold">—</dd></div>
@@ -1232,7 +1234,7 @@ body {
         <p id="bMobCount" class="text-xs font-bold text-ink">0 of 30 selected</p>
         @if($subEnabled)
         <button type="button" data-act="toggle-sub" id="bMobSubToggle" class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-mute hover:border-brand transition">
-          + {{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%
+          + {{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subBuilderPct }}%
         </button>
         <select id="bMobFreq" class="hidden rounded-lg border border-brand/40 bg-bg text-ink px-1.5 py-0.5 text-[10px] font-bold max-w-[130px]" onchange="if($('bFreq')) $('bFreq').value=this.value; if($('bStepFreq')) $('bStepFreq').value=this.value;">
           @foreach($subFreqs as $freqIdx => $freqLabel)
@@ -1710,93 +1712,93 @@ body {
 <!-- ========================================== -->
 <!-- 4D. FULL CUSTOMER ACCOUNT HUB (#account)   -->
 <!-- ========================================== -->
-<main id="accountView" hidden class="flex-1 max-w-6xl mx-auto px-5 py-8 sm:py-10 w-full animate-fade-in">
-  <p class="text-sm text-mute mb-5 flex items-center gap-2">
+<main id="accountView" hidden class="flex-1 max-w-6xl mx-auto px-4 sm:px-5 py-4 sm:py-5 w-full animate-fade-in">
+  <p class="text-xs text-mute mb-3 flex items-center gap-2">
     <a href="#" class="underline hover:text-ink">Home</a>
     <span>/</span>
     <span class="text-ink font-bold">My Account</span>
   </p>
 
   <!-- Guest Prompt if not logged in -->
-  <div id="accGuestCard" class="hidden rounded-3xl border border-line bg-surface p-8 sm:p-12 text-center shadow-sm max-w-xl mx-auto my-8">
-    <div class="w-16 h-16 rounded-2xl bg-brand text-brandink flex items-center justify-center text-2xl mx-auto mb-4 shadow">☕</div>
-    <h1 class="font-display font-bold text-2xl sm:text-3xl text-ink">Sign in to Your Orelli Account</h1>
-    <p class="mt-2 text-sm text-mute">Track orders, download GST invoices, manage capsule subscriptions, and access your saved addresses.</p>
-    <button type="button" onclick="window.handleAuthClick()" class="mt-6 bg-brand text-brandink px-7 py-3 rounded-full text-sm font-bold shadow hover:opacity-95 transition">
+  <div id="accGuestCard" class="hidden rounded-2xl border border-line bg-surface p-6 sm:p-8 text-center shadow-sm max-w-xl mx-auto my-6">
+    <div class="w-14 h-14 rounded-2xl bg-brand text-brandink flex items-center justify-center text-2xl mx-auto mb-3 shadow">☕</div>
+    <h1 class="font-display font-bold text-xl sm:text-2xl text-ink">Sign in to Your Orelli Account</h1>
+    <p class="mt-1.5 text-xs sm:text-sm text-mute">Track orders, download GST invoices, manage capsule subscriptions, and access your saved addresses.</p>
+    <button type="button" onclick="window.handleAuthClick()" class="mt-4 bg-brand text-brandink px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold shadow hover:opacity-95 transition">
       Login with Mobile &amp; OTP →
     </button>
   </div>
 
   <!-- Authenticated Account Dashboard -->
-  <div id="accMainContent" class="space-y-6">
+  <div id="accMainContent" class="space-y-4">
     <!-- Hero Account Header -->
-    <section class="rounded-3xl border border-line bg-surface p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-      <div class="flex items-center gap-4">
-        <div id="accHeroAvatar" class="w-16 h-16 rounded-2xl bg-brand text-brandink flex items-center justify-center font-display font-bold text-2xl shadow-sm shrink-0">
+    <section class="rounded-2xl border border-line bg-surface px-4 py-3.5 sm:px-5 sm:py-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="accHeroAvatar" class="w-12 h-12 rounded-xl bg-brand text-brandink flex items-center justify-center font-display font-bold text-lg shadow-sm shrink-0">
           O
         </div>
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <h1 id="accHeroName" class="font-display font-bold text-2xl sm:text-3xl text-ink">Welcome back</h1>
-            <span class="bg-accent/25 border border-accent/40 text-ink text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">Orelli Coffee Club</span>
+            <h1 id="accHeroName" class="font-display font-bold text-xl sm:text-2xl text-ink">Welcome back</h1>
+            <span class="bg-accent/25 border border-accent/40 text-ink text-[10px] font-extrabold px-2 py-0.5 rounded-full">Orelli Coffee Club</span>
           </div>
-          <p id="accHeroMeta" class="text-xs sm:text-sm text-mute mt-1"></p>
+          <p id="accHeroMeta" class="text-xs text-mute mt-0.5"></p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <a href="#series" class="border border-line bg-bg hover:border-brand text-ink px-4 py-2 rounded-full text-xs font-bold transition">
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="#series" class="border border-line bg-bg hover:border-brand text-ink px-3.5 py-1.5 rounded-full text-xs font-bold transition">
           Shop Capsules →
         </a>
-        <button type="button" onclick="window.logout()" class="border border-brandred/30 text-brandred hover:bg-brandred/10 px-4 py-2 rounded-full text-xs font-bold transition">
+        <button type="button" onclick="window.logout()" class="border border-brandred/30 text-brandred hover:bg-brandred/10 px-3.5 py-1.5 rounded-full text-xs font-bold transition">
           Sign Out
         </button>
       </div>
     </section>
 
     <!-- Account KPI Cards -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Total Orders</p>
-        <p id="accStatOrders" class="text-2xl font-display font-bold text-ink mt-1">0</p>
-        <p class="text-[11px] text-mute mt-0.5">All-time orders placed</p>
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div class="rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-2xs">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-mute">Total Orders</p>
+        <p id="accStatOrders" class="text-xl font-display font-bold text-ink mt-0.5">0</p>
+        <p class="text-[10px] text-mute">All-time orders placed</p>
       </div>
-      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Total Spent</p>
-        <p id="accStatSpent" class="text-2xl font-display font-bold text-ink mt-1">₹0</p>
-        <p class="text-[11px] text-mute mt-0.5">Prepaid &amp; verified orders</p>
+      <div class="rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-2xs">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-mute">Total Spent</p>
+        <p id="accStatSpent" class="text-xl font-display font-bold text-ink mt-0.5">₹0</p>
+        <p class="text-[10px] text-mute">Verified &amp; paid orders</p>
       </div>
-      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Auto-Refill Plans</p>
-        <p id="accStatSubs" class="text-2xl font-display font-bold text-brand mt-1">0</p>
-        <p class="text-[11px] text-mute mt-0.5">Active capsule subscriptions</p>
+      <div class="rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-2xs">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-mute">Auto-Refill Plans</p>
+        <p id="accStatSubs" class="text-xl font-display font-bold text-brand mt-0.5">0</p>
+        <p class="text-[10px] text-mute">Active capsule subscriptions</p>
       </div>
-      <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Orelli Beans Balance</p>
-        <p id="accStatBeans" class="text-2xl font-display font-bold text-brand mt-1">150 Beans</p>
-        <p id="accStatBeansWorth" class="text-[11px] text-mute mt-0.5">Worth ₹150 club value</p>
+      <div class="rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-2xs">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-mute">Orelli Beans Balance</p>
+        <p id="accStatBeans" class="text-xl font-display font-bold text-brand mt-0.5">150 Beans</p>
+        <p id="accStatBeansWorth" class="text-[10px] text-mute">Worth ₹150 club value</p>
       </div>
     </section>
 
     <!-- Tab Navigation -->
-    <div class="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist">
-      <button type="button" data-acctab="orders" onclick="window.switchAccountTab('orders')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-brand text-brandink shadow-xs">
+    <div class="flex flex-wrap gap-1.5 border-b border-line pb-2.5" role="tablist">
+      <button type="button" data-acctab="orders" onclick="window.switchAccountTab('orders')" class="accTabBtn px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-brand text-brandink shadow-xs">
         📦 My Orders &amp; Invoices
       </button>
-      <button type="button" data-acctab="subs" onclick="window.switchAccountTab('subs')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
+      <button type="button" data-acctab="subs" onclick="window.switchAccountTab('subs')" class="accTabBtn px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
         🔄 Subscriptions
       </button>
-      <button type="button" data-acctab="addresses" onclick="window.switchAccountTab('addresses')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
+      <button type="button" data-acctab="addresses" onclick="window.switchAccountTab('addresses')" class="accTabBtn px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
         📍 Saved Addresses
       </button>
-      <button type="button" data-acctab="profile" onclick="window.switchAccountTab('profile')" class="accTabBtn px-4 py-2 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
+      <button type="button" data-acctab="profile" onclick="window.switchAccountTab('profile')" class="accTabBtn px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-surface border border-line text-ink hover:border-brand">
         👤 Profile &amp; Rewards
       </button>
     </div>
 
     <!-- TAB 1: ORDERS & TRACKING -->
-    <section id="accPanel-orders" class="space-y-4">
-      <div id="accOrderFilterBar" class="rounded-2xl border border-line bg-surface p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+    <section id="accPanel-orders" class="space-y-3">
+      <div id="accOrderFilterBar" class="rounded-xl border border-line bg-surface p-2.5 sm:p-3 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
         <input type="text" id="accOrderSearch" oninput="window.accOrderPage=1; window.renderAccountView();" placeholder="Search by Order # (e.g. ORL-4224), blend name, or city..." class="flex-1 rounded-xl border border-line bg-bg px-3.5 py-2 text-xs focus:outline-none focus:border-brand">
         <select id="accOrderStatusFilter" onchange="window.accOrderPage=1; window.renderAccountView();" class="rounded-xl border border-line bg-bg px-3 py-2 text-xs font-bold text-ink">
           <option value="all">All Order Statuses</option>
@@ -2482,6 +2484,10 @@ body {
     subTitle: @json($s('subscription_sub_title', 'Subscribe & Save')),
     subDiscountRate: {{ $subPct / 100 }},
     subDiscountPct: {{ $subPct }},
+    subGroupRate: {{ $subGroupPct / 100 }},
+    subGroupPct: {{ $subGroupPct }},
+    subBuilderRate: {{ $subBuilderPct / 100 }},
+    subBuilderPct: {{ $subBuilderPct }},
     subFreqs: @json(array_values($subFreqs)),
     defaultFreq: @json((string) ($subFreqs[1] ?? $subFreqs[0] ?? 'Every 4 weeks (Most Popular)')),
     defaultTheme: @json($defaultTheme),
@@ -3510,7 +3516,13 @@ body {
     if (typeof item.variant === 'string') {
       if (item.variant.indexOf('(') !== -1 && item.variant.lastIndexOf(')') > item.variant.lastIndexOf('(')) {
         var prefix = item.variant.slice(0, item.variant.lastIndexOf('(')).trim();
-        item.variant = prefix + ' (' + newFreq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)';
+        var itemPct = ORELLI_CONFIG.subDiscountPct;
+        if (typeof item.id === 'string' && item.id.indexOf('custom-pack-') === 0) {
+          itemPct = ORELLI_CONFIG.subBuilderPct;
+        } else if (/^\d+\s+pods/i.test(prefix) && parseInt(prefix, 10) > 10) {
+          itemPct = ORELLI_CONFIG.subGroupPct;
+        }
+        item.variant = prefix + ' (' + newFreq + ' • ' + itemPct + '% Off)';
       } else {
         item.variant = item.variant + ' (' + newFreq + ')';
       }
@@ -4085,6 +4097,13 @@ body {
     }, 0);
   }
 
+  function getBlendSubPct(packPods) {
+    return Number(packPods) > 10 ? Number(ORELLI_CONFIG.subGroupPct) : Number(ORELLI_CONFIG.subDiscountPct);
+  }
+  function getBlendSubRate(packPods) {
+    return getBlendSubPct(packPods) / 100;
+  }
+
   function renderHomeCardFooter(variantKey, bIdx) {
     var b = BLENDS[bIdx];
     if (!b) return;
@@ -4108,8 +4127,14 @@ body {
     }
 
     var pk = PACKS[st.pk] || PACKS[0];
+    var modeSubPct = getBlendSubPct(pk.n);
+    var modeSubRate = getBlendSubRate(pk.n);
+    var subBadgeEl = $('homeSubBadge-' + variantKey + '-' + bIdx);
+    if (subBadgeEl) {
+      subBadgeEl.textContent = modeSubPct + '% OFF';
+    }
     var basePrice = b.p * pk.m;
-    var finalPrice = isSub ? Math.round(basePrice * (1 - ORELLI_CONFIG.subDiscountRate)) : basePrice;
+    var finalPrice = isSub ? Math.round(basePrice * (1 - modeSubRate)) : basePrice;
     var itemId = getHomeCardItemId(b, pk, isSub, st.freq);
     var variantQty = getCartQtyForItemId(itemId);
     var blendTotalQty = getCartQtyForBlend(b.id);
@@ -4224,13 +4249,15 @@ body {
     var b = BLENDS[bIdx];
     if (!b) return;
     var pk = PACKS[st.pk] || PACKS[0];
+    var modeSubPct = getBlendSubPct(pk.n);
+    var modeSubRate = getBlendSubRate(pk.n);
     var basePrice = b.p * pk.m;
-    var finalPrice = st.sub ? Math.round(basePrice * (1 - ORELLI_CONFIG.subDiscountRate)) : basePrice;
+    var finalPrice = st.sub ? Math.round(basePrice * (1 - modeSubRate)) : basePrice;
 
     var item = {
       id: getHomeCardItemId(b, pk, st.sub, freq),
       title: b.n,
-      variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (st.sub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
+      variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (st.sub ? ' (' + freq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
       price: finalPrice,
       qty: 1,
       color: b.c,
@@ -4330,7 +4357,7 @@ body {
                   <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
                   <span>${ORELLI_CONFIG.subTitle}</span>
                 </span>
-                <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
+                <span id="homeSubBadge-v3-${idx}" class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
               </label>
               <div id="homeFreqWrap-v3-${idx}" class="hidden mt-1.5 flex items-center justify-between gap-1.5 bg-bg border border-brand/40 rounded-lg px-2 py-1">
                 <span class="text-[10px] font-bold text-mute shrink-0">Deliver:</span>
@@ -4447,7 +4474,11 @@ body {
 
     var full = b.p * pk.m;
     var base10 = (b.p * pk.n) / 10;
-    var pricePerPack = state.product.buy === 'sub' ? full * (1 - ORELLI_CONFIG.subDiscountRate) : full;
+    var modeSubPct = getBlendSubPct(pk.n);
+    var modeSubRate = getBlendSubRate(pk.n);
+    if ($('pSubTitle')) $('pSubTitle').textContent = ORELLI_CONFIG.subTitle + ' ' + modeSubPct + '%';
+    if ($('pSubBadge')) $('pSubBadge').textContent = 'Save ' + modeSubPct + '%';
+    var pricePerPack = state.product.buy === 'sub' ? full * (1 - modeSubRate) : full;
     var totalPrice = pricePerPack * state.product.q;
     var wasPrice = base10 * state.product.q;
 
@@ -4590,12 +4621,14 @@ body {
       var pk = PACKS[state.product.k];
       var isSub = state.product.buy === 'sub';
       var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
-      var unitPrice = Math.round(isSub ? (b.p * pk.m * (1 - ORELLI_CONFIG.subDiscountRate)) : (b.p * pk.m));
+      var modeSubPct = getBlendSubPct(pk.n);
+      var modeSubRate = getBlendSubRate(pk.n);
+      var unitPrice = Math.round(isSub ? (b.p * pk.m * (1 - modeSubRate)) : (b.p * pk.m));
 
       var item = {
         id: getHomeCardItemId(b, pk, isSub, pdpFreq),
         title: b.n,
-        variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (isSub ? ' (' + pdpFreq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
+        variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (isSub ? ' (' + pdpFreq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
         price: unitPrice,
         qty: state.product.q,
         color: b.c,
@@ -4690,7 +4723,7 @@ body {
     var packPrice = subtotal - packDiscount;
 
     var isSub = ORELLI_CONFIG.subEnabled && state.builder.buy === 'sub';
-    var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subDiscountRate) : 0;
+    var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subBuilderRate) : 0;
     var total = packPrice - subDiscount;
 
     var pct = Math.min(100, Math.round((current / target) * 100));
@@ -4705,10 +4738,10 @@ body {
     if (mobSubToggle) {
       if (isSub) {
         mobSubToggle.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border border-brand bg-brand/10 text-brand shadow-xs';
-        mobSubToggle.textContent = '✓ Subscribed (' + ORELLI_CONFIG.subDiscountPct + '% Off)';
+        mobSubToggle.textContent = '✓ Subscribed (' + ORELLI_CONFIG.subBuilderPct + '% Off)';
       } else {
         mobSubToggle.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-mute hover:border-brand';
-        mobSubToggle.textContent = '+ Subscribe & Save ' + ORELLI_CONFIG.subDiscountPct + '%';
+        mobSubToggle.textContent = '+ Subscribe & Save ' + ORELLI_CONFIG.subBuilderPct + '%';
       }
     }
 
@@ -4849,14 +4882,14 @@ body {
       var packDiscount = Math.round(subtotal * sz.d);
       var packPrice = subtotal - packDiscount;
       var isSub = state.builder.buy === 'sub';
-      var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subDiscountRate) : 0;
+      var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subBuilderRate) : 0;
       var totalPrice = packPrice - subDiscount;
       var freq = ($('bFreq') && $('bFreq').value) || ORELLI_CONFIG.defaultFreq;
 
       var item = {
         id: 'custom-pack-' + sz.n + (isSub ? '-sub-' + slugifyFreq(freq) : '') + '-' + Date.now(),
         title: 'Custom ' + sz.n + '-Capsule Pack',
-        variant: breakdown.join(', ') + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Sub Off)' : ' (One-time)'),
+        variant: breakdown.join(', ') + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subBuilderPct + '% Sub Off)' : ' (One-time)'),
         price: totalPrice,
         qty: 1,
         color: '#154734',

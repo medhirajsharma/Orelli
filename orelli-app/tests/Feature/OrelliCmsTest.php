@@ -56,6 +56,8 @@ class OrelliCmsTest extends TestCase
                     'hero_title_line' => 'Mumbai Artisanal Espresso,',
                     'free_shipping_threshold' => '799',
                     'subscription_discount_percent' => '15',
+                    'subscription_group_discount_percent' => '12',
+                    'subscription_builder_discount_percent' => '18',
                     'builder_title' => 'Curate Your Coffee Box',
                     'cart_policy_title' => '7-Day Fresh Roast Policy',
                     'subscription_once_desc' => 'One-shot dispatch',
@@ -68,6 +70,9 @@ class OrelliCmsTest extends TestCase
         $response->assertSee('Mumbai Artisanal Espresso,');
         $response->assertSee('Add ₹799 for free express shipping');
         $response->assertSee('Subscribe & Save 15%');
+        $response->assertSee('Subscribe & Save 18%');
+        $response->assertSee('subGroupPct: 12', false);
+        $response->assertSee('subBuilderPct: 18', false);
         $response->assertSee('Curate Your Coffee Box');
         $response->assertSee('7-Day Fresh Roast Policy');
         $response->assertSee('One-shot dispatch');

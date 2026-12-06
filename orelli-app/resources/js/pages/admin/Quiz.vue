@@ -307,21 +307,21 @@ function removeQuestion(q: QuizQuestionRow): void {
 <template>
     <Head title="Coffee Quiz & Product Mapping" />
 
-    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">
-                    Coffee Quiz Builder & Product Mapping
+                <h1 class="text-xl font-bold tracking-tight">
+                    Coffee Quiz Builder &amp; Product Mapping
                 </h1>
-                <p class="text-sm text-muted-foreground">
+                <p class="text-xs text-muted-foreground">
                     Link any product/blend to the Quiz using a Quiz Key,
                     customize its match card text, and assign option scores.
                 </p>
             </div>
-            <Button @click="openCreate">
-                <Plus class="mr-2 size-4" /> Add Quiz Question
+            <Button size="sm" @click="openCreate">
+                <Plus class="mr-1.5 size-4" /> Add Quiz Question
             </Button>
         </div>
 
@@ -422,7 +422,7 @@ function removeQuestion(q: QuizQuestionRow): void {
 
         <!-- Questions Filter Toolbar & Table -->
         <Card>
-            <CardContent class="flex flex-wrap items-center gap-3 pt-5">
+            <CardContent class="flex flex-wrap items-center gap-2.5 p-3">
                 <div class="relative min-w-[240px] flex-1">
                     <Search
                         class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
@@ -449,14 +449,16 @@ function removeQuestion(q: QuizQuestionRow): void {
         </Card>
 
         <Card>
-            <CardHeader class="pb-3">
-                <CardTitle>Quiz Questions ({{ questions.total }})</CardTitle>
-                <CardDescription>
+            <CardHeader class="px-4 py-3">
+                <CardTitle class="text-base"
+                    >Quiz Questions ({{ questions.total }})</CardTitle
+                >
+                <CardDescription class="text-xs">
                     Sorted by display order; edit option weights for any mapped
                     product.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="space-y-4">
+            <CardContent class="space-y-3 px-4 pb-4">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead

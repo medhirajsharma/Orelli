@@ -277,90 +277,91 @@ function hasSubscription(items: OrderItem[]): boolean {
 <template>
     <Head title="Orders & Invoices" />
 
-    <div class="flex flex-1 flex-col gap-5 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
         <!-- Header -->
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-2.5 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">
+                <h1 class="text-xl font-bold tracking-tight">
                     Orders &amp; Invoices
                 </h1>
-                <p class="text-sm text-muted-foreground">
-                    Server-paginated order fulfillment table with search,
-                    filters, bulk updates, CSV export, and printable GST
-                    invoices.
+                <p class="text-xs text-muted-foreground">
+                    Server-paginated orders table with filters, bulk updates,
+                    CSV export &amp; printable GST invoices.
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <Button as="a" :href="exportUrl" variant="outline">
-                    <Download class="mr-2 size-4" /> Export CSV
+                <Button size="sm" as="a" :href="exportUrl" variant="outline">
+                    <Download class="mr-1.5 size-3.5" /> Export CSV
                 </Button>
             </div>
         </div>
 
         <!-- KPI Summary Row -->
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+        <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Matching Orders
                 </p>
-                <p class="mt-1 text-2xl font-bold">
+                <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ stats.filtered_orders.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
+                <p class="text-[10px] text-muted-foreground">
                     of {{ stats.total_orders.toLocaleString('en-IN') }} total
                 </p>
             </Card>
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Matching Revenue
                 </p>
-                <p class="mt-1 text-2xl font-bold">
+                <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ formatInr(stats.filtered_revenue) }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
+                <p class="text-[10px] text-muted-foreground">
                     Avg {{ formatInr(stats.avg_order_value) }} / order
                 </p>
             </Card>
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Paid Orders
                 </p>
-                <p class="mt-1 text-2xl font-bold text-emerald-600">
+                <p
+                    class="mt-0.5 text-xl leading-tight font-bold text-emerald-600"
+                >
                     {{ stats.paid_orders.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
-                    Online / Razorpay settled
+                <p class="text-[10px] text-muted-foreground">
+                    Online / Razorpay
                 </p>
             </Card>
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     To Dispatch
                 </p>
-                <p class="mt-1 text-2xl font-bold text-amber-600">
+                <p
+                    class="mt-0.5 text-xl leading-tight font-bold text-amber-600"
+                >
                     {{ stats.processing_orders.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
-                    Processing (1-2 Days)
+                <p class="text-[10px] text-muted-foreground">
+                    Processing (1-2d)
                 </p>
             </Card>
-            <Card class="p-4">
-                <p class="text-xs font-medium text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <p class="text-[11px] font-medium text-muted-foreground">
                     Delivered
                 </p>
-                <p class="mt-1 text-2xl font-bold">
+                <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ stats.delivered_orders.toLocaleString('en-IN') }}
                 </p>
-                <p class="text-[11px] text-muted-foreground">
-                    Completed fulfillment
-                </p>
+                <p class="text-[10px] text-muted-foreground">Completed</p>
             </Card>
         </div>
 
         <!-- Filters Toolbar -->
         <Card>
-            <CardContent class="space-y-3 pt-5">
+            <CardContent class="space-y-2.5 p-3">
                 <div class="grid gap-3 md:grid-cols-12">
                     <div class="relative md:col-span-4">
                         <Search
@@ -482,14 +483,13 @@ function hasSubscription(items: OrderItem[]): boolean {
 
         <!-- Data Table -->
         <Card>
-            <CardHeader class="pb-3">
-                <CardTitle>Orders Ledger</CardTitle>
-                <CardDescription>
-                    Click any row's invoice icon to open or print a GST-ready
-                    PDF invoice.
+            <CardHeader class="px-4 pt-3.5 pb-2">
+                <CardTitle class="text-base">Orders Ledger</CardTitle>
+                <CardDescription class="text-xs">
+                    Click Invoice to print/download GST invoice.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="space-y-4">
+            <CardContent class="space-y-3 px-4 pb-4">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead

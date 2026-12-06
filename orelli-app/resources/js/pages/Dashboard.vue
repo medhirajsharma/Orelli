@@ -87,183 +87,179 @@ function formatDate(iso: string): string {
 <template>
     <Head title="Orelli Admin Dashboard" />
 
-    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3.5 p-3 md:p-4">
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">
+                <h1 class="text-xl font-bold tracking-tight">
                     Orelli Storefront Control Center
                 </h1>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Manage website copy, blends, origins, quiz, pricing,
-                    coupons, orders, and customer inquiries — all synced live to
-                    the Blade storefront.
+                <p class="text-xs text-muted-foreground">
+                    Live overview of orders, blends, origins, quiz, pricing
+                    &amp; customer inquiries.
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <Button variant="outline" as-child>
+                <Button size="sm" variant="outline" as-child>
                     <a :href="home.url()" target="_blank" rel="noopener">
-                        <ExternalLink class="mr-2 size-4" />
-                        View Live Site
+                        <ExternalLink class="mr-1.5 size-3.5" />
+                        Live Site
                     </a>
                 </Button>
-                <Button as-child>
+                <Button size="sm" as-child>
                     <Link :href="settings()">
-                        <SlidersHorizontal class="mr-2 size-4" />
-                        Edit Website (A-Z)
+                        <SlidersHorizontal class="mr-1.5 size-3.5" />
+                        Website CMS
                     </Link>
                 </Button>
             </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <Card>
-                <CardHeader class="pb-2">
-                    <CardDescription class="flex items-center justify-between">
-                        <span>Total Revenue</span>
-                        <IndianRupee class="size-4 text-muted-foreground" />
-                    </CardDescription>
-                    <CardTitle class="text-2xl">{{
-                        formatInr(stats.totalRevenue)
-                    }}</CardTitle>
-                </CardHeader>
-                <CardContent class="text-xs text-muted-foreground">
-                    Across {{ stats.totalOrders }} storefront order(s)
-                </CardContent>
+        <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            <Card class="px-3.5 py-2.5">
+                <div
+                    class="flex items-center justify-between text-xs text-muted-foreground"
+                >
+                    <span>Total Revenue</span>
+                    <IndianRupee class="size-3.5" />
+                </div>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
+                    {{ formatInr(stats.totalRevenue) }}
+                </p>
+                <p class="text-[11px] text-muted-foreground">
+                    {{ stats.totalOrders }} order(s)
+                </p>
             </Card>
 
-            <Card>
-                <CardHeader class="pb-2">
-                    <CardDescription class="flex items-center justify-between">
-                        <span>Orders</span>
-                        <ShoppingBag class="size-4 text-muted-foreground" />
-                    </CardDescription>
-                    <CardTitle class="text-2xl">{{
-                        stats.totalOrders
-                    }}</CardTitle>
-                </CardHeader>
-                <CardContent class="text-xs text-muted-foreground">
-                    <Link :href="orders()" class="text-primary hover:underline">
-                        Manage & fulfill orders &rarr;
-                    </Link>
-                </CardContent>
+            <Card class="px-3.5 py-2.5">
+                <div
+                    class="flex items-center justify-between text-xs text-muted-foreground"
+                >
+                    <span>Orders</span>
+                    <ShoppingBag class="size-3.5" />
+                </div>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
+                    {{ stats.totalOrders }}
+                </p>
+                <Link
+                    :href="orders()"
+                    class="text-[11px] text-primary hover:underline"
+                >
+                    Manage &amp; invoices &rarr;
+                </Link>
             </Card>
 
-            <Card>
-                <CardHeader class="pb-2">
-                    <CardDescription class="flex items-center justify-between">
-                        <span>Coffee Blends</span>
-                        <Coffee class="size-4 text-muted-foreground" />
-                    </CardDescription>
-                    <CardTitle class="text-2xl">{{
-                        stats.activeBlends
-                    }}</CardTitle>
-                </CardHeader>
-                <CardContent class="text-xs text-muted-foreground">
-                    {{ stats.inStockBlends }} currently in stock
-                </CardContent>
+            <Card class="px-3.5 py-2.5">
+                <div
+                    class="flex items-center justify-between text-xs text-muted-foreground"
+                >
+                    <span>Coffee Blends</span>
+                    <Coffee class="size-3.5" />
+                </div>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
+                    {{ stats.activeBlends }}
+                </p>
+                <p class="text-[11px] text-muted-foreground">
+                    {{ stats.inStockBlends }} in stock
+                </p>
             </Card>
 
-            <Card>
-                <CardHeader class="pb-2">
-                    <CardDescription class="flex items-center justify-between">
-                        <span>Open Inquiries</span>
-                        <MessageSquare class="size-4 text-muted-foreground" />
-                    </CardDescription>
-                    <CardTitle class="text-2xl">{{
-                        stats.openInquiries
-                    }}</CardTitle>
-                </CardHeader>
-                <CardContent class="text-xs text-muted-foreground">
-                    <Link
-                        :href="inquiries()"
-                        class="text-primary hover:underline"
-                    >
-                        Review leads & tickets &rarr;
-                    </Link>
-                </CardContent>
+            <Card class="px-3.5 py-2.5">
+                <div
+                    class="flex items-center justify-between text-xs text-muted-foreground"
+                >
+                    <span>Open Inquiries</span>
+                    <MessageSquare class="size-3.5" />
+                </div>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
+                    {{ stats.openInquiries }}
+                </p>
+                <Link
+                    :href="inquiries()"
+                    class="text-[11px] text-primary hover:underline"
+                >
+                    Review tickets &rarr;
+                </Link>
             </Card>
 
-            <Card>
-                <CardHeader class="pb-2">
-                    <CardDescription class="flex items-center justify-between">
-                        <span>Coffee Club</span>
-                        <Users class="size-4 text-muted-foreground" />
-                    </CardDescription>
-                    <CardTitle class="text-2xl">{{
-                        stats.newsletterSubscribers
-                    }}</CardTitle>
-                </CardHeader>
-                <CardContent class="text-xs text-muted-foreground">
+            <Card class="px-3.5 py-2.5">
+                <div
+                    class="flex items-center justify-between text-xs text-muted-foreground"
+                >
+                    <span>Coffee Club</span>
+                    <Users class="size-3.5" />
+                </div>
+                <p class="mt-0.5 text-xl leading-tight font-bold">
+                    {{ stats.newsletterSubscribers }}
+                </p>
+                <p class="text-[11px] text-muted-foreground">
                     {{ stats.totalOrigins }} origins &middot;
-                    {{ stats.totalFaqs }} FAQs live
-                </CardContent>
+                    {{ stats.totalFaqs }} FAQs
+                </p>
             </Card>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-4">
+        <div class="grid gap-2.5 md:grid-cols-4">
             <Link
                 :href="blends()"
-                class="flex items-center gap-3 rounded-xl border bg-card p-4 transition hover:border-primary"
+                class="flex items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2.5 transition hover:border-primary"
             >
-                <div class="rounded-lg bg-primary/10 p-2.5 text-primary">
-                    <Coffee class="size-5" />
+                <div class="rounded-lg bg-primary/10 p-2 text-primary">
+                    <Coffee class="size-4" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">Products & Blends</p>
-                    <p class="text-xs text-muted-foreground">
-                        Add products, prices, stock & images
+                    <p class="text-xs font-semibold">Products &amp; Blends</p>
+                    <p class="text-[11px] text-muted-foreground">
+                        Prices, stock &amp; gallery
                     </p>
                 </div>
             </Link>
             <Link
                 :href="settings({ query: { tab: 'bundles' } })"
-                class="flex items-center gap-3 rounded-xl border bg-card p-4 transition hover:border-primary"
+                class="flex items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2.5 transition hover:border-primary"
             >
-                <div class="rounded-lg bg-primary/10 p-2.5 text-primary">
-                    <PackagePlus class="size-5" />
+                <div class="rounded-lg bg-primary/10 p-2 text-primary">
+                    <PackagePlus class="size-4" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">Bundles Customizer</p>
-                    <p class="text-xs text-muted-foreground">
-                        Custom pack tiers & discount slabs
+                    <p class="text-xs font-semibold">Bundles &amp; Slabs</p>
+                    <p class="text-[11px] text-muted-foreground">
+                        Pack &amp; custom box tiers
                     </p>
                 </div>
             </Link>
             <Link
                 :href="quiz()"
-                class="flex items-center gap-3 rounded-xl border bg-card p-4 transition hover:border-primary"
+                class="flex items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2.5 transition hover:border-primary"
             >
-                <div class="rounded-lg bg-primary/10 p-2.5 text-primary">
-                    <Sparkles class="size-5" />
+                <div class="rounded-lg bg-primary/10 p-2 text-primary">
+                    <Sparkles class="size-4" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">Coffee Quiz & Mapping</p>
-                    <p class="text-xs text-muted-foreground">
-                        Map products & quiz score matrix
+                    <p class="text-xs font-semibold">Quiz &amp; Mapping</p>
+                    <p class="text-[11px] text-muted-foreground">
+                        Product score weights
                     </p>
                 </div>
             </Link>
             <Link
                 :href="settings({ query: { tab: 'cart_policies' } })"
-                class="flex items-center gap-3 rounded-xl border bg-card p-4 transition hover:border-primary"
+                class="flex items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2.5 transition hover:border-primary"
             >
-                <div class="rounded-lg bg-primary/10 p-2.5 text-primary">
-                    <ShieldCheck class="size-5" />
+                <div class="rounded-lg bg-primary/10 p-2 text-primary">
+                    <ShieldCheck class="size-4" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">
-                        Cart, Subscribe & Policy
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        Free shipping, COD/UPI & policies
+                    <p class="text-xs font-semibold">Cart &amp; Razorpay</p>
+                    <p class="text-[11px] text-muted-foreground">
+                        Shipping, Razorpay &amp; policies
                     </p>
                 </div>
             </Link>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid gap-3.5 lg:grid-cols-2">
             <Card>
                 <CardHeader class="flex flex-row items-center justify-between">
                     <div>

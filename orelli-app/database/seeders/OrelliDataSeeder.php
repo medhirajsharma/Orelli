@@ -132,7 +132,9 @@ class OrelliDataSeeder extends Seeder
 
             // Subscribe & Purchase Type
             ['key' => 'subscription_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'subscriptions', 'label' => 'Enable Subscribe & Save Across Website'],
-            ['key' => 'subscription_discount_percent', 'value' => '10', 'type' => 'number', 'group' => 'subscriptions', 'label' => 'Subscribe & Save Discount (%)'],
+            ['key' => 'subscription_discount_percent', 'value' => '10', 'type' => 'number', 'group' => 'subscriptions', 'label' => 'Single Product (10 pods) Subscribe & Save (%)'],
+            ['key' => 'subscription_group_discount_percent', 'value' => '10', 'type' => 'number', 'group' => 'subscriptions', 'label' => 'Group Pack (30/55 pods) Subscribe & Save (%)'],
+            ['key' => 'subscription_builder_discount_percent', 'value' => '10', 'type' => 'number', 'group' => 'subscriptions', 'label' => 'Custom Box Builder Subscribe & Save (%)'],
             ['key' => 'subscription_once_title', 'value' => 'One-time purchase', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'One-time Option Heading'],
             ['key' => 'subscription_once_short_title', 'value' => 'One-time', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'One-time Summary Card Label'],
             ['key' => 'subscription_once_desc', 'value' => 'Single delivery', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'One-time Short Subtitle'],

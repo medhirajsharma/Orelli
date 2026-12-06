@@ -194,26 +194,26 @@ function openDetails(inq: InquiryRow): void {
 <template>
     <Head title="Inquiries & Leads" />
 
-    <div class="flex flex-1 flex-col gap-5 p-4 md:p-6">
+    <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
         <div
-            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-2.5 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
         >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">
-                    Customer Inquiries, B2B Quotes &amp; Club Subscribers
+                <h1 class="text-xl font-bold tracking-tight">
+                    Inquiries, B2B Quotes &amp; Subscribers
                 </h1>
-                <p class="text-sm text-muted-foreground">
-                    Server-paginated inbox for contact tickets, corporate
-                    quotes, stock alerts, and newsletter signups.
+                <p class="text-xs text-muted-foreground">
+                    Contact tickets, corporate quotes, stock notify &amp; club
+                    signups.
                 </p>
             </div>
-            <Button as="a" :href="exportUrl" variant="outline">
-                <Download class="mr-2 size-4" /> Export CSV
+            <Button size="sm" as="a" :href="exportUrl" variant="outline">
+                <Download class="mr-1.5 size-3.5" /> Export CSV
             </Button>
         </div>
 
         <!-- Type Tabs -->
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-1.5">
             <Button
                 size="sm"
                 :variant="filterForm.type === 'all' ? 'default' : 'outline'"
@@ -258,7 +258,7 @@ function openDetails(inq: InquiryRow): void {
         <!-- Search & Filters -->
         <Card>
             <CardContent
-                class="flex flex-wrap items-center justify-between gap-3 pt-5"
+                class="flex flex-wrap items-center justify-between gap-2.5 p-3"
             >
                 <div class="flex flex-1 flex-wrap items-center gap-3">
                     <div class="relative min-w-[240px] flex-1">
