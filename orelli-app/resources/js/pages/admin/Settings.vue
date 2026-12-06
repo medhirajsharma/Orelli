@@ -181,6 +181,13 @@ const activeSettings = computed(() => {
                 s.type === 'json',
         );
     }
+    if (activeGroup.value === 'cart_policies' && formState.razorpay_enabled) {
+        return items.filter(
+            (s) =>
+                s.key !== 'checkout_enable_upi' &&
+                s.key !== 'checkout_enable_card',
+        );
+    }
     return items;
 });
 
