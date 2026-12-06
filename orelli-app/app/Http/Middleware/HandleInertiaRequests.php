@@ -41,6 +41,26 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'flash' => [
+                'success' => fn (): mixed => $request->session()->get('success'),
+                'error' => fn (): mixed => $request->session()->get('error'),
+                'toast' => function () use ($request): ?array {
+                    if ($request->session()->has('success')) {
+                        return [
+                            'type' => 'success',
+                            'message' => (string) $request->session()->get('success'),
+                        ];
+                    }
+                    if ($request->session()->has('error')) {
+                        return [
+                            'type' => 'error',
+                            'message' => (string) $request->session()->get('error'),
+                        ];
+                    }
+
+                    return null;
+                },
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

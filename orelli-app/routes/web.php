@@ -1,11 +1,70 @@
 <?php
 
+use App\Http\Controllers\Admin\BlendController;
+use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\FaqController;
+use App\Http\Controllers\Admin\InquiryController;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\OriginController;
+use App\Http\Controllers\Admin\QuizController;
+use App\Http\Controllers\Admin\SiteSettingController;
+use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Welcome')->name('home');
+// Public Blade Storefront & Dynamic Storefront APIs
+Route::get('/', [StorefrontController::class, 'index'])->name('home');
 
+Route::prefix('storefront')->name('storefront.')->group(function () {
+    Route::post('/inquiries', [StorefrontController::class, 'submitInquiry'])->name('inquiries');
+    Route::post('/corporate-quotes', [StorefrontController::class, 'submitCorporateQuote'])->name('corporate');
+    Route::post('/newsletter', [StorefrontController::class, 'submitNewsletter'])->name('newsletter');
+    Route::post('/notify-stock', [StorefrontController::class, 'submitNotifyStock'])->name('notify');
+    Route::post('/coupon/check', [StorefrontController::class, 'applyCoupon'])->name('coupon');
+    Route::post('/orders', [StorefrontController::class, 'placeOrder'])->name('orders');
+    Route::post('/auth/lookup', [StorefrontController::class, 'lookupOrdersByPhone'])->name('auth.lookup');
+});
+
+// Vue 3 Admin Panel (Inertia)
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('settings', [SiteSettingController::class, 'index'])->name('settings');
+        Route::post('settings', [SiteSettingController::class, 'update'])->name('settings.update');
+
+        Route::get('blends', [BlendController::class, 'index'])->name('blends');
+        Route::post('blends', [BlendController::class, 'store'])->name('blends.store');
+        Route::post('blends/{blend}', [BlendController::class, 'update'])->name('blends.update');
+        Route::delete('blends/{blend}', [BlendController::class, 'destroy'])->name('blends.destroy');
+
+        Route::get('origins', [OriginController::class, 'index'])->name('origins');
+        Route::post('origins', [OriginController::class, 'store'])->name('origins.store');
+        Route::put('origins/{origin}', [OriginController::class, 'update'])->name('origins.update');
+        Route::delete('origins/{origin}', [OriginController::class, 'destroy'])->name('origins.destroy');
+
+        Route::get('faqs', [FaqController::class, 'index'])->name('faqs');
+        Route::post('faqs', [FaqController::class, 'store'])->name('faqs.store');
+        Route::put('faqs/{faq}', [FaqController::class, 'update'])->name('faqs.update');
+        Route::delete('faqs/{faq}', [FaqController::class, 'destroy'])->name('faqs.destroy');
+
+        Route::get('quiz', [QuizController::class, 'index'])->name('quiz');
+        Route::post('quiz', [QuizController::class, 'store'])->name('quiz.store');
+        Route::put('quiz/{quizQuestion}', [QuizController::class, 'update'])->name('quiz.update');
+        Route::delete('quiz/{quizQuestion}', [QuizController::class, 'destroy'])->name('quiz.destroy');
+
+        Route::get('coupons', [CouponController::class, 'index'])->name('coupons');
+        Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
+        Route::put('coupons/{coupon}', [CouponController::class, 'update'])->name('coupons.update');
+        Route::delete('coupons/{coupon}', [CouponController::class, 'destroy'])->name('coupons.destroy');
+
+        Route::get('orders', [OrderController::class, 'index'])->name('orders');
+        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+
+        Route::get('inquiries', [InquiryController::class, 'index'])->name('inquiries');
+        Route::patch('inquiries/{inquiry}/status', [InquiryController::class, 'updateStatus'])->name('inquiries.status');
+        Route::delete('inquiries/{inquiry}', [InquiryController::class, 'destroy'])->name('inquiries.destroy');
+    });
 });
 
 require __DIR__.'/settings.php';

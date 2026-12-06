@@ -1,0 +1,580 @@
+<script setup lang="ts">
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { Edit, Plus, Trash2, Upload } from '@lucide/vue';
+import { ref } from 'vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { dashboard } from '@/routes';
+import { blends as blendsIndexRoute } from '@/routes/admin';
+import { destroy, store, update } from '@/routes/admin/blends';
+
+type BlendRow = {
+    id: number;
+    slug: string;
+    name: string;
+    color: string;
+    price: number;
+    intensity: number;
+    roast: string;
+    tasting_notes: string;
+    description: string;
+    in_stock: boolean;
+    is_active: boolean;
+    tag: string;
+    bg_class: string;
+    image_url: string | null;
+    serve_labels: string[];
+    serve_icons: string[];
+    quiz_key: string | null;
+    quiz_badge: string | null;
+    quiz_notes: string | null;
+    quiz_desc: string | null;
+    sort_order: number;
+};
+
+defineProps<{
+    blends: BlendRow[];
+}>();
+
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            { title: 'Dashboard', href: dashboard() },
+            { title: 'Coffee Blends', href: blendsIndexRoute() },
+        ],
+    },
+});
+
+const serveOptions = [
+    { icon: 'ristretto', label: 'Ristretto (25ml)' },
+    { icon: 'espresso', label: 'Espresso (40ml)' },
+    { icon: 'lungo', label: 'Lungo (110ml)' },
+    { icon: 'milk', label: 'With Milk' },
+];
+
+const bgClasses = [
+    { value: 'img-box1', label: 'Espresso Roast Gradient (Box 1)' },
+    { value: 'img-box2', label: 'Biscotti Gold Gradient (Box 2)' },
+    { value: 'img-box3', label: 'Lisboa Glaze Caramel (Box 3)' },
+    { value: 'img-box4', label: 'Sidamo Berry Ruby (Box 4)' },
+    { value: 'img-box5', label: 'Andes Tostado Earth (Box 5)' },
+];
+
+const modalOpen = ref(false);
+const editingBlendId = ref<number | null>(null);
+const previewUrl = ref<string | null>(null);
+
+const form = useForm<{
+    slug: string;
+    name: string;
+    color: string;
+    price: number;
+    intensity: number;
+    roast: string;
+    tasting_notes: string;
+    description: string;
+    in_stock: boolean;
+    is_active: boolean;
+    tag: string;
+    bg_class: string;
+    image_url: string;
+    serve_labels: string[];
+    serve_icons: string[];
+    quiz_key: string;
+    quiz_badge: string;
+    quiz_notes: string;
+    quiz_desc: string;
+    sort_order: number;
+    image: File | null;
+}>({
+    slug: '',
+    name: '',
+    color: '#202B24',
+    price: 499,
+    intensity: 8,
+    roast: 'Medium Dark Roast',
+    tasting_notes: '',
+    description: '',
+    in_stock: true,
+    is_active: true,
+    tag: 'Signature',
+    bg_class: 'img-box1',
+    image_url: '',
+    serve_labels: ['Espresso (40ml)', 'Lungo (110ml)'],
+    serve_icons: ['espresso', 'lungo'],
+    quiz_key: '',
+    quiz_badge: '',
+    quiz_notes: '',
+    quiz_desc: '',
+    sort_order: 1,
+    image: null,
+});
+
+function openCreate(): void {
+    editingBlendId.value = null;
+    previewUrl.value = null;
+    form.reset();
+    form.clearErrors();
+    modalOpen.value = true;
+}
+
+function openEdit(blend: BlendRow): void {
+    editingBlendId.value = blend.id;
+    previewUrl.value = blend.image_url;
+    form.clearErrors();
+    form.slug = blend.slug;
+    form.name = blend.name;
+    form.color = blend.color;
+    form.price = blend.price;
+    form.intensity = blend.intensity;
+    form.roast = blend.roast;
+    form.tasting_notes = blend.tasting_notes;
+    form.description = blend.description;
+    form.in_stock = blend.in_stock;
+    form.is_active = blend.is_active;
+    form.tag = blend.tag;
+    form.bg_class = blend.bg_class;
+    form.image_url = blend.image_url ?? '';
+    form.serve_labels = [...(blend.serve_labels ?? ['Espresso (40ml)'])];
+    form.serve_icons = [...(blend.serve_icons ?? ['espresso'])];
+    form.quiz_key = blend.quiz_key ?? '';
+    form.quiz_badge = blend.quiz_badge ?? '';
+    form.quiz_notes = blend.quiz_notes ?? '';
+    form.quiz_desc = blend.quiz_desc ?? '';
+    form.sort_order = blend.sort_order;
+    form.image = null;
+    modalOpen.value = true;
+}
+
+function toggleServe(icon: string, label: string, checked: boolean): void {
+    if (checked) {
+        if (!form.serve_icons.includes(icon)) {
+            form.serve_icons.push(icon);
+            form.serve_labels.push(label);
+        }
+    } else if (form.serve_icons.length > 1) {
+        const idx = form.serve_icons.indexOf(icon);
+        if (idx !== -1) {
+            form.serve_icons.splice(idx, 1);
+            form.serve_labels.splice(idx, 1);
+        }
+    }
+}
+
+function onFileChange(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    form.image = file;
+    previewUrl.value = file
+        ? URL.createObjectURL(file)
+        : form.image_url || null;
+}
+
+function submitForm(): void {
+    const url = editingBlendId.value
+        ? update.url(editingBlendId.value)
+        : store.url();
+
+    form.post(url, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            modalOpen.value = false;
+        },
+    });
+}
+
+function quickToggle(blend: BlendRow, field: 'in_stock' | 'is_active'): void {
+    router.post(
+        update.url(blend.id),
+        {
+            ...blend,
+            [field]: !blend[field],
+        },
+        { preserveScroll: true },
+    );
+}
+
+function deleteBlend(blend: BlendRow): void {
+    if (!confirm(`Delete "${blend.name}" from the storefront?`)) {
+        return;
+    }
+    router.delete(destroy.url(blend.id), { preserveScroll: true });
+}
+</script>
+
+<template>
+    <Head title="Coffee Blends" />
+
+    <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+        <div
+            class="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center"
+        >
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">
+                    Coffee Blends Catalog
+                </h1>
+                <p class="text-sm text-muted-foreground">
+                    Add, edit, price, upload pack photos, toggle stock status,
+                    and manage serving notes across all storefront variants.
+                </p>
+            </div>
+            <Button @click="openCreate">
+                <Plus class="mr-2 size-4" />
+                Add New Blend
+            </Button>
+        </div>
+
+        <Card>
+            <CardHeader>
+                <CardTitle
+                    >Active & Archived Blends ({{ blends.length }})</CardTitle
+                >
+                <CardDescription>
+                    Sorted by Display Order on homepage, quick-view, quiz, and
+                    custom pack builder.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead
+                        class="border-b text-xs text-muted-foreground uppercase"
+                    >
+                        <tr>
+                            <th class="py-3 pr-4">Order</th>
+                            <th class="py-3 pr-4">Blend</th>
+                            <th class="py-3 pr-4">Price</th>
+                            <th class="py-3 pr-4">Intensity</th>
+                            <th class="py-3 pr-4">Stock</th>
+                            <th class="py-3 pr-4">Visibility</th>
+                            <th class="py-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        <tr v-for="blend in blends" :key="blend.id">
+                            <td class="py-3 pr-4 font-mono">
+                                {{ blend.sort_order }}
+                            </td>
+                            <td class="py-3 pr-4">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="size-7 shrink-0 rounded-full border shadow-2xs"
+                                        :style="{
+                                            backgroundColor: blend.color,
+                                        }"
+                                    />
+                                    <div>
+                                        <p class="font-semibold">
+                                            {{ blend.name }}
+                                            <Badge
+                                                variant="secondary"
+                                                class="ml-1.5 text-[10px]"
+                                                >{{ blend.tag }}</Badge
+                                            >
+                                        </p>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ blend.roast }} &middot;
+                                            {{ blend.tasting_notes }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-3 pr-4 font-semibold">
+                                ₹{{ blend.price }}
+                            </td>
+                            <td class="py-3 pr-4">
+                                {{ blend.intensity }} / 13
+                            </td>
+                            <td class="py-3 pr-4">
+                                <Button
+                                    size="sm"
+                                    :variant="
+                                        blend.in_stock
+                                            ? 'secondary'
+                                            : 'destructive'
+                                    "
+                                    @click="quickToggle(blend, 'in_stock')"
+                                >
+                                    {{
+                                        blend.in_stock ? 'In Stock' : 'Sold Out'
+                                    }}
+                                </Button>
+                            </td>
+                            <td class="py-3 pr-4">
+                                <Button
+                                    size="sm"
+                                    :variant="
+                                        blend.is_active ? 'outline' : 'ghost'
+                                    "
+                                    @click="quickToggle(blend, 'is_active')"
+                                >
+                                    {{ blend.is_active ? 'Visible' : 'Hidden' }}
+                                </Button>
+                            </td>
+                            <td class="py-3 text-right">
+                                <div class="inline-flex gap-1">
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="openEdit(blend)"
+                                    >
+                                        <Edit class="size-4" />
+                                    </Button>
+                                    <Button
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        @click="deleteBlend(blend)"
+                                    >
+                                        <Trash2
+                                            class="size-4 text-destructive"
+                                        />
+                                    </Button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </CardContent>
+        </Card>
+
+        <Dialog v-model:open="modalOpen">
+            <DialogContent class="max-h-[90vh] max-w-2xl overflow-y-auto">
+                <DialogHeader>
+                    <DialogTitle>{{
+                        editingBlendId
+                            ? 'Edit Coffee Blend'
+                            : 'Add Coffee Blend'
+                    }}</DialogTitle>
+                    <DialogDescription>
+                        Updates capsule cards, Custom Box Builder, and Coffee
+                        Quiz recommendations.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div class="grid gap-4 py-2 sm:grid-cols-2">
+                    <div class="space-y-1.5">
+                        <Label>Blend Name</Label>
+                        <Input v-model="form.name" placeholder="Torino Cacao" />
+                        <p
+                            v-if="form.errors.name"
+                            class="text-xs text-destructive"
+                        >
+                            {{ form.errors.name }}
+                        </p>
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label>Slug (Unique ID)</Label>
+                        <Input
+                            v-model="form.slug"
+                            placeholder="torino-cacao (auto if blank)"
+                        />
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label>10-Pod Price (INR)</Label>
+                        <Input v-model.number="form.price" type="number" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="space-y-1.5">
+                            <Label>Intensity (1-13)</Label>
+                            <Input
+                                v-model.number="form.intensity"
+                                type="number"
+                                min="1"
+                                max="13"
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label>Sort Order</Label>
+                            <Input
+                                v-model.number="form.sort_order"
+                                type="number"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label>Roast Level</Label>
+                        <Input v-model="form.roast" />
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label>Tagline / Series Pill</Label>
+                        <Input
+                            v-model="form.tag"
+                            placeholder="Signature Intense"
+                        />
+                    </div>
+
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <Label>Tasting Notes</Label>
+                        <Input
+                            v-model="form.tasting_notes"
+                            placeholder="Dark Chocolate • Caramel • Hazelnut"
+                        />
+                    </div>
+
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <Label>Description</Label>
+                        <textarea
+                            v-model="form.description"
+                            rows="3"
+                            class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        />
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label>Accent Color</Label>
+                        <div class="flex gap-2">
+                            <input
+                                v-model="form.color"
+                                type="color"
+                                class="h-9 w-12 rounded border p-1"
+                            />
+                            <Input v-model="form.color" class="font-mono" />
+                        </div>
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label>Fallback Art Style</Label>
+                        <select
+                            v-model="form.bg_class"
+                            class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                        >
+                            <option
+                                v-for="bg in bgClasses"
+                                :key="bg.value"
+                                :value="bg.value"
+                            >
+                                {{ bg.label }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-2 sm:col-span-2">
+                        <Label>Custom Capsule Box Image (Optional)</Label>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <Input
+                                v-model="form.image_url"
+                                placeholder="/storage/blends/... or URL"
+                                class="flex-1"
+                            />
+                            <label
+                                class="inline-flex cursor-pointer items-center gap-2 rounded-md border bg-secondary px-3 py-2 text-xs font-medium"
+                            >
+                                <Upload class="size-4" />
+                                Upload Photo
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    class="hidden"
+                                    @change="onFileChange"
+                                />
+                            </label>
+                        </div>
+                        <img
+                            v-if="previewUrl"
+                            :src="previewUrl"
+                            alt="Blend preview"
+                            class="mt-2 h-24 rounded-lg border object-cover"
+                        />
+                    </div>
+
+                    <div class="space-y-2 sm:col-span-2">
+                        <Label>Serving Suggestions</Label>
+                        <div class="flex flex-wrap gap-3">
+                            <label
+                                v-for="srv in serveOptions"
+                                :key="srv.icon"
+                                class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-xs"
+                            >
+                                <Checkbox
+                                    :model-value="
+                                        form.serve_icons.includes(srv.icon)
+                                    "
+                                    @update:model-value="
+                                        (val) =>
+                                            toggleServe(
+                                                srv.icon,
+                                                srv.label,
+                                                Boolean(val),
+                                            )
+                                    "
+                                />
+                                {{ srv.label }}
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label>Quiz Key (Optional)</Label>
+                        <Input
+                            v-model="form.quiz_key"
+                            placeholder="e.g. torino"
+                        />
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label>Quiz Badge (Optional)</Label>
+                        <Input
+                            v-model="form.quiz_badge"
+                            placeholder="Italian Dark Roast"
+                        />
+                    </div>
+
+                    <div class="flex items-center gap-6 pt-2 sm:col-span-2">
+                        <label class="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                :model-value="form.in_stock"
+                                @update:model-value="
+                                    (v) => (form.in_stock = Boolean(v))
+                                "
+                            />
+                            In Stock (Available to Add)
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                :model-value="form.is_active"
+                                @update:model-value="
+                                    (v) => (form.is_active = Boolean(v))
+                                "
+                            />
+                            Visible on Storefront
+                        </label>
+                    </div>
+                </div>
+
+                <DialogFooter>
+                    <Button variant="outline" @click="modalOpen = false">
+                        Cancel
+                    </Button>
+                    <Button :disabled="form.processing" @click="submitForm">
+                        {{
+                            form.processing
+                                ? 'Saving...'
+                                : editingBlendId
+                                  ? 'Update Blend'
+                                  : 'Create Blend'
+                        }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    </div>
+</template>

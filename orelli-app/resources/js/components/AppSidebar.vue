@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, LayoutGrid } from '@lucide/vue';
+import {
+    Coffee,
+    ExternalLink,
+    Globe,
+    HelpCircle,
+    LayoutGrid,
+    MessageSquare,
+    ShoppingBag,
+    SlidersHorizontal,
+    Sparkles,
+    Ticket,
+} from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -14,7 +25,17 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { dashboard, home } from '@/routes';
+import {
+    blends,
+    coupons,
+    faqs,
+    inquiries,
+    orders,
+    origins,
+    quiz,
+    settings,
+} from '@/routes/admin';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -23,18 +44,53 @@ const mainNavItems: NavItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
     },
+    {
+        title: 'Website CMS (A-Z)',
+        href: settings(),
+        icon: SlidersHorizontal,
+    },
+    {
+        title: 'Coffee Blends',
+        href: blends(),
+        icon: Coffee,
+    },
+    {
+        title: 'Origins & Map',
+        href: origins(),
+        icon: Globe,
+    },
+    {
+        title: 'FAQs',
+        href: faqs(),
+        icon: HelpCircle,
+    },
+    {
+        title: 'Coffee Quiz',
+        href: quiz(),
+        icon: Sparkles,
+    },
+    {
+        title: 'Coupons',
+        href: coupons(),
+        icon: Ticket,
+    },
+    {
+        title: 'Orders',
+        href: orders(),
+        icon: ShoppingBag,
+    },
+    {
+        title: 'Inquiries & Leads',
+        href: inquiries(),
+        icon: MessageSquare,
+    },
 ];
 
 const footerNavItems: NavItem[] = [
     {
-        title: 'Repository',
-        href: 'https://github.com/laravel/vue-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#vue',
-        icon: BookOpen,
+        title: 'View Live Storefront',
+        href: home(),
+        icon: ExternalLink,
     },
 ];
 </script>

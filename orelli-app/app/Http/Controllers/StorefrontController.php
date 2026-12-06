@@ -1,0 +1,352 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Blend;
+use App\Models\Coupon;
+use App\Models\Faq;
+use App\Models\Inquiry;
+use App\Models\Order;
+use App\Models\Origin;
+use App\Models\QuizQuestion;
+use App\Models\SiteSetting;
+use Database\Seeders\OrelliDataSeeder;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class StorefrontController extends Controller
+{
+    public function index(): View
+    {
+        OrelliDataSeeder::ensureSeeded();
+
+        $settings = SiteSetting::allMap();
+        $blends = Blend::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+        $origins = Origin::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+        $faqs = Faq::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+        $coupons = Coupon::query()->where('is_active', true)->get();
+        $quizQuestions = QuizQuestion::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+
+        $blendsForJs = $blends->map(fn (Blend $b) => $b->toStorefrontArray())->values()->all();
+
+        $quizBlendsMap = [];
+        $quizFallbackOrder = [];
+        foreach ($blends as $b) {
+            if ($b->quiz_key) {
+                $quizBlendsMap[$b->quiz_key] = [
+                    'id' => $b->slug,
+                    'name' => $b->name,
+                    'price' => $b->price,
+                    'intensity' => $b->intensity.'/13',
+                    'roast' => $b->roast,
+                    'color' => $b->color,
+                    'pillBg' => 'bg-['.$b->color.']',
+                    'badge' => $b->quiz_badge ?: $b->tag,
+                    'notes' => $b->quiz_notes ?: $b->tasting_notes,
+                    'desc' => $b->quiz_desc ?: $b->description,
+                    'inStock' => $b->in_stock,
+                ];
+                $quizFallbackOrder[] = $b->quiz_key;
+            }
+        }
+
+        // Preserve preferred fallback order if those defaults exist
+        $defaultPriority = ['andes', 'torino', 'lisboa', 'nordic', 'sidamo'];
+        $orderedFallback = array_values(array_unique(array_merge(
+            array_values(array_intersect($defaultPriority, $quizFallbackOrder)),
+            $quizFallbackOrder
+        )));
+
+        $quizScoring = [];
+        $quizQuestionsForJs = [];
+        foreach ($quizQuestions as $qq) {
+            $opts = [];
+            $qScoring = [];
+            foreach ($qq->options_json as $opt) {
+                $code = (string) ($opt['code'] ?? 'A');
+                $opts[] = [
+                    'code' => $code,
+                    'title' => (string) ($opt['title'] ?? ''),
+                    'subtitle' => (string) ($opt['subtitle'] ?? ''),
+                ];
+                $qScoring[$code] = $opt['scores'] ?? [];
+            }
+            $quizQuestionsForJs[] = [
+                'id' => $qq->question_key,
+                'topic' => $qq->topic,
+                'category' => $qq->category_label,
+                'question' => $qq->question_text,
+                'options' => $opts,
+            ];
+            $quizScoring[$qq->question_key] = $qScoring;
+        }
+
+        $homeFaqs = $faqs->where('show_on_home', true)->values();
+        if ($homeFaqs->isEmpty()) {
+            $homeFaqs = $faqs->take(4)->values();
+        }
+
+        return view('storefront', [
+            'settings' => $settings,
+            'blends' => $blends,
+            'blendsForJs' => $blendsForJs,
+            'origins' => $origins,
+            'originsForJs' => $origins->map(fn (Origin $o) => [
+                'country' => $o->country,
+                'flag' => $o->flag,
+                'region' => $o->region,
+                'elevation' => $o->elevation,
+                'soil' => $o->soil,
+                'character' => $o->character,
+                'blends' => $o->blends_used,
+                'badge' => $o->badge,
+                'pin_x' => $o->pin_x,
+                'pin_y' => $o->pin_y,
+                'pin_label' => $o->pin_label ?: ($o->flag.' '.$o->country),
+            ])->values()->all(),
+            'faqs' => $faqs,
+            'homeFaqs' => $homeFaqs,
+            'coupons' => $coupons,
+            'quizBlendsMap' => $quizBlendsMap,
+            'quizQuestionsForJs' => $quizQuestionsForJs,
+            'quizScoring' => $quizScoring,
+            'quizFallbackOrder' => $orderedFallback,
+        ]);
+    }
+
+    public function submitInquiry(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:30'],
+            'email' => ['required', 'email', 'max:120'],
+            'message' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $ticketNo = 'ORL-'.random_int(2000, 9999);
+
+        Inquiry::query()->create([
+            'type' => 'contact',
+            'ticket_no' => $ticketNo,
+            'name' => $validated['name'],
+            'phone' => $validated['phone'],
+            'email' => $validated['email'],
+            'message' => $validated['message'],
+            'status' => 'New',
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'ticket_no' => $ticketNo,
+        ]);
+    }
+
+    public function submitCorporateQuote(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'company' => ['required', 'string', 'max:160'],
+            'email' => ['required', 'email', 'max:120'],
+            'phone' => ['required', 'string', 'max:30'],
+            'monthly_requirement' => ['nullable', 'string', 'max:160'],
+        ]);
+
+        Inquiry::query()->create([
+            'type' => 'corporate',
+            'ticket_no' => 'B2B-'.random_int(1000, 9999),
+            'company' => $validated['company'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
+            'monthly_requirement' => $validated['monthly_requirement'] ?? '300 - 1,000 capsules / month',
+            'status' => 'New',
+        ]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function submitNewsletter(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:120'],
+        ]);
+
+        Inquiry::query()->firstOrCreate(
+            ['type' => 'newsletter', 'email' => strtolower($validated['email'])],
+            ['status' => 'Subscribed', 'ticket_no' => 'NEWS-'.random_int(1000, 9999)]
+        );
+
+        $promoCode = Coupon::query()->where('is_active', true)->value('code') ?? 'WELCOME10';
+
+        return response()->json([
+            'ok' => true,
+            'code' => $promoCode,
+        ]);
+    }
+
+    public function submitNotifyStock(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:120'],
+            'blend_name' => ['required', 'string', 'max:120'],
+        ]);
+
+        Inquiry::query()->create([
+            'type' => 'notify',
+            'email' => $validated['email'],
+            'blend_name' => $validated['blend_name'],
+            'status' => 'Waiting Stock',
+        ]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function applyCoupon(Request $request): JsonResponse
+    {
+        $code = strtoupper(trim((string) $request->input('code', '')));
+        $subtotal = (int) $request->input('subtotal', 0);
+
+        if ($code === '') {
+            return response()->json([
+                'valid' => true,
+                'cleared' => true,
+                'code' => null,
+                'discount_rate' => 0,
+                'discount_percent' => 0,
+                'message' => '',
+            ]);
+        }
+
+        $coupon = Coupon::query()->whereRaw('UPPER(code) = ?', [$code])->where('is_active', true)->first();
+
+        if (! $coupon) {
+            return response()->json([
+                'valid' => false,
+                'message' => '✕ Invalid or inactive coupon code.',
+            ], 422);
+        }
+
+        if ($subtotal > 0 && $subtotal < $coupon->min_order_amount) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Minimum order of ₹'.number_format($coupon->min_order_amount).' required for '.$coupon->code.'.',
+            ], 422);
+        }
+
+        return response()->json([
+            'valid' => true,
+            'cleared' => false,
+            'code' => $coupon->code,
+            'discount_rate' => $coupon->discount_percent / 100,
+            'discount_percent' => $coupon->discount_percent,
+            'message' => '✓ '.$coupon->code.' applied ('.$coupon->discount_percent.'% OFF)',
+        ]);
+    }
+
+    public function placeOrder(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_name' => ['required', 'string', 'max:120'],
+            'customer_phone' => ['required', 'string', 'max:30'],
+            'customer_email' => ['required', 'email', 'max:120'],
+            'shipping_address' => ['required', 'string', 'max:500'],
+            'city' => ['required', 'string', 'max:100'],
+            'pincode' => ['required', 'string', 'max:20'],
+            'payment_method' => ['nullable', 'string', 'max:60'],
+            'coupon_code' => ['nullable', 'string', 'max:40'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.title' => ['required', 'string', 'max:200'],
+            'items.*.variant' => ['nullable', 'string', 'max:500'],
+            'items.*.price' => ['required', 'integer', 'min:1'],
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:100'],
+            'items.*.isSub' => ['nullable', 'boolean'],
+        ]);
+
+        $settings = SiteSetting::allMap();
+        $freeShipMin = (int) ($settings['free_shipping_threshold'] ?? 899);
+        $stdShipFee = (int) ($settings['standard_shipping_fee'] ?? 139);
+
+        $subtotal = 0;
+        foreach ($validated['items'] as $it) {
+            $subtotal += ((int) $it['price']) * ((int) $it['qty']);
+        }
+
+        $discountAmount = 0;
+        $appliedCode = null;
+        if (! empty($validated['coupon_code'])) {
+            $coupon = Coupon::query()
+                ->whereRaw('UPPER(code) = ?', [strtoupper(trim($validated['coupon_code']))])
+                ->where('is_active', true)
+                ->first();
+            if ($coupon && $subtotal >= $coupon->min_order_amount) {
+                $appliedCode = $coupon->code;
+                $discountAmount = (int) round($subtotal * ($coupon->discount_percent / 100));
+            }
+        }
+
+        $shippingFee = ($subtotal - $discountAmount >= $freeShipMin || $subtotal === 0) ? 0 : $stdShipFee;
+        $totalAmount = max(0, $subtotal - $discountAmount + $shippingFee);
+
+        $orderNumber = 'ORL-'.random_int(1000, 9999);
+        while (Order::query()->where('order_number', $orderNumber)->exists()) {
+            $orderNumber = 'ORL-'.random_int(1000, 9999);
+        }
+
+        $order = Order::query()->create([
+            'order_number' => $orderNumber,
+            'customer_name' => $validated['customer_name'],
+            'customer_phone' => $validated['customer_phone'],
+            'customer_email' => $validated['customer_email'],
+            'shipping_address' => $validated['shipping_address'],
+            'city' => $validated['city'],
+            'pincode' => $validated['pincode'],
+            'payment_method' => $validated['payment_method'] ?? 'UPI / Cards / COD',
+            'subtotal' => $subtotal,
+            'discount_amount' => $discountAmount,
+            'coupon_code' => $appliedCode,
+            'shipping_fee' => $shippingFee,
+            'total_amount' => $totalAmount,
+            'status' => 'Processing (Express 1-2 Days)',
+            'items_json' => $validated['items'],
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'order_number' => $order->order_number,
+            'total_formatted' => '₹'.number_format($order->total_amount),
+            'created_at' => $order->created_at?->format('d M Y') ?? 'Today',
+        ]);
+    }
+
+    public function lookupOrdersByPhone(Request $request): JsonResponse
+    {
+        $raw = preg_replace('/[^0-9]/', '', (string) $request->input('phone', ''));
+        $last10 = strlen($raw) >= 10 ? substr($raw, -10) : $raw;
+
+        $orders = [];
+        if (strlen($last10) >= 6) {
+            $orders = Order::query()
+                ->where('customer_phone', 'like', '%'.$last10.'%')
+                ->latest()
+                ->limit(15)
+                ->get()
+                ->map(function (Order $ord) {
+                    $itemsSummary = collect($ord->items_json)
+                        ->map(fn (array $it) => ($it['qty'] ?? 1).' × '.($it['title'] ?? 'Item'))
+                        ->implode(', ');
+
+                    return [
+                        'id' => $ord->order_number,
+                        'date' => $ord->created_at?->format('d M Y') ?? 'Recent',
+                        'items' => $itemsSummary,
+                        'total' => '₹'.number_format($ord->total_amount),
+                        'status' => $ord->status,
+                    ];
+                })->values()->all();
+        }
+
+        return response()->json([
+            'ok' => true,
+            'orders' => $orders,
+        ]);
+    }
+}

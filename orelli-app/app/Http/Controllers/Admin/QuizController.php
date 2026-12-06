@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Blend;
+use App\Models\QuizQuestion;
+use Database\Seeders\OrelliDataSeeder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class QuizController extends Controller
+{
+    public function index(): Response
+    {
+        OrelliDataSeeder::ensureSeeded();
+
+        return Inertia::render('admin/Quiz', [
+            'questions' => QuizQuestion::query()->orderBy('sort_order')->orderBy('id')->get(),
+            'blends' => Blend::query()->orderBy('sort_order')->get(['id', 'name', 'quiz_key', 'color']),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        QuizQuestion::query()->create($this->validateQuestion($request));
+
+        return back()->with('success', 'Quiz question added!');
+    }
+
+    public function update(Request $request, QuizQuestion $quizQuestion): RedirectResponse
+    {
+        $quizQuestion->update($this->validateQuestion($request, $quizQuestion->id));
+
+        return back()->with('success', 'Quiz question updated!');
+    }
+
+    public function destroy(QuizQuestion $quizQuestion): RedirectResponse
+    {
+        $quizQuestion->delete();
+
+        return back()->with('success', 'Quiz question deleted.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateQuestion(Request $request, ?int $ignoreId = null): array
+    {
+        $keyRule = $ignoreId
+            ? 'unique:quiz_questions,question_key,'.$ignoreId
+            : 'unique:quiz_questions,question_key';
+
+        return $request->validate([
+            'question_key' => ['required', 'string', 'max:20', $keyRule],
+            'topic' => ['required', 'string', 'max:100'],
+            'category_label' => ['required', 'string', 'max:140'],
+            'question_text' => ['required', 'string', 'max:255'],
+            'options_json' => ['required', 'array', 'min:1'],
+            'options_json.*.code' => ['required', 'string', 'max:5'],
+            'options_json.*.title' => ['required', 'string', 'max:160'],
+            'options_json.*.subtitle' => ['required', 'string', 'max:255'],
+            'options_json.*.scores' => ['required', 'array'],
+            'sort_order' => ['required', 'integer', 'min:0'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+    }
+}
