@@ -166,9 +166,18 @@ const formState = reactive<Record<string, unknown>>(
     ),
 );
 
-const activeSettings = computed(() =>
-    props.settings.filter((s) => s.group === activeGroup.value),
-);
+const activeSettings = computed(() => {
+    const items = props.settings.filter((s) => s.group === activeGroup.value);
+    if (
+        activeGroup.value === 'bundles' ||
+        activeGroup.value === 'subscriptions'
+    ) {
+        const rank = (t: string): number =>
+            t === 'boolean' ? 0 : t === 'number' ? 1 : t === 'json' ? 2 : 3;
+        return [...items].sort((a, b) => rank(a.type) - rank(b.type));
+    }
+    return items;
+});
 
 function onMediaFileSelected(settingKey: string, event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -378,8 +387,7 @@ function saveSettings(): void {
                         <p
                             class="text-xs font-bold tracking-wider text-primary uppercase"
                         >
-                            How Pricing &amp; Subscribe Discounts Stack (Sample
-                            ₹499 / 10-pod Base)
+                            How Pricing &amp; Subscribe Discounts Stack
                         </p>
                         <p class="text-[11px] text-muted-foreground">
                             Formula: <strong>Base Blend Price</strong> &rarr;
@@ -420,14 +428,9 @@ function saveSettings(): void {
                     <div class="rounded-lg border bg-card px-3 py-2">
                         <p class="font-bold">1. Single Product (10 pods)</p>
                         <p class="text-[11px] text-muted-foreground">
-                            One-Time: <strong>₹499</strong> &middot; Sub ({{
+                            Base Blend Price + Single Sub ({{
                                 formState.subscription_discount_percent ?? 10
-                            }}% off):
-                            <strong class="text-emerald-700"
-                                >₹{{
-                                    previewSamplePrice(10, 1, 'single').sub
-                                }}</strong
-                            >
+                            }}% extra off)
                         </p>
                     </div>
                     <div class="rounded-lg border bg-card px-3 py-2">
