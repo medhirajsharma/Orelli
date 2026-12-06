@@ -3474,6 +3474,23 @@ body {
   window.loadCart = loadCart;
 
   function saveCart() {
+    if (state.cart.length === 0) {
+      state.discountCode = null;
+      state.discountRate = 0;
+      try { localStorage.removeItem('orelli_coupon'); } catch(e) {}
+    } else if (state.discountCode) {
+      var subForCoupon = state.cart.reduce(function(sum, it) { return sum + (it.price * it.qty); }, 0);
+      postJson(ORELLI_CONFIG.endpoints.coupon, { code: state.discountCode, subtotal: subForCoupon })
+        .then(function(res) {
+          if (!res.ok || !res.data || !res.data.ok) {
+            state.discountCode = null;
+            state.discountRate = 0;
+            try { localStorage.removeItem('orelli_coupon'); } catch(e2) {}
+            renderCart();
+          }
+        })
+        .catch(function() {});
+    }
     try {
       localStorage.setItem('orelli_cart', JSON.stringify(state.cart));
       if (state.discountCode) {
