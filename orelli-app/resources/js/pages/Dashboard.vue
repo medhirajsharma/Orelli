@@ -3,10 +3,10 @@ import { Head, Link } from '@inertiajs/vue3';
 import {
     Coffee,
     ExternalLink,
-    Globe,
-    HelpCircle,
     IndianRupee,
     MessageSquare,
+    PackagePlus,
+    ShieldCheck,
     ShoppingBag,
     SlidersHorizontal,
     Sparkles,
@@ -22,15 +22,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { dashboard, home } from '@/routes';
-import {
-    blends,
-    faqs,
-    inquiries,
-    orders,
-    origins,
-    quiz,
-    settings,
-} from '@/routes/admin';
+import { blends, inquiries, orders, quiz, settings } from '@/routes/admin';
 
 type RecentOrder = {
     id: number;
@@ -219,23 +211,23 @@ function formatDate(iso: string): string {
                     <Coffee class="size-5" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">Manage Coffee Blends</p>
+                    <p class="text-sm font-semibold">Products & Blends</p>
                     <p class="text-xs text-muted-foreground">
-                        Prices, stock, images & intensity
+                        Add products, prices, stock & images
                     </p>
                 </div>
             </Link>
             <Link
-                :href="origins()"
+                :href="settings({ query: { tab: 'bundles' } })"
                 class="flex items-center gap-3 rounded-xl border bg-card p-4 transition hover:border-primary"
             >
                 <div class="rounded-lg bg-primary/10 p-2.5 text-primary">
-                    <Globe class="size-5" />
+                    <PackagePlus class="size-5" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">Origins & Map Pins</p>
+                    <p class="text-sm font-semibold">Bundles Customizer</p>
                     <p class="text-xs text-muted-foreground">
-                        Terroir cards & map markers
+                        Custom pack tiers & discount slabs
                     </p>
                 </div>
             </Link>
@@ -247,23 +239,25 @@ function formatDate(iso: string): string {
                     <Sparkles class="size-5" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">Coffee Quiz Builder</p>
+                    <p class="text-sm font-semibold">Coffee Quiz & Mapping</p>
                     <p class="text-xs text-muted-foreground">
-                        Questions & blend scoring
+                        Map products & quiz score matrix
                     </p>
                 </div>
             </Link>
             <Link
-                :href="faqs()"
+                :href="settings({ query: { tab: 'cart_policies' } })"
                 class="flex items-center gap-3 rounded-xl border bg-card p-4 transition hover:border-primary"
             >
                 <div class="rounded-lg bg-primary/10 p-2.5 text-primary">
-                    <HelpCircle class="size-5" />
+                    <ShieldCheck class="size-5" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold">FAQs & Policies</p>
+                    <p class="text-sm font-semibold">
+                        Cart, Subscribe & Policy
+                    </p>
                     <p class="text-xs text-muted-foreground">
-                        Homepage & FAQ tabs
+                        Free shipping, COD/UPI & policies
                     </p>
                 </div>
             </Link>

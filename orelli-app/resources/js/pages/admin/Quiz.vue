@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Edit, Plus, Trash2 } from '@lucide/vue';
-import { ref } from 'vue';
+import { Edit, Link2, Plus, Save, Trash2 } from '@lucide/vue';
+import { computed, reactive, ref } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { dashboard } from '@/routes';
 import { quiz as quizRoute } from '@/routes/admin';
-import { destroy, store, update } from '@/routes/admin/quiz';
+import { destroy, mapping, store, update } from '@/routes/admin/quiz';
 
 type QuizOption = {
     code: string;
@@ -43,30 +43,89 @@ type QuizQuestionRow = {
     is_active: boolean;
 };
 
-type BlendLight = {
+type BlendMappingRow = {
     id: number;
     name: string;
-    quiz_key: string | null;
+    slug: string;
     color: string;
+    intensity: number;
+    roast: string;
+    tasting_notes: string;
+    tag: string;
+    quiz_key: string | null;
+    quiz_badge: string | null;
+    quiz_notes: string | null;
+    quiz_desc: string | null;
+    is_active: boolean;
+    in_stock: boolean;
 };
 
 const props = defineProps<{
     questions: QuizQuestionRow[];
-    blends: BlendLight[];
+    blends: BlendMappingRow[];
 }>();
 
 defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Dashboard', href: dashboard() },
-            { title: 'Coffee Quiz', href: quizRoute() },
+            { title: 'Coffee Quiz & Mapping', href: quizRoute() },
         ],
     },
 });
 
-const blendKeys = props.blends
-    .map((b) => b.quiz_key)
-    .filter((k): k is string => Boolean(k));
+const mappedBlends = computed(() =>
+    props.blends.filter((b) => Boolean(b.quiz_key && b.quiz_key.trim())),
+);
+
+const blendMapForms = reactive<
+    Record<
+        number,
+        {
+            quiz_key: string;
+            quiz_badge: string;
+            quiz_notes: string;
+            quiz_desc: string;
+            saving: boolean;
+        }
+    >
+>(
+    Object.fromEntries(
+        props.blends.map((b) => [
+            b.id,
+            {
+                quiz_key: b.quiz_key ?? '',
+                quiz_badge: b.quiz_badge ?? b.tag,
+                quiz_notes: b.quiz_notes ?? '',
+                quiz_desc: b.quiz_desc ?? '',
+                saving: false,
+            },
+        ]),
+    ),
+);
+
+function saveBlendMapping(blendId: number): void {
+    const entry = blendMapForms[blendId];
+    if (!entry) {
+        return;
+    }
+    entry.saving = true;
+    router.patch(
+        mapping.url(blendId),
+        {
+            quiz_key: entry.quiz_key,
+            quiz_badge: entry.quiz_badge,
+            quiz_notes: entry.quiz_notes,
+            quiz_desc: entry.quiz_desc,
+        },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                entry.saving = false;
+            },
+        },
+    );
+}
 
 const modalOpen = ref(false);
 const editingId = ref<number | null>(null);
@@ -90,7 +149,9 @@ const form = useForm<{
 });
 
 function buildDefaultScores(): Record<string, number> {
-    return Object.fromEntries(blendKeys.map((k) => [k, 1]));
+    return Object.fromEntries(
+        mappedBlends.value.map((b) => [b.quiz_key as string, 1]),
+    );
 }
 
 function openCreate(): void {
@@ -124,9 +185,17 @@ function openEdit(q: QuizQuestionRow): void {
     form.topic = q.topic;
     form.category_label = q.category_label;
     form.question_text = q.question_text;
-    form.options_json = JSON.parse(
-        JSON.stringify(q.options_json),
-    ) as QuizOption[];
+    const cloned = JSON.parse(JSON.stringify(q.options_json)) as QuizOption[];
+    // Ensure newly mapped blends appear in every option's scoring object
+    for (const opt of cloned) {
+        for (const b of mappedBlends.value) {
+            const k = b.quiz_key as string;
+            if (opt.scores[k] === undefined) {
+                opt.scores[k] = 0;
+            }
+        }
+    }
+    form.options_json = cloned;
     form.sort_order = q.sort_order;
     form.is_active = q.is_active;
     modalOpen.value = true;
@@ -175,7 +244,7 @@ function removeQuestion(q: QuizQuestionRow): void {
 </script>
 
 <template>
-    <Head title="Coffee Quiz Builder" />
+    <Head title="Coffee Quiz & Product Mapping" />
 
     <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
         <div
@@ -183,18 +252,94 @@ function removeQuestion(q: QuizQuestionRow): void {
         >
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">
-                    Coffee Quiz Builder
+                    Coffee Quiz Builder & Product Mapping
                 </h1>
                 <p class="text-sm text-muted-foreground">
-                    Edit quiz questions, answer choices, and per-blend
-                    personality point weights.
+                    Link any product/blend to the Quiz using a Quiz Key,
+                    customize its match card text, and assign option scores.
                 </p>
             </div>
             <Button @click="openCreate">
-                <Plus class="mr-2 size-4" /> Add Question
+                <Plus class="mr-2 size-4" /> Add Quiz Question
             </Button>
         </div>
 
+        <!-- Product Mapping Section -->
+        <Card>
+            <CardHeader>
+                <CardTitle class="flex items-center gap-2">
+                    <Link2 class="size-5" />
+                    Product-to-Quiz Mapping ({{ mappedBlends.length }} of
+                    {{ blends.length }} Products Mapped)
+                </CardTitle>
+                <CardDescription>
+                    Give any product a lowercase Quiz Key (e.g.
+                    <code>torino</code>, <code>malabar</code>) to include it in
+                    quiz question scoring and results.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-3">
+                <div
+                    v-for="blend in blends"
+                    :key="blend.id"
+                    class="grid gap-3 rounded-lg border bg-muted/20 p-3 md:grid-cols-12 md:items-end"
+                >
+                    <div class="md:col-span-3">
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="size-4 shrink-0 rounded-full border"
+                                :style="{ backgroundColor: blend.color }"
+                            />
+                            <span class="text-sm font-semibold">{{
+                                blend.name
+                            }}</span>
+                        </div>
+                        <p class="mt-0.5 text-xs text-muted-foreground">
+                            Intensity {{ blend.intensity }}/13 &middot;
+                            {{ blend.roast }}
+                        </p>
+                    </div>
+                    <div class="md:col-span-2">
+                        <Label class="text-xs">Quiz Key</Label>
+                        <Input
+                            v-model="blendMapForms[blend.id].quiz_key"
+                            placeholder="e.g. torino"
+                            class="h-8 font-mono text-xs lowercase"
+                        />
+                    </div>
+                    <div class="md:col-span-2">
+                        <Label class="text-xs">Result Badge</Label>
+                        <Input
+                            v-model="blendMapForms[blend.id].quiz_badge"
+                            placeholder="Badge label"
+                            class="h-8 text-xs"
+                        />
+                    </div>
+                    <div class="md:col-span-4">
+                        <Label class="text-xs"
+                            >Custom Quiz Result Pitch (optional)</Label
+                        >
+                        <Input
+                            v-model="blendMapForms[blend.id].quiz_desc"
+                            placeholder="Shown in Rank #1 match card"
+                            class="h-8 text-xs"
+                        />
+                    </div>
+                    <div class="flex justify-end md:col-span-1">
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            :disabled="blendMapForms[blend.id].saving"
+                            @click="saveBlendMapping(blend.id)"
+                        >
+                            <Save class="size-3.5" />
+                        </Button>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+
+        <!-- Questions List -->
         <div class="space-y-4">
             <Card v-for="q in questions" :key="q.id">
                 <CardHeader class="flex flex-row items-start justify-between">
@@ -217,7 +362,7 @@ function removeQuestion(q: QuizQuestionRow): void {
                             variant="outline"
                             @click="openEdit(q)"
                         >
-                            <Edit class="mr-1.5 size-3.5" /> Edit
+                            <Edit class="mr-1.5 size-3.5" /> Edit Scoring
                         </Button>
                         <Button
                             size="icon-sm"
@@ -257,7 +402,9 @@ function removeQuestion(q: QuizQuestionRow): void {
             <DialogContent class="max-h-[90vh] max-w-3xl overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{{
-                        editingId ? 'Edit Quiz Question' : 'Add Quiz Question'
+                        editingId
+                            ? 'Edit Quiz Question & Product Weights'
+                            : 'Add Quiz Question'
                     }}</DialogTitle>
                 </DialogHeader>
 
@@ -285,7 +432,9 @@ function removeQuestion(q: QuizQuestionRow): void {
 
                     <div class="space-y-3 sm:col-span-2">
                         <div class="flex items-center justify-between">
-                            <Label>Answer Options & Blend Scoring Matrix</Label>
+                            <Label
+                                >Answer Options & Product Score Weights</Label
+                            >
                             <Button
                                 size="sm"
                                 variant="outline"
@@ -322,13 +471,33 @@ function removeQuestion(q: QuizQuestionRow): void {
                                 v-model="opt.subtitle"
                                 placeholder="Subtitle"
                             />
-                            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                                <div v-for="bKey in blendKeys" :key="bKey">
-                                    <Label class="text-[11px] uppercase">{{
-                                        bKey
-                                    }}</Label>
+                            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                <div
+                                    v-for="b in mappedBlends"
+                                    :key="b.id"
+                                    class="space-y-1"
+                                >
+                                    <Label
+                                        class="flex items-center gap-1.5 text-[11px]"
+                                    >
+                                        <span
+                                            class="size-2.5 rounded-full"
+                                            :style="{
+                                                backgroundColor: b.color,
+                                            }"
+                                        />
+                                        <span class="truncate">{{
+                                            b.name
+                                        }}</span>
+                                        <span
+                                            class="font-mono text-[10px] text-muted-foreground"
+                                            >({{ b.quiz_key }})</span
+                                        >
+                                    </Label>
                                     <Input
-                                        v-model.number="opt.scores[bKey]"
+                                        v-model.number="
+                                            opt.scores[b.quiz_key as string]
+                                        "
                                         type="number"
                                         min="0"
                                         max="10"

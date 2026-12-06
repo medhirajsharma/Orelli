@@ -10,8 +10,17 @@
   $waNum = preg_replace('/[^0-9]/', '', $s('whatsapp_number', '918356946128')) ?: '918356946128';
   $freeMin = $sNum('free_shipping_threshold', 899);
   $stdShip = $sNum('standard_shipping_fee', 139);
+  $subEnabled = $sBool('subscription_enabled', true);
   $subPct = $sNum('subscription_discount_percent', 10);
+  $subFreqs = $sArr('subscription_frequencies_json', [
+    'Every 2 weeks',
+    'Every 4 weeks (Most Popular)',
+    'Every 8 weeks',
+  ]);
   $supportEmail = $s('support_email', 'info@ecomirai.co');
+  $welcomeCoupon = $s('announcement_code', 'WELCOME10');
+  $quizDuoEnabled = $sBool('quiz_duo_enabled', true);
+  $quizDuoDiscount = $sNum('quiz_duo_discount_percent', 10);
   $packOptions = $sArr('pack_options_json', [
     ['n' => 10, 'm' => 1.0, 'disc' => 'Standard'],
     ['n' => 30, 'm' => 2.7, 'disc' => 'Save 10%'],
@@ -22,6 +31,16 @@
     ['n' => 30, 'd' => 0.10, 'label' => 'Save 10% (Popular)'],
     ['n' => 50, 'd' => 0.15, 'label' => 'Save 15% (Best Value)'],
   ]);
+  $termsSections = $sArr('terms_sections_json', []);
+  $privacySections = $sArr('privacy_sections_json', []);
+  $isLightHex = function (string $hex): bool {
+    $c = ltrim($hex, '#');
+    if (strlen($c) !== 6) return false;
+    $r = hexdec(substr($c, 0, 2));
+    $g = hexdec(substr($c, 2, 2));
+    $b = hexdec(substr($c, 4, 2));
+    return (0.299 * $r + 0.587 * $g + 0.114 * $b) > 155;
+  };
   $endpointsMap = [
     'inquiries' => route('storefront.inquiries'),
     'corporate' => route('storefront.corporate'),
@@ -456,15 +475,18 @@ body {
 
     <div class="flex sm:grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4 overflow-x-auto sm:overflow-visible no-scrollbar pb-2 snap-x snap-mandatory">
       @foreach($blends as $bIdx => $b)
-      <div class="w-[250px] sm:w-auto shrink-0 snap-start rounded-3xl p-5 min-h-56 flex flex-col justify-between shadow-sm cursor-pointer hover:shadow-md transition {{ $bIdx === 1 ? 'text-ink' : 'text-white' }}" style="background-color: {{ $b->color }};" onclick="window.selectBlendAndGo({{ $bIdx }})">
+      @php
+        $lightBg = $isLightHex($b->color);
+      @endphp
+      <div class="w-[250px] sm:w-auto shrink-0 snap-start rounded-3xl p-5 min-h-56 flex flex-col justify-between shadow-sm cursor-pointer hover:shadow-md transition {{ $lightBg ? 'text-ink' : 'text-white' }}" style="background-color: {{ $b->color }};" onclick="window.selectBlendAndGo({{ $bIdx }})">
         <div class="flex items-center justify-between">
           <div class="pod w-12 h-12"></div>
-          <span class="{{ $bIdx === 0 || $bIdx === 4 ? 'bg-accent text-ink' : ($bIdx === 1 ? 'bg-brand text-brandink' : ($bIdx === 3 ? 'bg-white text-brandred' : 'bg-white text-ink')) }} text-[10px] font-bold px-2 py-0.5 rounded-full">{{ $b->intensity }} / 13</span>
+          <span class="{{ $bIdx === 0 || $bIdx === 4 ? 'bg-accent text-ink' : ($lightBg ? 'bg-brand text-brandink' : ($bIdx === 3 ? 'bg-white text-brandred' : 'bg-white text-ink')) }} text-[10px] font-bold px-2 py-0.5 rounded-full">{{ $b->intensity }} / 13</span>
         </div>
         <div>
-          <span class="text-[11px] uppercase tracking-wider font-bold {{ $bIdx === 0 || $bIdx === 4 ? 'text-accent' : ($bIdx === 1 ? 'opacity-80' : 'text-white/80') }}">{{ $b->tag }}</span>
+          <span class="text-[11px] uppercase tracking-wider font-bold {{ $bIdx === 0 || $bIdx === 4 ? 'text-accent' : ($lightBg ? 'opacity-80' : 'text-white/80') }}">{{ $b->tag }}</span>
           <h3 class="font-display font-bold text-xl mt-0.5">{{ $b->name }}</h3>
-          <p class="text-xs mt-1 {{ $bIdx <= 1 ? 'opacity-90' : 'text-white/90' }} leading-snug">{{ $b->tasting_notes }}</p>
+          <p class="text-xs mt-1 {{ $bIdx <= 1 || $lightBg ? 'opacity-90' : 'text-white/90' }} leading-snug">{{ $b->tasting_notes }}</p>
         </div>
       </div>
       @endforeach
@@ -914,7 +936,7 @@ body {
           Subscribe & Get Code
         </button>
       </form>
-      <p id="newsSuccess" class="hidden mt-3 text-sm font-bold text-brand">🎉 Code WELCOME10 has been copied! 10% discount applied to your cart.</p>
+      <p id="newsSuccess" class="hidden mt-3 text-sm font-bold text-brand">🎉 Code {{ $welcomeCoupon }} has been applied to your cart!</p>
     </div>
   </section>
 </main>
@@ -994,25 +1016,29 @@ body {
         <legend class="font-bold text-sm mb-2 text-ink">Purchase Type</legend>
         <div class="grid gap-2.5">
           <button type="button" class="opt flex items-center justify-between" data-buy="once" aria-pressed="true">
-            <span class="font-bold text-sm">One-time purchase</span>
-            <span class="text-xs text-mute">Standard delivery</span>
+            <span class="font-bold text-sm">{{ $s('subscription_once_title', 'One-time purchase') }}</span>
+            <span class="text-xs text-mute">{{ $s('subscription_once_desc', 'Single delivery') }}</span>
           </button>
+          @if($subEnabled)
           <button type="button" class="opt flex items-center justify-between" data-buy="sub" aria-pressed="false">
             <div>
-              <span class="font-bold text-sm">Subscribe & Save {{ $subPct }}%</span>
-              <span class="block text-xs text-mute">Skip or cancel anytime</span>
+              <span class="font-bold text-sm">{{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%</span>
+              <span class="block text-xs text-mute">{{ $s('subscription_sub_product_desc', 'Skip or cancel anytime') }}</span>
             </div>
             <span class="bg-accent text-ink text-xs font-bold px-2 py-0.5 rounded">Save {{ $subPct }}%</span>
           </button>
+          @endif
         </div>
+        @if($subEnabled)
         <label id="pFreqWrap" class="hidden mt-3 block text-xs font-medium text-mute">
           Deliver every:
           <select id="pFreq" class="ml-2 rounded-lg border border-line bg-surface text-ink px-3 py-1.5 text-xs font-bold">
-            <option>2 weeks</option>
-            <option selected>4 weeks (Most Popular)</option>
-            <option>8 weeks</option>
+            @foreach($subFreqs as $freqIdx => $freqLabel)
+            <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+            @endforeach
           </select>
         </label>
+        @endif
       </fieldset>
 
       <!-- Quantity & Add to Cart -->
@@ -1090,27 +1116,27 @@ body {
 
   <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
     <div>
-      <h1 class="font-display font-bold text-3xl sm:text-5xl leading-tight text-ink">Build your own pack</h1>
+      <h1 class="font-display font-bold text-3xl sm:text-5xl leading-tight text-ink">{{ $s('builder_title', 'Build your own pack') }}</h1>
       <p class="mt-2 text-mute text-sm sm:text-base max-w-xl">
-        Pick your favorite combination of capsules. Mix Torino Cacao, Nordic Biscotti, Lisboa Glaze, Sidamo Berry and Andes Tostado.
+        {{ $s('builder_subtitle', 'Pick your favorite combination of capsules across our artisanal blends.') }}
       </p>
     </div>
     <div class="flex gap-2">
-      <button type="button" data-act="fill" class="chip hover:border-brand">⚡ Auto-fill for me</button>
-      <button type="button" data-act="clear" class="chip hover:border-brand">🗑️ Clear all</button>
+      <button type="button" data-act="fill" class="chip hover:border-brand">{{ $s('builder_autofill_label', '⚡ Auto-fill for me') }}</button>
+      <button type="button" data-act="clear" class="chip hover:border-brand">{{ $s('builder_clear_label', '🗑️ Clear all') }}</button>
     </div>
   </div>
 
   <div class="mt-8 grid lg:grid-cols-3 gap-8 items-start">
     <!-- Left Column: Step 1 & 2 -->
     <div class="lg:col-span-2">
-      <h2 class="font-display font-bold text-lg mb-3 text-ink">Step 1: Choose pack size</h2>
+      <h2 class="font-display font-bold text-lg mb-3 text-ink">{{ $s('builder_step1_title', 'Step 1: Choose pack size') }}</h2>
       <div id="bSizes" class="grid grid-cols-3 gap-3">
         <!-- Rendered by JS -->
       </div>
 
       <div class="mt-10 mb-3 flex items-center justify-between">
-        <h2 class="font-display font-bold text-lg text-ink">Step 2: Add your blend quantities</h2>
+        <h2 class="font-display font-bold text-lg text-ink">{{ $s('builder_step2_title', 'Step 2: Add your blend quantities') }}</h2>
         <span id="bRemainingBadge" class="text-xs font-bold bg-surface border border-line px-3 py-1 rounded-full"></span>
       </div>
 
@@ -1119,16 +1145,17 @@ body {
       </div>
 
       <!-- Step 3: Purchase Preference -->
+      @if($subEnabled)
       <div class="mt-8 pt-6 border-t border-line">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="font-display font-bold text-lg text-ink">Step 3: Select delivery frequency</h2>
-          <span class="text-xs font-bold bg-accent/20 text-ink border border-accent/40 px-2.5 py-0.5 rounded-full">Save Extra 10%</span>
+          <h2 class="font-display font-bold text-lg text-ink">{{ $s('builder_step3_title', 'Step 3: Select delivery frequency') }}</h2>
+          <span class="text-xs font-bold bg-accent/20 text-ink border border-accent/40 px-2.5 py-0.5 rounded-full">Save Extra {{ $subPct }}%</span>
         </div>
         <div class="grid sm:grid-cols-2 gap-3">
           <button type="button" class="bBuyStepBtn opt p-3.5 rounded-2xl border text-left transition flex items-center justify-between" data-bbuy="once" aria-pressed="true">
             <div>
-              <p class="font-bold text-sm text-ink">One-time purchase</p>
-              <p class="text-xs text-mute mt-0.5">Order once whenever you need</p>
+              <p class="font-bold text-sm text-ink">{{ $s('subscription_once_title', 'One-time purchase') }}</p>
+              <p class="text-xs text-mute mt-0.5">{{ $s('subscription_once_builder_desc', 'Order once whenever you need') }}</p>
             </div>
             <span class="w-4 h-4 rounded-full border border-line flex items-center justify-center shrink-0">
               <span class="bBuyDotOnce w-2 h-2 rounded-full bg-brand"></span>
@@ -1137,10 +1164,10 @@ body {
           <button type="button" class="bBuyStepBtn opt p-3.5 rounded-2xl border text-left transition flex items-center justify-between relative" data-bbuy="sub" aria-pressed="false">
             <div>
               <div class="flex items-center gap-1.5">
-                <p class="font-bold text-sm text-ink">Subscribe & Save {{ $subPct }}%</p>
+                <p class="font-bold text-sm text-ink">{{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%</p>
                 <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">Save {{ $subPct }}%</span>
               </div>
-              <p class="text-xs text-mute mt-0.5">Auto-refill to your door • Cancel anytime</p>
+              <p class="text-xs text-mute mt-0.5">{{ $s('subscription_sub_desc', 'Auto-refill to your door • Cancel anytime') }}</p>
             </div>
             <span class="w-4 h-4 rounded-full border border-line flex items-center justify-center shrink-0">
               <span class="bBuyDotSub w-2 h-2 rounded-full bg-transparent"></span>
@@ -1151,14 +1178,15 @@ body {
           <label class="text-xs font-bold text-ink flex items-center gap-2">
             <span>⚡ Delivery cadence:</span>
             <select id="bStepFreq" class="rounded-lg border border-line bg-bg text-ink px-3 py-1.5 text-xs font-bold" onchange="if($('bFreq')) $('bFreq').value=this.value;">
-              <option value="Every 2 weeks">Every 2 weeks</option>
-              <option value="Every 4 weeks (Most Popular)" selected>Every 4 weeks (Most Popular)</option>
-              <option value="Every 8 weeks">Every 8 weeks</option>
+              @foreach($subFreqs as $freqIdx => $freqLabel)
+              <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+              @endforeach
             </select>
           </label>
-          <span class="text-xs text-brand font-medium">✓ Pause, skip, or cancel anytime</span>
+          <span class="text-xs text-brand font-medium">{{ $s('subscription_cadence_note', '✓ Pause, skip, or cancel anytime') }}</span>
         </div>
       </div>
+      @endif
     </div>
 
     <!-- Right Column: Sticky Summary (Desktop) -->
@@ -1181,33 +1209,35 @@ body {
         </div>
 
         <!-- Plan Selection inside Box Summary -->
+        @if($subEnabled)
         <div class="mt-4 pt-4 border-t border-line">
           <label class="block font-bold text-xs uppercase tracking-wider text-mute mb-2">Purchase Type</label>
           <div class="grid grid-cols-2 gap-2" id="bBuyToggleGroup">
             <button type="button" class="bBuyBtn opt p-2.5 rounded-xl border text-left text-xs transition flex flex-col justify-between" data-bbuy="once" aria-pressed="true">
-              <span class="font-bold text-ink">One-time</span>
-              <span class="text-[10px] text-mute mt-0.5">Single delivery</span>
+              <span class="font-bold text-ink">{{ $s('subscription_once_short_title', 'One-time') }}</span>
+              <span class="text-[10px] text-mute mt-0.5">{{ $s('subscription_once_desc', 'Single delivery') }}</span>
             </button>
             <button type="button" class="bBuyBtn opt p-2.5 rounded-xl border text-left text-xs transition flex flex-col justify-between relative" data-bbuy="sub" aria-pressed="false">
               <span class="absolute -top-2.5 right-1.5 bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-2xs">Save {{ $subPct }}%</span>
-              <span class="font-bold text-ink">Subscribe</span>
-              <span class="text-[10px] text-mute mt-0.5">Auto-refill</span>
+              <span class="font-bold text-ink">{{ $s('subscription_sub_short_title', 'Subscribe') }}</span>
+              <span class="text-[10px] text-mute mt-0.5">{{ $s('subscription_sub_short_desc', 'Auto-refill') }}</span>
             </button>
           </div>
           <div id="bFreqWrap" class="hidden mt-2.5 p-2.5 rounded-xl bg-bg border border-line">
             <label class="flex items-center justify-between text-xs font-medium text-mute">
               <span>Auto-deliver:</span>
               <select id="bFreq" class="rounded-lg border border-line bg-surface text-ink px-2 py-1 text-xs font-bold" onchange="if($('bStepFreq')) $('bStepFreq').value=this.value;">
-                <option value="Every 2 weeks">Every 2 weeks</option>
-                <option value="Every 4 weeks (Most Popular)" selected>Every 4 weeks (Most Popular)</option>
-                <option value="Every 8 weeks">Every 8 weeks</option>
+                @foreach($subFreqs as $freqIdx => $freqLabel)
+                <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+                @endforeach
               </select>
             </label>
             <p class="text-[10px] text-brand font-medium mt-1.5 flex items-center gap-1">
-              <span>✓</span> Skip, pause or cancel anytime in 1-click
+              <span>{{ $s('subscription_cadence_note', '✓ Skip, pause or cancel anytime in 1-click') }}</span>
             </p>
           </div>
         </div>
+        @endif
 
         <dl class="mt-4 text-xs sm:text-sm space-y-2 border-t border-line pt-4">
           <div class="flex justify-between"><dt class="text-mute">Subtotal</dt><dd id="bSub" class="font-bold">₹0</dd></div>
@@ -1233,9 +1263,11 @@ body {
     <div>
       <div class="flex items-center gap-1.5">
         <p id="bMobCount" class="text-xs font-bold text-ink">0 of 30 selected</p>
+        @if($subEnabled)
         <button type="button" data-act="toggle-sub" id="bMobSubToggle" class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-mute hover:border-brand transition">
-          + Subscribe & Save {{ $subPct }}%
+          + {{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subPct }}%
         </button>
+        @endif
       </div>
       <p id="bMobTotal" class="text-sm font-extrabold text-brand">₹0</p>
     </div>
@@ -1472,7 +1504,7 @@ body {
 <aside id="cartDrawer" class="fixed top-0 right-0 h-full h-[100dvh] w-full sm:w-[440px] bg-surface z-50 shadow-2xl flex flex-col transform translate-x-full transition-transform duration-300 ease-in-out border-l border-line">
   <div class="px-4 py-3 sm:px-5 sm:py-4 border-b border-line flex items-center justify-between">
     <div class="flex items-center gap-2">
-      <h2 class="font-display font-bold text-lg sm:text-xl text-ink">Your Shopping Cart</h2>
+      <h2 class="font-display font-bold text-lg sm:text-xl text-ink">{{ $s('cart_title', 'Your Shopping Cart') }}</h2>
       <span id="drawerBadge" class="bg-bg text-mute border border-line text-xs font-bold px-2 py-0.5 rounded-full">0</span>
     </div>
     <button type="button" onclick="window.closeCart()" class="p-1.5 sm:p-2 rounded-full hover:bg-bg text-mute hover:text-ink transition" aria-label="Close cart">
@@ -1495,28 +1527,42 @@ body {
   </div>
 
   <div class="p-4 sm:p-5 border-t border-line bg-surface space-y-2.5 sm:space-y-3">
+    @if($sBool('cart_coupons_enabled', true))
     <div>
       <div class="flex gap-2">
-        <input type="text" id="couponInput" placeholder="Discount code (e.g. WELCOME10)" class="flex-1 rounded-xl border border-line bg-bg px-3 py-1.5 sm:py-2 text-xs uppercase focus:outline-none focus:border-brand">
+        <input type="text" id="couponInput" placeholder="Discount code (e.g. {{ $welcomeCoupon }})" class="flex-1 rounded-xl border border-line bg-bg px-3 py-1.5 sm:py-2 text-xs uppercase focus:outline-none focus:border-brand">
         <button type="button" onclick="window.applyCoupon()" class="bg-brand text-brandink px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold hover:opacity-90 transition shrink-0">Apply</button>
       </div>
       <p id="couponMsg" class="text-[11px] font-bold hidden"></p>
     </div>
+    @endif
 
     <dl class="text-xs space-y-1 sm:space-y-1.5 pt-2 border-t border-line">
       <div class="flex justify-between text-mute"><dt>Subtotal</dt><dd id="cartSubtotal" class="font-bold text-ink">₹0</dd></div>
       <div id="cartDiscountRow" class="flex justify-between text-brand font-bold hidden"><dt id="cartDiscountLbl">Discount</dt><dd id="cartDiscountVal">−₹0</dd></div>
-      <div class="flex justify-between text-mute"><dt>Pan-India Express (1-2 Days)</dt><dd id="cartShippingVal" class="font-bold text-ink">₹{{ $stdShip }}</dd></div>
+      <div class="flex justify-between text-mute"><dt>{{ $s('cart_shipping_label', 'Pan-India Express (1-2 Days)') }}</dt><dd id="cartShippingVal" class="font-bold text-ink">₹{{ $stdShip }}</dd></div>
       <div class="flex justify-between text-sm sm:text-base font-extrabold text-ink pt-1.5 sm:pt-2 border-t border-line"><dt>Estimated Total</dt><dd id="cartTotalVal">₹0</dd></div>
     </dl>
+
+    @if($sBool('cart_policy_enabled', true))
+    <div class="rounded-xl bg-bg border border-line px-3 py-2 text-[11px] text-mute leading-snug">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-bold text-ink">🛡️ {{ $s('cart_policy_title', 'Shipping & Return Guarantee') }}</span>
+        <a href="#terms" onclick="window.closeCart()" class="text-brand font-bold underline shrink-0">Policy &rarr;</a>
+      </div>
+      <p class="mt-0.5">{{ $s('cart_policy_text') }}</p>
+    </div>
+    @endif
 
     <div class="pt-1 space-y-2">
       <button type="button" onclick="window.openCheckout()" class="w-full bg-brand text-brandink font-bold py-2.5 sm:py-3 rounded-full text-xs sm:text-sm shadow hover:opacity-95 transition">
         Proceed to Checkout &rarr;
       </button>
+      @if($sBool('cart_whatsapp_enabled', true))
       <button type="button" onclick="window.orderViaWhatsApp()" class="w-full border-2 border-[#25D366] text-[#128C7E] hover:bg-[#25D366] hover:text-white font-bold py-2 sm:py-2.5 rounded-full text-xs flex items-center justify-center gap-2 transition">
-        <span>💬</span> Order via WhatsApp
+        <span>💬</span> {{ $s('cart_whatsapp_label', 'Order via WhatsApp') }}
       </button>
+      @endif
     </div>
   </div>
 </aside>
@@ -1624,54 +1670,18 @@ body {
 
   <div class="space-y-8 text-sm text-mute leading-relaxed bg-surface border border-line rounded-3xl p-6 sm:p-10 shadow-sm divide-y divide-line">
     <div>
-      <p class="text-ink font-medium">Welcome to ORELLI. By accessing or purchasing from our website, you agree to comply with and be bound by the following Terms & Conditions. Please read them carefully before placing an order.</p>
+      <p class="text-ink font-medium">Welcome to {{ $s('brand_full_name', 'ORELLI') }}. By accessing or purchasing from our website, you agree to comply with and be bound by the following Terms & Conditions.</p>
     </div>
 
+    @foreach($termsSections as $sec)
     <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">1. General & Intellectual Property</h3>
-      <p>All content on this website—including brand names, logos, product names (<em>Torino Cacao, Lisboa Glaze, Nordic Biscotti, Sidamo Berry, Andes Tostado</em>), packaging designs, text, graphics, and imagery—is the exclusive intellectual property of ORELLI and is protected under applicable Indian copyright and trademark laws.</p>
-      <p class="text-xs bg-bg p-3 rounded-xl border border-line">Nespresso® is a registered trademark of Société des Produits Nestlé S.A. ORELLI is an independent brand and is not affiliated with, endorsed, or sponsored by Nestlé or Nespresso®.</p>
+      <h3 class="font-display font-bold text-lg text-ink">{{ $sec['title'] ?? '' }}</h3>
+      <p>{{ $sec['body'] ?? '' }}</p>
     </div>
+    @endforeach
 
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">2. Product Information & Pricing</h3>
-      <p>All prices listed on the website are in Indian Rupees (INR) and are inclusive of applicable Goods and Services Tax (GST), unless stated otherwise.</p>
-      <p>We strive to ensure all tasting notes, origin details, and capsule specifications are accurate. However, slight variations in roast color or flavor perception are natural to specialty agricultural products.</p>
-      <p>ORELLI reserves the right to modify product pricing, bundle configurations, or discontinue blends at any time without prior notice.</p>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">3. Orders & Payments</h3>
-      <p>Placing an order constitutes an offer to purchase. All orders are subject to acceptance and stock availability.</p>
-      <p>Payments are processed securely through verified third-party payment gateways supporting UPI, Credit/Debit Cards, Net Banking, and Wallets. ORELLI does not store your sensitive financial card or banking details.</p>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">4. Shipping & Delivery Policy</h3>
-      <p><strong>Pan-India Express Shipping:</strong> We offer Pan-India express delivery across major metros and serviceable pin codes, subject to geographical location and the operational availability of our third-party courier partners.</p>
-      <p><strong>Dispatch & Transit Timelines:</strong> Orders are typically dispatched within 1–2 business days from our facility. Standard express transit takes 2–5 business days depending on the destination pin code. Remote or non-metro locations may require additional transit time.</p>
-      <p><strong>Delivery Delays:</strong> While we partner with reliable logistics providers, ORELLI is not liable for delays caused by extreme weather, regional lockdowns, courier network disruptions, or incorrect shipping addresses provided by the customer.</p>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">5. Returns, Replacements & Refunds Policy</h3>
-      <p>Because coffee is a consumable food product, we maintain strict hygiene and quality standards:</p>
-      <ul class="list-disc pl-5 space-y-2">
-        <li><strong>Unopened Packaging:</strong> Returns or replacements are strictly eligible only if the outer capsule sleeves/boxes remain completely sealed, unopened, and in their original tamper-evident condition (requested within 7 days of delivery).</li>
-        <li><strong>Transit Damage:</strong> Eligible if the product arrives damaged in transit such that the capsule seal is punctured, leaking coffee grounds, or functionally unusable.</li>
-        <li><strong>Exclusions (Minor Cosmetic Dents):</strong> Due to the nature of aluminum and food-grade capsule handling during transit, minor cosmetic dents on the capsules or outer boxes that do not compromise the hermetic seal or cause any functional extraction issues in the machine shall not be considered as damage and will not be eligible for returns or refunds.</li>
-        <li><strong>Claim Process:</strong> To report a damaged or incorrect order, email us at <a href="mailto:{{ $supportEmail }}" class="text-brand underline font-bold">{{ $supportEmail }}</a> within 48 hours of delivery with your Order ID and clear unboxing photos/videos showing the issue. Approved refunds are processed back to the original payment method within 5–7 business days.</li>
-      </ul>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">6. Limitation of Liability</h3>
-      <p>ORELLI shall not be liable for any indirect, incidental, or consequential damages arising from the use of our products, including improper use of third-party brewing machines. Always follow your machine manufacturer’s operating and descaling instructions.</p>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">7. Governing Law & Jurisdiction</h3>
-      <p>These Terms & Conditions shall be governed by and construed in accordance with the laws of India. Any disputes arising out of or relating to these terms shall be subject to the exclusive jurisdiction of the courts located in {{ $s('legal_jurisdiction', 'Mumbai, Maharashtra') }}.</p>
+    <div class="pt-6 space-y-2 text-xs">
+      <p>For shipping, damaged capsules, or refund claims, contact <a href="mailto:{{ $supportEmail }}" class="text-brand underline font-bold">{{ $supportEmail }}</a>. Exclusive jurisdiction: {{ $s('legal_jurisdiction', 'Mumbai, Maharashtra') }}.</p>
     </div>
   </div>
 </main>
@@ -1694,57 +1704,18 @@ body {
 
   <div class="space-y-8 text-sm text-mute leading-relaxed bg-surface border border-line rounded-3xl p-6 sm:p-10 shadow-sm divide-y divide-line">
     <div>
-      <p class="text-ink font-medium">At ORELLI, we respect your privacy and are committed to protecting your personal data in accordance with the Digital Personal Data Protection (DPDP) Act, 2023, and applicable Indian IT laws. This Privacy Policy explains how we collect, use, and safeguard your information when you visit our website.</p>
+      <p class="text-ink font-medium">At {{ $s('brand_full_name', 'ORELLI') }}, we respect your privacy and are committed to protecting your personal data in accordance with the Digital Personal Data Protection (DPDP) Act, 2023.</p>
     </div>
 
+    @foreach($privacySections as $pSec)
     <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">1. Information We Collect</h3>
-      <ul class="list-disc pl-5 space-y-1">
-        <li><strong>Contact & Delivery Information:</strong> Name, email address, phone number, billing address, and shipping address.</li>
-        <li><strong>Transaction Details:</strong> Order history, products purchased, and payment confirmation status (we do not store full credit/debit card numbers or UPI PINs).</li>
-        <li><strong>Technical & Usage Data:</strong> IP address, browser type, device information, and cookie data to optimize site performance and user experience.</li>
-      </ul>
+      <h3 class="font-display font-bold text-lg text-ink">{{ $pSec['title'] ?? '' }}</h3>
+      <p>{{ $pSec['body'] ?? '' }}</p>
     </div>
+    @endforeach
 
     <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">2. How We Use Your Information</h3>
-      <p>We use your personal data strictly for legitimate business purposes, including:</p>
-      <ul class="list-disc pl-5 space-y-1">
-        <li>Processing, fulfilling, and shipping your coffee orders.</li>
-        <li>Sending transactional updates (order confirmations, shipping tracking links, and invoice receipts).</li>
-        <li>Managing subscriptions, customer support queries, and return requests.</li>
-        <li>Sending promotional newsletters, new blend launches, or exclusive offers (only if you have opted in; unsubscribe anytime).</li>
-        <li>Improving website layout, speed, and product recommendations.</li>
-      </ul>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">3. Sharing of Information with Third Parties</h3>
-      <p>We never sell, rent, or trade your personal information. We share your data strictly on a need-to-know basis with trusted third-party service providers:</p>
-      <ul class="list-disc pl-5 space-y-1">
-        <li><strong>Logistics & Courier Partners:</strong> To deliver orders to your doorstep.</li>
-        <li><strong>Payment Gateways:</strong> To securely process online payments.</li>
-        <li><strong>E-Commerce & Analytics Tools:</strong> To host our storefront and analyze anonymized website traffic.</li>
-      </ul>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">4. Cookies & Tracking Technologies</h3>
-      <p>Our website uses essential and analytical cookies to keep items in your shopping cart, remember your preferences, and understand how visitors navigate our pages. You can disable cookies through browser settings, though some site features may not function optimally.</p>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">5. Data Security</h3>
-      <p>We implement industry-standard SSL encryption and security protocols to protect your personal information against unauthorized access, alteration, or disclosure.</p>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">6. Your Rights Under Indian Law</h3>
-      <p>Under the DPDP Act 2023, you have the right to request access to your personal data, request correction of inaccurate details, or withdraw consent for marketing communications.</p>
-    </div>
-
-    <div class="pt-6 space-y-2">
-      <h3 class="font-display font-bold text-lg text-ink">7. Grievance Officer & Contact Details</h3>
+      <h3 class="font-display font-bold text-lg text-ink">Grievance Officer & Contact Details</h3>
       <p>In accordance with the Information Technology Act, 2000, and Consumer Protection (E-Commerce) Rules, 2020, please contact our Grievance Officer for any queries or concerns:</p>
       <div class="mt-3 p-4 rounded-2xl bg-bg border border-line text-xs space-y-1 text-ink">
         <p><strong>Brand Name:</strong> {{ $s('company_legal_name', 'ORELLI (ECOMIRAI LLP)') }}</p>
@@ -2048,27 +2019,39 @@ body {
         </div>
       </div>
 
+      @php
+        $payUpi = $sBool('checkout_enable_upi', true);
+        $payCard = $sBool('checkout_enable_card', true);
+        $payCod = $sBool('checkout_enable_cod', true);
+        if (!$payUpi && !$payCard && !$payCod) { $payUpi = true; }
+      @endphp
       <div>
         <label class="block text-xs font-bold text-mute mb-2">Payment Option</label>
         <div class="grid grid-cols-3 gap-2 text-xs">
+          @if($payUpi)
           <label class="border-2 border-brand rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer bg-bg">
             <input type="radio" name="payMethod" value="UPI" checked class="accent-brand">
             <span class="font-bold">UPI / QR</span>
           </label>
+          @endif
+          @if($payCard)
           <label class="border border-line rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer bg-surface">
-            <input type="radio" name="payMethod" value="Card" class="accent-brand">
+            <input type="radio" name="payMethod" value="Card" @checked(!$payUpi) class="accent-brand">
             <span class="font-bold">Cards / Net</span>
           </label>
+          @endif
+          @if($payCod)
           <label class="border border-line rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer bg-surface">
-            <input type="radio" name="payMethod" value="COD" class="accent-brand">
+            <input type="radio" name="payMethod" value="COD" @checked(!$payUpi && !$payCard) class="accent-brand">
             <span class="font-bold">Cash on Del.</span>
           </label>
+          @endif
         </div>
       </div>
 
       <div class="p-4 rounded-2xl bg-bg border border-line text-xs space-y-1">
         <div class="flex justify-between font-bold"><span>Total to Pay:</span><span id="checkoutTotalAmount">₹0</span></div>
-        <p class="text-mute">Includes all taxes and free Pan-India Express shipping (1-2 days).</p>
+        <p class="text-mute">{{ $s('checkout_tax_note', 'Includes all taxes and free Pan-India Express shipping (1-2 days).') }}</p>
       </div>
 
       <button type="submit" class="w-full bg-brand text-brandink font-bold py-3.5 rounded-full text-sm shadow hover:opacity-95 transition">
@@ -2290,8 +2273,16 @@ body {
   var ORELLI_CONFIG = {
     freeShipMin: {{ $freeMin }},
     stdShipFee: {{ $stdShip }},
+    subEnabled: @json($subEnabled),
+    subTitle: @json($s('subscription_sub_title', 'Subscribe & Save')),
     subDiscountRate: {{ $subPct / 100 }},
     subDiscountPct: {{ $subPct }},
+    defaultFreq: @json((string) ($subFreqs[1] ?? $subFreqs[0] ?? 'Every 4 weeks (Most Popular)')),
+    welcomeCoupon: @json($welcomeCoupon),
+    quizDuoEnabled: @json($quizDuoEnabled),
+    quizDuoTitle: @json($s('quiz_duo_title', 'Taste The Duo Bundle (Rank #1 + #2)')),
+    quizDuoDiscountPct: {{ $quizDuoDiscount }},
+    quizDuoSubtitle: @json($s('quiz_duo_subtitle', 'Explore both signature profiles together. Unlocks FREE Pan-India Express Delivery + 10% discount!')),
     whatsappNumber: @json($waNum),
     supportEmail: @json($supportEmail),
     csrf: (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
@@ -2363,7 +2354,7 @@ body {
       k: 1,
       q: BLENDS.map(function(_, i) { return i === 0 ? 10 : (i < 5 ? 5 : 0); }),
       buy: 'once',
-      freq: 'Every 4 weeks (Most Popular)'
+      freq: ORELLI_CONFIG.defaultFreq
     },
     cart: [],
     discountCode: null,
@@ -3167,13 +3158,13 @@ body {
                 </div>
               </div>
 
-              <label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg/70 border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v2-${idx}">
+              ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg/70 border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v2-${idx}">
                 <span class="flex items-center gap-1.5 text-ink font-semibold">
                   <input type="checkbox" id="homeSub-v2-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v2', ${idx})">
-                  <span>Subscribe & Save</span>
+                  <span>${ORELLI_CONFIG.subTitle}</span>
                 </span>
                 <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
-              </label>
+              </label>` : ''}
             </div>
 
             <!-- Compact Bottom Price & Action Row (Zero Dead Space) -->
@@ -3263,13 +3254,13 @@ body {
                 </div>
               </div>
 
-              <label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v3-${idx}">
+              ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-bg border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v3-${idx}">
                 <span class="flex items-center gap-1.5 text-ink font-semibold">
                   <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
-                  <span>Subscribe & Save</span>
+                  <span>${ORELLI_CONFIG.subTitle}</span>
                 </span>
                 <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
-              </label>
+              </label>` : ''}
             </div>
 
             <!-- Integrated Luxury Buy CTA Button (Zero Dead Space) -->
@@ -3361,13 +3352,13 @@ body {
               }).join('')}
             </div>
 
-            <label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-surface border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v1-${idx}">
+            ${ORELLI_CONFIG.subEnabled ? `<label class="mt-2 flex items-center justify-between text-[11px] cursor-pointer font-medium select-none bg-surface border border-line hover:border-brand px-2 py-1.5 rounded-lg transition" for="homeSub-v1-${idx}">
               <span class="flex items-center gap-1.5 text-ink font-semibold">
                 <input type="checkbox" id="homeSub-v1-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v1', ${idx})">
-                <span>Subscribe & Save</span>
+                <span>${ORELLI_CONFIG.subTitle}</span>
               </span>
               <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
-            </label>
+            </label>` : ''}
           </div>
 
           <div class="mt-3 pt-2.5 border-t border-line flex items-center justify-between">
@@ -3596,7 +3587,7 @@ body {
     $('bList').innerHTML = BLENDS.map(function(b, i) {
       return `
         <div class="flex items-center gap-4 py-4">
-          <div class="w-14 h-14 rounded-2xl ${b.bgClass} shrink-0 border border-line" role="img" aria-label="${b.n}"></div>
+          <div class="w-14 h-14 rounded-2xl ${b.bgClass} shrink-0 border border-line bg-cover bg-center" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full" style="background:${b.c}"></span>
@@ -3627,7 +3618,8 @@ body {
   function renderBuilderView() {
     initBuilderDOM();
 
-    var sz = BUILDER_SIZES[state.builder.k];
+    var sz = BUILDER_SIZES[state.builder.k] || BUILDER_SIZES[0];
+    if (!sz) return;
     var target = sz.n;
     var current = sumBuilderPods();
     var remaining = target - current;
@@ -3653,8 +3645,8 @@ body {
     var packDiscount = Math.round(subtotal * sz.d);
     var packPrice = subtotal - packDiscount;
 
-    var isSub = state.builder.buy === 'sub';
-    var subDiscount = isSub ? Math.round(packPrice * 0.10) : 0;
+    var isSub = ORELLI_CONFIG.subEnabled && state.builder.buy === 'sub';
+    var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subDiscountRate) : 0;
     var total = packPrice - subDiscount;
 
     var pct = Math.min(100, Math.round((current / target) * 100));
@@ -3795,7 +3787,8 @@ body {
       $('bMsg').textContent = '';
       renderBuilderView();
     } else if (t.dataset.act === 'add') {
-      var sz = BUILDER_SIZES[state.builder.k];
+      var sz = BUILDER_SIZES[state.builder.k] || BUILDER_SIZES[0];
+    if (!sz) return;
       if (sumBuilderPods() !== sz.n) return;
 
       var breakdown = [];
@@ -4108,7 +4101,8 @@ body {
     var runner = QUIZ_BLENDS[quizState.result.runnerKey];
 
     var duoSubtotal = best.price + runner.price;
-    var duoDiscount = Math.round(duoSubtotal * 0.10);
+    var duoDiscountRate = (ORELLI_CONFIG.quizDuoDiscountPct || 10) / 100;
+    var duoDiscount = Math.round(duoSubtotal * duoDiscountRate);
     var duoTotal = duoSubtotal - duoDiscount;
 
     var html = `
@@ -4172,17 +4166,18 @@ body {
           </button>
         </div>
 
+        ${ORELLI_CONFIG.quizDuoEnabled ? `
         <!-- BUNDLE ACCELERATOR: TASTE THE DUO -->
         <div class="p-4 rounded-2xl bg-gradient-to-r from-brand/15 to-accent/15 border border-brand/30 space-y-2">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-1.5 text-xs font-bold text-ink">
               <span>🎁</span>
-              <span>Taste The Duo Bundle (Rank #1 + #2)</span>
+              <span>${ORELLI_CONFIG.quizDuoTitle}</span>
             </div>
-            <span class="bg-accent text-ink text-[10px] font-bold px-2 py-0.5 rounded">10% OFF</span>
+            <span class="bg-accent text-ink text-[10px] font-bold px-2 py-0.5 rounded">${ORELLI_CONFIG.quizDuoDiscountPct}% OFF</span>
           </div>
           <p class="text-[11px] text-mute">
-            Explore both signature profiles together. Unlocks <span class="text-brand font-bold">FREE Pan-India Express Delivery</span> + 10% discount!
+            ${ORELLI_CONFIG.quizDuoSubtitle}
           </p>
           <div class="flex items-center justify-between pt-1">
             <div class="flex items-baseline gap-2">
@@ -4194,6 +4189,7 @@ body {
             </button>
           </div>
         </div>
+        ` : ''}
 
         <!-- Footer / Retake -->
         <div class="pt-2 text-center">
@@ -4254,8 +4250,8 @@ body {
       isSub: false
     });
 
-    state.discountCode = 'WELCOME10';
-    state.discountRate = 0.10;
+    state.discountCode = ORELLI_CONFIG.welcomeCoupon || 'WELCOME10';
+    state.discountRate = (ORELLI_CONFIG.quizDuoDiscountPct || 10) / 100;
     window.saveCart();
     window.closeQuizModal();
     window.openCart();

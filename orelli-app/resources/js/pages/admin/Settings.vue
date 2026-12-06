@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { ExternalLink, Plus, Save, Trash2, Upload } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -60,8 +60,14 @@ type SustainCard = {
     footer: string;
 };
 
+type PolicySection = {
+    title: string;
+    body: string;
+};
+
 const props = defineProps<{
     settings: SiteSettingRow[];
+    initialGroup?: string;
 }>();
 
 defineOptions({
@@ -78,15 +84,30 @@ const groups = [
     { id: 'announcement', label: 'Announcement' },
     { id: 'hero', label: 'Hero & Pillars' },
     { id: 'sections', label: 'Catalog & Variants' },
-    { id: 'shipping_pricing', label: 'Shipping & Packs' },
+    { id: 'bundles', label: 'Bundles & Packs' },
+    { id: 'subscriptions', label: 'Subscribe & Plans' },
+    { id: 'cart_policies', label: 'Cart & Policies' },
     { id: 'origins', label: 'Origins & Roastery' },
     { id: 'story', label: 'Brand Story' },
     { id: 'sustainability', label: 'Sustainability' },
     { id: 'contact_social', label: 'Contact, Social & B2B' },
-    { id: 'legal', label: 'Legal & Footer' },
+    { id: 'legal', label: 'Legal, Terms & Privacy' },
 ];
 
-const activeGroup = ref('brand');
+const activeGroup = ref(
+    groups.some((g) => g.id === props.initialGroup)
+        ? (props.initialGroup as string)
+        : 'brand',
+);
+
+watch(
+    () => props.initialGroup,
+    (next) => {
+        if (next && groups.some((g) => g.id === next)) {
+            activeGroup.value = next;
+        }
+    },
+);
 const saving = ref(false);
 const heroImageFile = ref<File | null>(null);
 const heroPreviewUrl = ref<string | null>(null);
@@ -172,6 +193,13 @@ function addSustainCard(): void {
 
 function addParagraph(key: string): void {
     asArray<string>(key).push('');
+}
+
+function addPolicySection(key: string): void {
+    asArray<PolicySection>(key).push({
+        title: 'New Policy Section',
+        body: 'Write policy details here.',
+    });
 }
 
 function removeItem(key: string, idx: number): void {
@@ -598,11 +626,61 @@ function saveSettings(): void {
                         </div>
                     </div>
 
-                    <!-- Story Paragraphs String Array JSON -->
+                    <!-- Policy Sections Array JSON (Terms / Privacy) -->
+                    <div
+                        v-else-if="
+                            row.key === 'terms_sections_json' ||
+                            row.key === 'privacy_sections_json'
+                        "
+                        class="space-y-3"
+                    >
+                        <div class="flex items-center justify-between">
+                            <Label class="text-sm font-semibold">{{
+                                row.label
+                            }}</Label>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                @click="addPolicySection(row.key)"
+                            >
+                                <Plus class="mr-1 size-3.5" /> Add Section
+                            </Button>
+                        </div>
+                        <div
+                            v-for="(sec, idx) in asArray<PolicySection>(
+                                row.key,
+                            )"
+                            :key="idx"
+                            class="space-y-2 rounded-md border bg-muted/20 p-3"
+                        >
+                            <div class="flex gap-2">
+                                <Input
+                                    v-model="sec.title"
+                                    placeholder="Section Heading"
+                                    class="flex-1 font-semibold"
+                                />
+                                <Button
+                                    size="icon-sm"
+                                    variant="ghost"
+                                    @click="removeItem(row.key, idx)"
+                                >
+                                    <Trash2 class="size-4 text-destructive" />
+                                </Button>
+                            </div>
+                            <textarea
+                                v-model="sec.body"
+                                rows="3"
+                                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- String Array JSON (Story Paragraphs & Subscription Frequencies) -->
                     <div
                         v-else-if="
                             row.key === 'story_paragraphs_json' ||
-                            row.key === 'coffee_story_paragraphs_json'
+                            row.key === 'coffee_story_paragraphs_json' ||
+                            row.key === 'subscription_frequencies_json'
                         "
                         class="space-y-3"
                     >
@@ -615,7 +693,7 @@ function saveSettings(): void {
                                 variant="outline"
                                 @click="addParagraph(row.key)"
                             >
-                                <Plus class="mr-1 size-3.5" /> Add Paragraph
+                                <Plus class="mr-1 size-3.5" /> Add Item
                             </Button>
                         </div>
                         <div

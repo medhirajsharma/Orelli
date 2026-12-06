@@ -94,10 +94,14 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'build_promo_subtitle', 'value' => 'Pick any 20, 30 or 50 capsules across Torino Cacao, Nordic Biscotti, Lisboa Glaze, Sidamo Berry and Andes Tostado.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Custom Pack Banner Description'],
             ['key' => 'build_promo_cta', 'value' => 'Start Building Your Box', 'type' => 'text', 'group' => 'sections', 'label' => 'Custom Pack Banner CTA'],
 
-            // Shipping, Pricing & Pack Tiers
-            ['key' => 'free_shipping_threshold', 'value' => '899', 'type' => 'number', 'group' => 'shipping_pricing', 'label' => 'Free Express Shipping Threshold (INR)'],
-            ['key' => 'standard_shipping_fee', 'value' => '139', 'type' => 'number', 'group' => 'shipping_pricing', 'label' => 'Standard Shipping Fee Under Threshold (INR)'],
-            ['key' => 'subscription_discount_percent', 'value' => '10', 'type' => 'number', 'group' => 'shipping_pricing', 'label' => 'Subscribe & Save Discount (%)'],
+            // Bundles Customizer & Pack Tiers
+            ['key' => 'builder_title', 'value' => 'Build your own pack', 'type' => 'text', 'group' => 'bundles', 'label' => 'Builder Page Heading'],
+            ['key' => 'builder_subtitle', 'value' => 'Pick your favorite combination of capsules across our artisanal blends.', 'type' => 'textarea', 'group' => 'bundles', 'label' => 'Builder Page Subtitle'],
+            ['key' => 'builder_autofill_label', 'value' => '⚡ Auto-fill for me', 'type' => 'text', 'group' => 'bundles', 'label' => 'Auto-fill Button Label'],
+            ['key' => 'builder_clear_label', 'value' => '🗑️ Clear all', 'type' => 'text', 'group' => 'bundles', 'label' => 'Clear Box Button Label'],
+            ['key' => 'builder_step1_title', 'value' => 'Step 1: Choose pack size', 'type' => 'text', 'group' => 'bundles', 'label' => 'Step 1 Heading'],
+            ['key' => 'builder_step2_title', 'value' => 'Step 2: Add your blend quantities', 'type' => 'text', 'group' => 'bundles', 'label' => 'Step 2 Heading'],
+            ['key' => 'builder_step3_title', 'value' => 'Step 3: Select delivery frequency', 'type' => 'text', 'group' => 'bundles', 'label' => 'Step 3 Heading'],
             [
                 'key' => 'pack_options_json',
                 'value' => json_encode([
@@ -106,7 +110,7 @@ class OrelliDataSeeder extends Seeder
                     ['n' => 55, 'm' => 4.5, 'disc' => 'Save 18%'],
                 ]),
                 'type' => 'json',
-                'group' => 'shipping_pricing',
+                'group' => 'bundles',
                 'label' => 'Product Pack Size Options',
             ],
             [
@@ -117,9 +121,54 @@ class OrelliDataSeeder extends Seeder
                     ['n' => 50, 'd' => 0.15, 'label' => 'Save 15% (Best Value)'],
                 ]),
                 'type' => 'json',
-                'group' => 'shipping_pricing',
+                'group' => 'bundles',
                 'label' => 'Custom Builder Box Tiers',
             ],
+
+            // Subscribe & Purchase Type
+            ['key' => 'subscription_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'subscriptions', 'label' => 'Enable Subscribe & Save Across Website'],
+            ['key' => 'subscription_discount_percent', 'value' => '10', 'type' => 'number', 'group' => 'subscriptions', 'label' => 'Subscribe & Save Discount (%)'],
+            ['key' => 'subscription_once_title', 'value' => 'One-time purchase', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'One-time Option Heading'],
+            ['key' => 'subscription_once_short_title', 'value' => 'One-time', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'One-time Summary Card Label'],
+            ['key' => 'subscription_once_desc', 'value' => 'Single delivery', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'One-time Short Subtitle'],
+            ['key' => 'subscription_once_builder_desc', 'value' => 'Order once whenever you need', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'One-time Builder Subtitle'],
+            ['key' => 'subscription_sub_title', 'value' => 'Subscribe & Save', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'Subscribe Card Heading Prefix (auto appends %)'],
+            ['key' => 'subscription_sub_short_title', 'value' => 'Subscribe', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'Subscribe Summary Card Label'],
+            ['key' => 'subscription_sub_short_desc', 'value' => 'Auto-refill', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'Subscribe Summary Short Subtitle'],
+            ['key' => 'subscription_sub_desc', 'value' => 'Auto-refill to your door • Cancel anytime', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'Subscribe Builder Subtitle'],
+            ['key' => 'subscription_sub_product_desc', 'value' => 'Skip or cancel anytime', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'Subscribe Product Page Subtitle'],
+            ['key' => 'subscription_cadence_note', 'value' => '✓ Skip, pause or cancel anytime in 1-click', 'type' => 'text', 'group' => 'subscriptions', 'label' => 'Cadence Assurance Note'],
+            [
+                'key' => 'subscription_frequencies_json',
+                'value' => json_encode([
+                    'Every 2 weeks',
+                    'Every 4 weeks (Most Popular)',
+                    'Every 8 weeks',
+                ], JSON_UNESCAPED_UNICODE),
+                'type' => 'json',
+                'group' => 'subscriptions',
+                'label' => 'Subscription Delivery Cadences',
+            ],
+
+            // Cart, Checkout & Store Policies
+            ['key' => 'free_shipping_threshold', 'value' => '899', 'type' => 'number', 'group' => 'cart_policies', 'label' => 'Free Express Shipping Threshold (INR)'],
+            ['key' => 'standard_shipping_fee', 'value' => '139', 'type' => 'number', 'group' => 'cart_policies', 'label' => 'Standard Shipping Fee Under Threshold (INR)'],
+            ['key' => 'cart_title', 'value' => 'Your Shopping Cart', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Cart Drawer Heading'],
+            ['key' => 'cart_shipping_label', 'value' => 'Pan-India Express (1-2 Days)', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Cart Shipping Line Label'],
+            ['key' => 'cart_coupons_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Show Promo Code Box in Cart'],
+            ['key' => 'cart_whatsapp_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Show Order via WhatsApp Button in Cart'],
+            ['key' => 'cart_whatsapp_label', 'value' => 'Order via WhatsApp', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Cart WhatsApp Button Label'],
+            ['key' => 'cart_policy_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Show Cart Policy Notice Inside Cart Drawer'],
+            ['key' => 'cart_policy_title', 'value' => 'Shipping & Return Guarantee', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Cart Policy Box Title'],
+            ['key' => 'cart_policy_text', 'value' => 'Dispatched within 1-2 business days • 7-day sealed sleeve replacement • 100% Vegetarian & Recyclable', 'type' => 'textarea', 'group' => 'cart_policies', 'label' => 'Cart Policy Box Text'],
+            ['key' => 'checkout_enable_upi', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Allow UPI / QR Payment at Checkout'],
+            ['key' => 'checkout_enable_card', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Allow Cards / Net Banking at Checkout'],
+            ['key' => 'checkout_enable_cod', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Allow Cash on Delivery (COD) at Checkout'],
+            ['key' => 'checkout_tax_note', 'value' => 'Includes all taxes and Pan-India Express shipping (1-2 days).', 'type' => 'textarea', 'group' => 'cart_policies', 'label' => 'Checkout Summary Tax & Shipping Note'],
+            ['key' => 'quiz_duo_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Enable Quiz Duo Bundle Offer'],
+            ['key' => 'quiz_duo_title', 'value' => 'Taste The Duo Bundle (Rank #1 + #2)', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Quiz Duo Bundle Title'],
+            ['key' => 'quiz_duo_discount_percent', 'value' => '10', 'type' => 'number', 'group' => 'cart_policies', 'label' => 'Quiz Duo Bundle Discount (%)'],
+            ['key' => 'quiz_duo_subtitle', 'value' => 'Explore both signature profiles together. Unlocks FREE Pan-India Express Delivery + 10% discount!', 'type' => 'textarea', 'group' => 'cart_policies', 'label' => 'Quiz Duo Bundle Description'],
 
             // Origins & Roastery
             ['key' => 'origins_badge', 'value' => "Sourced from the World's Best Terroirs", 'type' => 'text', 'group' => 'origins', 'label' => 'Origins Badge'],
@@ -221,21 +270,58 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'legal_jurisdiction', 'value' => 'Mumbai, Maharashtra', 'type' => 'text', 'group' => 'legal', 'label' => 'Governing Jurisdiction'],
             ['key' => 'grievance_officer_name', 'value' => 'Sahil Nathani', 'type' => 'text', 'group' => 'legal', 'label' => 'Grievance Officer Name'],
             ['key' => 'grievance_officer_email', 'value' => 'info@ecomirai.co ; sahil@ecomirai.co', 'type' => 'text', 'group' => 'legal', 'label' => 'Grievance Officer Email(s)'],
+            [
+                'key' => 'terms_sections_json',
+                'value' => json_encode([
+                    ['title' => '1. General & Intellectual Property', 'body' => 'All content on this website—including brand names, logos, product names, packaging designs, text, graphics, and imagery—is the exclusive intellectual property of ORELLI and is protected under applicable Indian copyright and trademark laws. Nespresso® is a registered trademark of Société des Produits Nestlé S.A.'],
+                    ['title' => '2. Product Information & Pricing', 'body' => 'All prices listed on the website are in Indian Rupees (INR) and are inclusive of applicable Goods and Services Tax (GST), unless stated otherwise. Slight variations in roast color or flavor perception are natural to specialty agricultural products.'],
+                    ['title' => '3. Orders & Payments', 'body' => 'Placing an order constitutes an offer to purchase, subject to acceptance and stock availability. Payments are processed securely through verified payment gateways supporting UPI, Credit/Debit Cards, Net Banking, and Cash on Delivery (where eligible).'],
+                    ['title' => '4. Shipping & Delivery Policy', 'body' => 'Orders are typically dispatched within 1–2 business days from our facility. Standard express transit takes 2–5 business days depending on destination pin code across India.'],
+                    ['title' => '5. Returns, Replacements & Refunds Policy', 'body' => 'Because coffee is a consumable food product, returns or replacements are eligible within 7 days of delivery only if outer capsule sleeves remain sealed and unopened, or if capsules arrive damaged with punctured seals in transit (report within 48 hours with unboxing photos). Approved refunds are processed within 5–7 business days.'],
+                    ['title' => '6. Limitation of Liability', 'body' => 'ORELLI shall not be liable for indirect or consequential damages arising from improper use of third-party brewing machines. Always follow your machine manufacturer instructions.'],
+                    ['title' => '7. Governing Law & Jurisdiction', 'body' => 'These Terms & Conditions shall be governed by the laws of India under the exclusive jurisdiction of the courts located in the jurisdiction listed above.'],
+                ], JSON_UNESCAPED_UNICODE),
+                'type' => 'json',
+                'group' => 'legal',
+                'label' => 'Terms, Shipping & Refund Policy Sections',
+            ],
+            [
+                'key' => 'privacy_sections_json',
+                'value' => json_encode([
+                    ['title' => '1. Information We Collect', 'body' => 'Contact & Delivery Information (name, email, phone, shipping address), Transaction Details (order history and payment status; no card/UPI PINs stored), and technical cookie data for cart state and site performance.'],
+                    ['title' => '2. How We Use Your Information', 'body' => 'Fulfilling and shipping your coffee orders, sending transactional updates, managing subscriptions and support queries, and sending newsletters if opted in.'],
+                    ['title' => '3. Sharing of Information with Third Parties', 'body' => 'We never sell personal data. We share necessary delivery and payment data strictly with verified logistics couriers, payment gateways, and analytics providers.'],
+                    ['title' => '4. Cookies & Tracking Technologies', 'body' => 'Essential cookies preserve shopping cart items and theme/login preferences.'],
+                    ['title' => '5. Data Security', 'body' => 'Industry-standard SSL encryption and security protocols safeguard your data against unauthorized access.'],
+                    ['title' => '6. Your Rights Under Indian Law (DPDP Act 2023)', 'body' => 'You have the right to request access, correction, or deletion of personal data and withdraw marketing consent anytime.'],
+                ], JSON_UNESCAPED_UNICODE),
+                'type' => 'json',
+                'group' => 'legal',
+                'label' => 'Privacy Policy Sections (DPDP Compliant)',
+            ],
             ['key' => 'footer_description', 'value' => 'Nespresso® compatible recyclable aluminium coffee capsules. 100% Vegetarian. Pan-India express delivery in 1-2 business days.', 'type' => 'textarea', 'group' => 'legal', 'label' => 'Footer Brand Description'],
             ['key' => 'footer_copyright', 'value' => '© 2026 Orelli Coffee (orellicoffee.com). All rights reserved. Nespresso® is a registered trademark of Société des Produits Nestlé S.A. Orelli is not affiliated with Nestlé.', 'type' => 'textarea', 'group' => 'legal', 'label' => 'Footer Copyright Line'],
         ];
 
         foreach ($settings as $idx => $s) {
-            SiteSetting::query()->updateOrCreate(
-                ['key' => $s['key']],
-                [
+            $existing = SiteSetting::query()->where('key', $s['key'])->first();
+            if ($existing) {
+                $existing->update([
+                    'type' => $s['type'],
+                    'group' => $s['group'],
+                    'label' => $s['label'],
+                    'sort_order' => $idx + 1,
+                ]);
+            } else {
+                SiteSetting::query()->create([
+                    'key' => $s['key'],
                     'value' => $s['value'],
                     'type' => $s['type'],
                     'group' => $s['group'],
                     'label' => $s['label'],
                     'sort_order' => $idx + 1,
-                ]
-            );
+                ]);
+            }
         }
     }
 

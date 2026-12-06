@@ -52,6 +52,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('quiz', [QuizController::class, 'store'])->name('quiz.store');
         Route::put('quiz/{quizQuestion}', [QuizController::class, 'update'])->name('quiz.update');
         Route::delete('quiz/{quizQuestion}', [QuizController::class, 'destroy'])->name('quiz.destroy');
+        Route::patch('quiz/mapping/{blend}', [QuizController::class, 'updateMapping'])->name('quiz.mapping');
 
         Route::get('coupons', [CouponController::class, 'index'])->name('coupons');
         Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');

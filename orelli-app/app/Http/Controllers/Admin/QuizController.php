@@ -19,7 +19,22 @@ class QuizController extends Controller
 
         return Inertia::render('admin/Quiz', [
             'questions' => QuizQuestion::query()->orderBy('sort_order')->orderBy('id')->get(),
-            'blends' => Blend::query()->orderBy('sort_order')->get(['id', 'name', 'quiz_key', 'color']),
+            'blends' => Blend::query()->orderBy('sort_order')->orderBy('id')->get([
+                'id',
+                'name',
+                'slug',
+                'color',
+                'intensity',
+                'roast',
+                'tasting_notes',
+                'tag',
+                'quiz_key',
+                'quiz_badge',
+                'quiz_notes',
+                'quiz_desc',
+                'is_active',
+                'in_stock',
+            ]),
         ]);
     }
 
@@ -42,6 +57,25 @@ class QuizController extends Controller
         $quizQuestion->delete();
 
         return back()->with('success', 'Quiz question deleted.');
+    }
+
+    public function updateMapping(Request $request, Blend $blend): RedirectResponse
+    {
+        $validated = $request->validate([
+            'quiz_key' => ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9_-]*$/i'],
+            'quiz_badge' => ['nullable', 'string', 'max:80'],
+            'quiz_notes' => ['nullable', 'string', 'max:255'],
+            'quiz_desc' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $blend->update([
+            'quiz_key' => ! empty($validated['quiz_key']) ? strtolower(trim($validated['quiz_key'])) : null,
+            'quiz_badge' => $validated['quiz_badge'] ?: null,
+            'quiz_notes' => $validated['quiz_notes'] ?: null,
+            'quiz_desc' => $validated['quiz_desc'] ?: null,
+        ]);
+
+        return back()->with('success', 'Quiz product mapping updated for '.$blend->name.'!');
     }
 
     /**

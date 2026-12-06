@@ -58,7 +58,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Dashboard', href: dashboard() },
-            { title: 'Coffee Blends', href: blendsIndexRoute() },
+            { title: 'Products & Blends', href: blendsIndexRoute() },
         ],
     },
 });
@@ -221,7 +221,7 @@ function deleteBlend(blend: BlendRow): void {
 </script>
 
 <template>
-    <Head title="Coffee Blends" />
+    <Head title="Products & Blends" />
 
     <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
         <div
@@ -229,27 +229,25 @@ function deleteBlend(blend: BlendRow): void {
         >
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">
-                    Coffee Blends Catalog
+                    Products & Coffee Blends
                 </h1>
                 <p class="text-sm text-muted-foreground">
-                    Add, edit, price, upload pack photos, toggle stock status,
-                    and manage serving notes across all storefront variants.
+                    Add new products, set 10-pod pricing, upload photos, toggle
+                    stock, and map products into the Coffee Quiz & Box Builder.
                 </p>
             </div>
             <Button @click="openCreate">
                 <Plus class="mr-2 size-4" />
-                Add New Blend
+                Add New Product
             </Button>
         </div>
 
         <Card>
             <CardHeader>
-                <CardTitle
-                    >Active & Archived Blends ({{ blends.length }})</CardTitle
-                >
+                <CardTitle>Storefront Products ({{ blends.length }})</CardTitle>
                 <CardDescription>
-                    Sorted by Display Order on homepage, quick-view, quiz, and
-                    custom pack builder.
+                    Sorted by Display Order across homepage cards, Box Builder,
+                    and Quiz scoring.
                 </CardDescription>
             </CardHeader>
             <CardContent class="overflow-x-auto">
@@ -259,9 +257,10 @@ function deleteBlend(blend: BlendRow): void {
                     >
                         <tr>
                             <th class="py-3 pr-4">Order</th>
-                            <th class="py-3 pr-4">Blend</th>
+                            <th class="py-3 pr-4">Product</th>
                             <th class="py-3 pr-4">Price</th>
                             <th class="py-3 pr-4">Intensity</th>
+                            <th class="py-3 pr-4">Quiz Key</th>
                             <th class="py-3 pr-4">Stock</th>
                             <th class="py-3 pr-4">Visibility</th>
                             <th class="py-3 text-right">Actions</th>
@@ -303,6 +302,20 @@ function deleteBlend(blend: BlendRow): void {
                             </td>
                             <td class="py-3 pr-4">
                                 {{ blend.intensity }} / 13
+                            </td>
+                            <td class="py-3 pr-4">
+                                <Badge
+                                    v-if="blend.quiz_key"
+                                    variant="outline"
+                                    class="font-mono text-[11px]"
+                                >
+                                    {{ blend.quiz_key }}
+                                </Badge>
+                                <span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                    >Not mapped</span
+                                >
                             </td>
                             <td class="py-3 pr-4">
                                 <Button
@@ -524,17 +537,31 @@ function deleteBlend(blend: BlendRow): void {
                     </div>
 
                     <div class="space-y-1.5">
-                        <Label>Quiz Key (Optional)</Label>
+                        <Label>Quiz Key (Maps product to Quiz)</Label>
                         <Input
                             v-model="form.quiz_key"
-                            placeholder="e.g. torino"
+                            placeholder="e.g. torino (lowercase, no spaces)"
                         />
                     </div>
                     <div class="space-y-1.5">
-                        <Label>Quiz Badge (Optional)</Label>
+                        <Label>Quiz Card Badge (Optional)</Label>
                         <Input
                             v-model="form.quiz_badge"
                             placeholder="Italian Dark Roast"
+                        />
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label>Quiz Tasting Notes (Optional)</Label>
+                        <Input
+                            v-model="form.quiz_notes"
+                            placeholder="Uses main tasting notes if blank"
+                        />
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label>Quiz Result Pitch (Optional)</Label>
+                        <Input
+                            v-model="form.quiz_desc"
+                            placeholder="Uses main description if blank"
                         />
                     </div>
 

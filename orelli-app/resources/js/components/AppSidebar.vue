@@ -7,6 +7,9 @@ import {
     HelpCircle,
     LayoutGrid,
     MessageSquare,
+    PackagePlus,
+    RefreshCw,
+    ShieldCheck,
     ShoppingBag,
     SlidersHorizontal,
     Sparkles,
@@ -45,14 +48,29 @@ const mainNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
     {
-        title: 'Website CMS (A-Z)',
-        href: settings(),
-        icon: SlidersHorizontal,
-    },
-    {
-        title: 'Coffee Blends',
+        title: 'Products / Blends',
         href: blends(),
         icon: Coffee,
+    },
+    {
+        title: 'Bundles Customizer',
+        href: settings({ query: { tab: 'bundles' } }),
+        icon: PackagePlus,
+    },
+    {
+        title: 'Subscribe & Plans',
+        href: settings({ query: { tab: 'subscriptions' } }),
+        icon: RefreshCw,
+    },
+    {
+        title: 'Cart & Policies',
+        href: settings({ query: { tab: 'cart_policies' } }),
+        icon: ShieldCheck,
+    },
+    {
+        title: 'Coffee Quiz & Mapping',
+        href: quiz(),
+        icon: Sparkles,
     },
     {
         title: 'Origins & Map',
@@ -63,11 +81,6 @@ const mainNavItems: NavItem[] = [
         title: 'FAQs',
         href: faqs(),
         icon: HelpCircle,
-    },
-    {
-        title: 'Coffee Quiz',
-        href: quiz(),
-        icon: Sparkles,
     },
     {
         title: 'Coupons',
@@ -83,6 +96,11 @@ const mainNavItems: NavItem[] = [
         title: 'Inquiries & Leads',
         href: inquiries(),
         icon: MessageSquare,
+    },
+    {
+        title: 'Website CMS (A-Z)',
+        href: settings(),
+        icon: SlidersHorizontal,
     },
 ];
 

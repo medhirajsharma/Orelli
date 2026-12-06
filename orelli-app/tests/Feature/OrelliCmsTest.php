@@ -51,6 +51,9 @@ class OrelliCmsTest extends TestCase
                     'hero_title_line' => 'Mumbai Artisanal Espresso,',
                     'free_shipping_threshold' => '799',
                     'subscription_discount_percent' => '15',
+                    'builder_title' => 'Curate Your Coffee Box',
+                    'cart_policy_title' => '7-Day Fresh Roast Policy',
+                    'subscription_once_desc' => 'One-shot dispatch',
                 ],
             ])
             ->assertRedirect();
@@ -59,7 +62,14 @@ class OrelliCmsTest extends TestCase
         $response->assertOk();
         $response->assertSee('Mumbai Artisanal Espresso,');
         $response->assertSee('Add ₹799 for free express shipping');
-        $response->assertSee('Subscribe & Save 15%', false);
+        $response->assertSee('Subscribe & Save 15%');
+        $response->assertSee('Curate Your Coffee Box');
+        $response->assertSee('7-Day Fresh Roast Policy');
+        $response->assertSee('One-shot dispatch');
+
+        $this->actingAs($user)
+            ->get(route('admin.settings', ['tab' => 'bundles']))
+            ->assertOk();
     }
 
     public function test_admin_can_crud_blends_origins_faqs_quiz_and_coupons(): void
@@ -88,7 +98,22 @@ class OrelliCmsTest extends TestCase
             ->assertRedirect();
 
         $this->assertDatabaseHas('blends', ['name' => 'Malabar Monsoon', 'price' => 549]);
-        $this->get(route('home'))->assertSee('Malabar Monsoon');
+        $malabar = Blend::query()->where('name', 'Malabar Monsoon')->firstOrFail();
+
+        // Map newly created product into Coffee Quiz
+        $this->actingAs($user)
+            ->patch(route('admin.quiz.mapping', $malabar), [
+                'quiz_key' => 'malabar',
+                'quiz_badge' => 'Monsoon Heritage',
+                'quiz_notes' => 'Spiced Cedar • Cocoa',
+                'quiz_desc' => 'Bold Indian Malabar monsooned roast.',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('malabar', $malabar->fresh()?->quiz_key);
+        $this->get(route('home'))
+            ->assertSee('Malabar Monsoon')
+            ->assertSee('Monsoon Heritage');
 
         // Origin create
         $this->actingAs($user)

@@ -13,7 +13,7 @@ use Inertia\Response;
 
 class SiteSettingController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         OrelliDataSeeder::ensureSeeded();
 
@@ -21,6 +21,7 @@ class SiteSettingController extends Controller
 
         return Inertia::render('admin/Settings', [
             'settings' => $settings,
+            'initialGroup' => $request->string('tab')->toString() ?: 'brand',
         ]);
     }
 
