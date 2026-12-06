@@ -372,7 +372,7 @@ function saveSettings(): void {
             v-if="activeGroup === 'bundles' || activeGroup === 'subscriptions'"
             class="border-primary/30 bg-primary/5"
         >
-            <CardContent class="space-y-2.5 px-4 py-3">
+            <CardContent class="space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <p
@@ -469,7 +469,7 @@ function saveSettings(): void {
                     saving.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="space-y-3 px-4 pb-4">
+            <CardContent class="space-y-3">
                 <div
                     v-for="row in activeSettings"
                     :key="row.key"

@@ -179,7 +179,7 @@ function removeCoupon(c: CouponRow): void {
         </div>
 
         <Card>
-            <CardContent class="flex flex-wrap items-center gap-2.5 p-3">
+            <CardContent class="flex flex-wrap items-center gap-2.5">
                 <div class="relative min-w-[240px] flex-1">
                     <Search
                         class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
@@ -206,14 +206,14 @@ function removeCoupon(c: CouponRow): void {
         </Card>
 
         <Card>
-            <CardHeader class="px-4 py-3">
+            <CardHeader>
                 <CardTitle class="text-base">Promo Codes</CardTitle>
                 <CardDescription class="text-xs">
                     Customers enter these in the storefront Slide-Out Cart
                     Drawer.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="space-y-3 px-4 pb-4">
+            <CardContent class="space-y-3">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead

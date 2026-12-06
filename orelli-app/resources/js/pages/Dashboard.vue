@@ -117,7 +117,7 @@ function formatDate(iso: string): string {
         </div>
 
         <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <div
                     class="flex items-center justify-between text-xs text-muted-foreground"
                 >
@@ -132,7 +132,7 @@ function formatDate(iso: string): string {
                 </p>
             </Card>
 
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <div
                     class="flex items-center justify-between text-xs text-muted-foreground"
                 >
@@ -150,7 +150,7 @@ function formatDate(iso: string): string {
                 </Link>
             </Card>
 
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <div
                     class="flex items-center justify-between text-xs text-muted-foreground"
                 >
@@ -165,7 +165,7 @@ function formatDate(iso: string): string {
                 </p>
             </Card>
 
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <div
                     class="flex items-center justify-between text-xs text-muted-foreground"
                 >
@@ -183,7 +183,7 @@ function formatDate(iso: string): string {
                 </Link>
             </Card>
 
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <div
                     class="flex items-center justify-between text-xs text-muted-foreground"
                 >

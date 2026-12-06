@@ -300,7 +300,7 @@ function hasSubscription(items: OrderItem[]): boolean {
 
         <!-- KPI Summary Row -->
         <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     Matching Orders
                 </p>
@@ -311,7 +311,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                     of {{ stats.total_orders.toLocaleString('en-IN') }} total
                 </p>
             </Card>
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     Matching Revenue
                 </p>
@@ -322,7 +322,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                     Avg {{ formatInr(stats.avg_order_value) }} / order
                 </p>
             </Card>
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     Paid Orders
                 </p>
@@ -335,7 +335,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                     Online / Razorpay
                 </p>
             </Card>
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     To Dispatch
                 </p>
@@ -348,7 +348,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                     Processing (1-2d)
                 </p>
             </Card>
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     Delivered
                 </p>
@@ -361,7 +361,7 @@ function hasSubscription(items: OrderItem[]): boolean {
 
         <!-- Filters Toolbar -->
         <Card>
-            <CardContent class="space-y-2.5 p-3">
+            <CardContent class="space-y-2.5">
                 <div class="grid gap-3 md:grid-cols-12">
                     <div class="relative md:col-span-4">
                         <Search
@@ -489,7 +489,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                     Click Invoice to print/download GST invoice.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="space-y-3 px-4 pb-4">
+            <CardContent class="space-y-3">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead

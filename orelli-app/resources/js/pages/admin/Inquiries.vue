@@ -258,7 +258,7 @@ function openDetails(inq: InquiryRow): void {
         <!-- Search & Filters -->
         <Card>
             <CardContent
-                class="flex flex-wrap items-center justify-between gap-2.5 p-3"
+                class="flex flex-wrap items-center justify-between gap-2.5"
             >
                 <div class="flex flex-1 flex-wrap items-center gap-3">
                     <div class="relative min-w-[240px] flex-1">

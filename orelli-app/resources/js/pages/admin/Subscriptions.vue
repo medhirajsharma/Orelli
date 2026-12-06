@@ -328,7 +328,7 @@ function dueBadgeClass(sub: SubRow): string {
         <!-- KPI Strip -->
         <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             <Card
-                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
+                class="cursor-pointer gap-0.5 px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('due_today')"
             >
                 <p class="text-[11px] font-medium text-muted-foreground">
@@ -340,7 +340,7 @@ function dueBadgeClass(sub: SubRow): string {
                 <p class="text-[10px] text-muted-foreground">Pack &amp; ship</p>
             </Card>
             <Card
-                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
+                class="cursor-pointer gap-0.5 px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('next_7_days')"
             >
                 <p class="text-[11px] font-medium text-muted-foreground">
@@ -354,7 +354,7 @@ function dueBadgeClass(sub: SubRow): string {
                 <p class="text-[10px] text-muted-foreground">7-day forecast</p>
             </Card>
             <Card
-                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
+                class="cursor-pointer gap-0.5 px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('all')"
             >
                 <p class="text-[11px] font-medium text-muted-foreground">
@@ -370,7 +370,7 @@ function dueBadgeClass(sub: SubRow): string {
                 </p>
             </Card>
             <Card
-                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
+                class="cursor-pointer gap-0.5 px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('paused')"
             >
                 <p class="text-[11px] font-medium text-muted-foreground">
@@ -382,7 +382,7 @@ function dueBadgeClass(sub: SubRow): string {
                 <p class="text-[10px] text-muted-foreground">On hold</p>
             </Card>
             <Card
-                class="cursor-pointer px-3.5 py-2.5 transition hover:border-primary"
+                class="cursor-pointer gap-0.5 px-3.5 py-2.5 transition hover:border-primary"
                 @click="setQueue('cancelled')"
             >
                 <p class="text-[11px] font-medium text-muted-foreground">
@@ -453,7 +453,7 @@ function dueBadgeClass(sub: SubRow): string {
 
         <!-- Filter Toolbar -->
         <Card>
-            <CardContent class="space-y-2.5 p-3">
+            <CardContent class="space-y-2.5">
                 <div class="grid gap-3 md:grid-cols-12">
                     <div class="relative md:col-span-4">
                         <Search

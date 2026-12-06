@@ -215,7 +215,7 @@ function removeFaq(faq: FaqRow): void {
         </div>
 
         <Card>
-            <CardContent class="flex flex-wrap items-center gap-2.5 p-3">
+            <CardContent class="flex flex-wrap items-center gap-2.5">
                 <div class="relative min-w-[240px] flex-1">
                     <Search
                         class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"

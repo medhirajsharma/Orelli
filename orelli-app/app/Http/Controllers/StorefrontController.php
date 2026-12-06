@@ -15,6 +15,7 @@ use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -284,9 +285,42 @@ class StorefrontController extends Controller
         $freeShipMin = (int) ($settings['free_shipping_threshold'] ?? 899);
         $stdShipFee = (int) ($settings['standard_shipping_fee'] ?? 139);
 
+        $subEnabled = array_key_exists('subscription_enabled', $settings) ? (bool) $settings['subscription_enabled'] : true;
+        $subSinglePct = (int) ($settings['subscription_discount_percent'] ?? 10);
+        $subGroupPct = (int) ($settings['subscription_group_discount_percent'] ?? $subSinglePct);
+        $subBuilderPct = (int) ($settings['subscription_builder_discount_percent'] ?? $subSinglePct);
+        $packOptions = is_array($settings['pack_options_json'] ?? null) ? $settings['pack_options_json'] : [
+            ['n' => 10, 'm' => 1.0],
+            ['n' => 30, 'm' => 2.7],
+            ['n' => 55, 'm' => 4.5],
+        ];
+        $builderSizes = is_array($settings['builder_sizes_json'] ?? null) ? $settings['builder_sizes_json'] : [
+            ['n' => 20, 'd' => 0.05],
+            ['n' => 30, 'd' => 0.10],
+            ['n' => 50, 'd' => 0.15],
+        ];
+        $blendsByName = Blend::query()->get()->keyBy(fn (Blend $b): string => mb_strtolower(trim($b->name)));
+
         $subtotal = 0;
-        foreach ($validated['items'] as $it) {
-            $subtotal += ((int) $it['price']) * ((int) $it['qty']);
+        foreach ($validated['items'] as $idx => $it) {
+            $authPrice = $this->resolveAuthoritativeItemPrice(
+                $it,
+                $blendsByName,
+                $packOptions,
+                $builderSizes,
+                $subEnabled,
+                $subSinglePct,
+                $subGroupPct,
+                $subBuilderPct,
+            );
+            if ($authPrice === null || $authPrice < 1) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Invalid cart item or pricing mismatch detected for "'.$it['title'].'". Please refresh your cart.',
+                ], 422);
+            }
+            $validated['items'][$idx]['price'] = $authPrice;
+            $subtotal += $authPrice * ((int) $it['qty']);
         }
 
         $discountAmount = 0;
@@ -559,6 +593,112 @@ class StorefrontController extends Controller
             'ok' => true,
             'orders' => $orders,
         ]);
+    }
+
+    /**
+     * Recompute the authoritative INR unit price of a cart item from database
+     * catalog & settings so client-tampered prices are always ignored.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  Collection<string, Blend>  $blendsByName
+     * @param  array<int, array<string, mixed>>  $packOptions
+     * @param  array<int, array<string, mixed>>  $builderSizes
+     */
+    private function resolveAuthoritativeItemPrice(
+        array $item,
+        Collection $blendsByName,
+        array $packOptions,
+        array $builderSizes,
+        bool $subEnabled,
+        int $subSinglePct,
+        int $subGroupPct,
+        int $subBuilderPct,
+    ): ?int {
+        $title = trim((string) ($item['title'] ?? ''));
+        $variant = trim((string) ($item['variant'] ?? ''));
+        $isSub = ! empty($item['isSub']) && $subEnabled;
+
+        // 1. Custom Capsule Pack: "Custom 30-Capsule Pack"
+        if (preg_match('/^Custom\s+(\d+)-Capsule\s+Pack$/i', $title, $m)) {
+            $targetPods = (int) $m[1];
+            $matchedSize = null;
+            foreach ($builderSizes as $sz) {
+                if ((int) ($sz['n'] ?? 0) === $targetPods) {
+                    $matchedSize = $sz;
+                    break;
+                }
+            }
+            if (! $matchedSize) {
+                return null;
+            }
+
+            // Breakdown appears before the first "(" e.g. "10× Torino Cacao, 20× Nordic Biscotti (One-time)"
+            $breakdownStr = preg_replace('/\s*\([^)]*\)\s*$/', '', $variant) ?? $variant;
+            $parts = array_filter(array_map('trim', explode(',', $breakdownStr)));
+            if ($parts === []) {
+                return null;
+            }
+
+            $sumPods = 0;
+            $subtotal = 0.0;
+            foreach ($parts as $part) {
+                if (! preg_match('/^(\d+)\s*[×xX]\s*(.+)$/u', $part, $pm)) {
+                    return null;
+                }
+                $podQty = (int) $pm[1];
+                $blendName = mb_strtolower(trim($pm[2]));
+                $blend = $blendsByName->get($blendName);
+                if (! $blend || $podQty <= 0) {
+                    return null;
+                }
+                $sumPods += $podQty;
+                $subtotal += $podQty * ($blend->price / 10);
+            }
+
+            if ($sumPods !== $targetPods) {
+                return null;
+            }
+
+            $packDiscount = (int) round($subtotal * (float) ($matchedSize['d'] ?? 0));
+            $packPrice = (int) round($subtotal) - $packDiscount;
+
+            if ($isSub) {
+                return max(1, $packPrice - (int) round($packPrice * ($subBuilderPct / 100)));
+            }
+
+            return max(1, $packPrice);
+        }
+
+        // 2. Signature Blend Pack: title matches a Blend name, variant starts with "<N> pods"
+        $blend = $blendsByName->get(mb_strtolower($title));
+        if (! $blend) {
+            return null;
+        }
+
+        $pods = 10;
+        if (preg_match('/^(\d+)\s+pods/i', $variant, $vm)) {
+            $pods = (int) $vm[1];
+        }
+
+        $matchedPack = null;
+        foreach ($packOptions as $pk) {
+            if ((int) ($pk['n'] ?? 0) === $pods) {
+                $matchedPack = $pk;
+                break;
+            }
+        }
+        if (! $matchedPack) {
+            return null;
+        }
+
+        $basePrice = $blend->price * (float) ($matchedPack['m'] ?? 1.0);
+        if ($isSub) {
+            $subPct = $pods > 10 ? $subGroupPct : $subSinglePct;
+
+            return max(1, (int) round($basePrice * (1 - ($subPct / 100))));
+        }
+
+        return max(1, (int) round($basePrice));
     }
 
     /**

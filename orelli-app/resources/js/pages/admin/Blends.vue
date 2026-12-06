@@ -337,7 +337,7 @@ function deleteBlend(blend: BlendRow): void {
         </div>
 
         <div class="grid gap-2.5 sm:grid-cols-4">
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     Total Products
                 </p>
@@ -345,7 +345,7 @@ function deleteBlend(blend: BlendRow): void {
                     {{ stats.total }}
                 </p>
             </Card>
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     Visible on Site
                 </p>
@@ -353,7 +353,7 @@ function deleteBlend(blend: BlendRow): void {
                     {{ stats.active }}
                 </p>
             </Card>
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     In Stock
                 </p>
@@ -363,7 +363,7 @@ function deleteBlend(blend: BlendRow): void {
                     {{ stats.in_stock }}
                 </p>
             </Card>
-            <Card class="px-3.5 py-2.5">
+            <Card class="gap-0.5 px-3.5 py-2.5">
                 <p class="text-[11px] font-medium text-muted-foreground">
                     Sold Out
                 </p>
@@ -374,7 +374,7 @@ function deleteBlend(blend: BlendRow): void {
         </div>
 
         <Card>
-            <CardContent class="grid gap-2.5 p-3 md:grid-cols-12">
+            <CardContent class="grid gap-2.5 md:grid-cols-12">
                 <div class="relative md:col-span-4">
                     <Search
                         class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"

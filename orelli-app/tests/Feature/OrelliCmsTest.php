@@ -723,4 +723,35 @@ class OrelliCmsTest extends TestCase
 
         $this->assertSame('Paused', $sub->fresh()?->status);
     }
+
+    public function test_checkout_ignores_tampered_client_prices_and_recomputes_from_db(): void
+    {
+        $this->seed(OrelliDataSeeder::class);
+        \App\Models\SiteSetting::updateOrCreate(['key' => 'checkout_enable_cod'], ['value' => '1']);
+
+        $res = $this->postJson(route('storefront.orders'), [
+            'customer_name' => 'Tamper Tester',
+            'customer_phone' => '9876543210',
+            'customer_email' => 'tamper@orelli.test',
+            'shipping_address' => '123 Espresso Lane',
+            'city' => 'Mumbai',
+            'pincode' => '400001',
+            'payment_method' => 'COD',
+            'items' => [
+                [
+                    'title' => 'Torino Cacao',
+                    'variant' => '10 pods (10/13 Intensity) (One-time)',
+                    'price' => 1, // Tampered client price!
+                    'qty' => 2,
+                    'isSub' => false,
+                ],
+            ],
+        ]);
+
+        $res->assertOk();
+        // Torino Cacao is ₹499 × 2 = ₹998 (>= ₹899 free shipping threshold => ₹0 shipping)
+        $order = Order::query()->where('order_number', $res->json('order_number'))->firstOrFail();
+        $this->assertSame(998, $order->total_amount);
+        $this->assertSame(499, $order->items_json[0]['price']);
+    }
 }
