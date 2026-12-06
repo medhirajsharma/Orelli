@@ -2741,6 +2741,13 @@ body {
       state.cart.push(item);
     }
     saveCart();
+    var cartBtn = $('cartBtn');
+    if (cartBtn) {
+      cartBtn.classList.add('ring-2', 'ring-accent', 'scale-105');
+      setTimeout(function() {
+        cartBtn.classList.remove('ring-2', 'ring-accent', 'scale-105');
+      }, 500);
+    }
   }
   window.addItemToCart = addItemToCart;
 
@@ -2843,6 +2850,13 @@ body {
       $('freeShipText').textContent = 'Add ' + inr(shipRemain) + ' more for FREE Express Shipping (1-2 Days)';
     } else {
       $('freeShipText').textContent = '🎉 FREE Pan-India Express Shipping (1-2 Days) Unlocked!';
+    }
+
+    if (typeof window.syncHomeCardsWithCart === 'function') {
+      window.syncHomeCardsWithCart();
+    }
+    if ($('productView') && !$('productView').classList.contains('hidden') && typeof renderProductView === 'function') {
+      renderProductView();
     }
   }
 
@@ -3164,54 +3178,139 @@ body {
     window.updateHomeCardPrice(variantKey, bIdx);
   };
 
-  window.updateHomeCardPrice = function(variantKey, bIdx) {
-    // Backwards compatibility if called with (bIdx)
-    if (bIdx === undefined && typeof variantKey === 'number') {
-      bIdx = variantKey;
-      variantKey = 'v1';
-    }
-    if (!homeCardState[variantKey]) return;
-    var st = homeCardState[variantKey][bIdx];
-    if (!st) return;
+  function getHomeCardItemId(b, pk, isSub) {
+    return 'blend-' + b.id + '-' + pk.n + (isSub ? '-sub' : '');
+  }
 
-    var subCheckbox = $('homeSub-' + variantKey + '-' + bIdx) || $('homeSub-' + bIdx);
-    var isSub = subCheckbox ? subCheckbox.checked : false;
-    st.sub = isSub;
+  function getCartQtyForItemId(itemId) {
+    return state.cart.reduce(function(sum, it) {
+      return it.id === itemId ? sum + (it.qty || 0) : sum;
+    }, 0);
+  }
 
+  function getCartQtyForBlend(bId) {
+    var prefix = 'blend-' + bId + '-';
+    return state.cart.reduce(function(sum, it) {
+      return (typeof it.id === 'string' && it.id.indexOf(prefix) === 0) ? sum + (it.qty || 0) : sum;
+    }, 0);
+  }
+
+  function getCartQtyForBlendPack(bId, packPods) {
+    var baseId = 'blend-' + bId + '-' + packPods;
+    return state.cart.reduce(function(sum, it) {
+      return (it.id === baseId || it.id === baseId + '-sub') ? sum + (it.qty || 0) : sum;
+    }, 0);
+  }
+
+  function renderHomeCardFooter(variantKey, bIdx) {
     var b = BLENDS[bIdx];
     if (!b) return;
+    if (!homeCardState[variantKey]) {
+      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false }; });
+    }
+    var st = homeCardState[variantKey][bIdx] || { pk: 0, sub: false };
+    var subCheckbox = $('homeSub-' + variantKey + '-' + bIdx);
+    var isSub = subCheckbox ? subCheckbox.checked : !!st.sub;
+    st.sub = isSub;
+
     var pk = PACKS[st.pk] || PACKS[0];
     var basePrice = b.p * pk.m;
     var finalPrice = isSub ? Math.round(basePrice * (1 - ORELLI_CONFIG.subDiscountRate)) : basePrice;
+    var itemId = getHomeCardItemId(b, pk, isSub);
+    var variantQty = getCartQtyForItemId(itemId);
+    var blendTotalQty = getCartQtyForBlend(b.id);
 
-    var priceEl = $('homePrice-' + variantKey + '-' + bIdx) || $('homePrice-' + bIdx);
+    var cardEl = $('homeCard-' + variantKey + '-' + bIdx);
+    if (cardEl) {
+      if (blendTotalQty > 0) {
+        cardEl.classList.add('border-brand', 'ring-2', 'ring-brand/20', 'bg-surface', 'shadow-md');
+        cardEl.classList.remove('border-line', 'bg-surface/70');
+      } else {
+        cardEl.classList.remove('border-brand', 'ring-2', 'ring-brand/20', 'bg-surface', 'shadow-md');
+        cardEl.classList.add('border-line', 'bg-surface/70');
+      }
+    }
+
+    var badgeEl = $('homeInCartBadge-' + variantKey + '-' + bIdx);
+    if (badgeEl) {
+      if (blendTotalQty > 0) {
+        badgeEl.textContent = '✓ ' + blendTotalQty + ' in cart';
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+      }
+    }
+
+    var packContainer = $('homePacks-' + variantKey + '-' + bIdx);
+    if (packContainer) {
+      packContainer.querySelectorAll('button').forEach(function(btn, pkIdx) {
+        var pObj = PACKS[pkIdx];
+        if (!pObj) return;
+        var pkQty = getCartQtyForBlendPack(b.id, pObj.n);
+        var isSelected = (pkIdx === st.pk);
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        btn.className = isSelected
+          ? 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition bg-brand text-brandink shadow-xs'
+          : 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition text-mute hover:text-ink';
+        btn.innerHTML = pObj.n + ' pods' + (pkQty > 0 ? ' <span class="inline-block w-1.5 h-1.5 rounded-full ' + (isSelected ? 'bg-accent' : 'bg-emerald-600') + ' align-middle ml-0.5" title="' + pkQty + ' in cart"></span>' : '');
+      });
+    }
+
+    var ctaWrap = $('homeCtaWrap-' + variantKey + '-' + bIdx);
+    if (ctaWrap && b.s) {
+      var priceHtml = isSub
+        ? '<span class="line-through opacity-65 text-[10px] mr-1 font-medium">' + inr(basePrice) + '</span>' + inr(finalPrice)
+        : inr(finalPrice);
+
+      if (variantQty > 0) {
+        ctaWrap.innerHTML =
+          '<div class="w-full rounded-xl border-2 border-brand bg-brand/10 p-1 flex items-center justify-between gap-1.5 shadow-sm">' +
+            '<button type="button" onclick="window.updateCartQty(\'' + itemId + '\', -1)" class="w-8 h-8 rounded-lg bg-surface border border-line text-ink hover:border-brand hover:text-brand font-extrabold text-sm flex items-center justify-center transition shrink-0" aria-label="Decrease quantity">−</button>' +
+            '<button type="button" onclick="window.openCart()" class="flex-1 min-w-0 text-center px-1 py-0.5 rounded-lg hover:bg-surface/60 transition" title="Open Cart">' +
+              '<span class="block text-[11px] font-extrabold text-brand leading-tight truncate">✓ ' + variantQty + ' in cart</span>' +
+              '<span id="homePrice-' + variantKey + '-' + bIdx + '" class="block text-[10px] font-bold text-ink/80 leading-tight whitespace-nowrap">' + priceHtml + '</span>' +
+            '</button>' +
+            '<button type="button" onclick="window.updateCartQty(\'' + itemId + '\', 1)" class="w-8 h-8 rounded-lg bg-brand text-brandink hover:opacity-90 font-extrabold text-sm flex items-center justify-center transition shrink-0 shadow-xs" aria-label="Increase quantity">+</button>' +
+          '</div>';
+      } else {
+        ctaWrap.innerHTML =
+          '<button type="button" onclick="window.addHomeCardToCart(\'' + variantKey + '\', ' + bIdx + ')" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">' +
+            '<span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>' +
+            '<span id="homePrice-' + variantKey + '-' + bIdx + '" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">' + priceHtml + '</span>' +
+          '</button>';
+      }
+    }
+
     var perEl = $('homePer-' + variantKey + '-' + bIdx) || $('homePer-' + bIdx);
-
-    if (priceEl) {
-      if (isSub) {
-        if (variantKey === 'v3') {
-          priceEl.innerHTML = '<span class="line-through opacity-65 text-[10px] mr-1 font-medium">' + inr(basePrice) + '</span>' + inr(finalPrice);
-        } else {
-          priceEl.innerHTML = '<span class="line-through text-mute text-xs mr-1 font-normal">' + inr(basePrice) + '</span>' + inr(finalPrice) + ' <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs whitespace-nowrap">Save ' + ORELLI_CONFIG.subDiscountPct + '%</span>';
-        }
-      } else {
-        priceEl.textContent = inr(finalPrice);
-      }
-    }
     if (perEl) {
-      if (variantKey === 'v3') {
-        perEl.textContent = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • Save ' + ORELLI_CONFIG.subDiscountPct + '% (Monthly)' : ' • 1-2 day express');
+      var perText = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • Save ' + ORELLI_CONFIG.subDiscountPct + '% (Monthly)' : ' • 1-2 day express');
+      if (variantQty > 0) {
+        perEl.innerHTML = '<span class="text-brand font-bold">' + perText + '</span> • <button type="button" onclick="window.openCart()" class="underline font-bold text-brand hover:opacity-80">View Cart →</button>';
       } else {
-        perEl.textContent = inr(Math.round(finalPrice / pk.n)) + ' / pod' + (isSub ? ' • Subscribed (' + ORELLI_CONFIG.subDiscountPct + '% Off)' : '');
+        perEl.textContent = perText;
       }
     }
+  }
+
+  window.syncHomeCardsWithCart = function() {
+    BLENDS.forEach(function(_, idx) {
+      renderHomeCardFooter('v3', idx);
+    });
+  };
+
+  window.updateHomeCardPrice = function(variantKey, bIdx) {
+    if (bIdx === undefined && typeof variantKey === 'number') {
+      bIdx = variantKey;
+      variantKey = 'v3';
+    }
+    renderHomeCardFooter(variantKey || 'v3', bIdx);
   };
 
   window.addHomeCardToCart = function(variantKey, bIdx) {
     // Backwards compatibility if called with (bIdx)
     if (bIdx === undefined && typeof variantKey === 'number') {
       bIdx = variantKey;
-      variantKey = 'v1';
+      variantKey = 'v3';
     }
     if (!homeCardState[variantKey]) {
       homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false }; });
@@ -3224,7 +3323,7 @@ body {
     var finalPrice = st.sub ? Math.round(basePrice * (1 - ORELLI_CONFIG.subDiscountRate)) : basePrice;
 
     var item = {
-      id: 'blend-' + b.id + '-' + pk.n + (st.sub ? '-sub' : ''),
+      id: getHomeCardItemId(b, pk, st.sub),
       title: b.n,
       variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (st.sub ? ' (Monthly Sub • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
       price: finalPrice,
@@ -3235,9 +3334,6 @@ body {
 
     addItemToCart(item);
     showToast('✓ ' + b.n + ' (' + pk.n + ' pods) added to cart');
-    if (window.openCart) {
-      window.openCart();
-    }
   };
 
   // -------------------------------------------------------------
@@ -3259,7 +3355,7 @@ body {
       var shortRoast = b.r.replace(' Roast', '').replace('Medium-Light', 'Med-Light').replace('Light-Medium', 'Light-Med');
 
       return `
-        <article class="w-[80vw] max-w-[285px] sm:w-auto shrink-0 snap-start rounded-3xl border border-line bg-surface/70 hover:bg-surface p-3.5 flex flex-col justify-between shadow-sm hover:shadow-xl hover:border-brand transition-all duration-300 group">
+        <article id="homeCard-v3-${idx}" class="w-[80vw] max-w-[285px] sm:w-auto shrink-0 snap-start rounded-3xl border border-line bg-surface/70 hover:bg-surface p-3.5 flex flex-col justify-between shadow-sm hover:shadow-xl hover:border-brand transition-all duration-300 group">
           <div>
             <div class="aspect-square rounded-2xl bg-bg relative overflow-hidden cursor-pointer shrink-0" onclick="window.selectBlendAndGo(${idx})">
               <div class="${b.bgClass} w-full h-full rounded-2xl transition-transform duration-500 group-hover:scale-108" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
@@ -3271,6 +3367,7 @@ body {
                   <span class="w-2 h-2 rounded-full bg-green-600"></span>
                 </span>
               </div>
+              <span id="homeInCartBadge-v3-${idx}" class="hidden absolute top-2.5 right-2.5 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-md"></span>
             </div>
 
             <div class="mt-2.5">
@@ -3330,20 +3427,22 @@ body {
             </label>` : ''}
           </div>
 
-          <!-- Integrated Luxury Buy CTA Button -->
+          <!-- Integrated Luxury Buy CTA Button / Cart Stepper -->
           <div class="mt-2.5 pt-2.5 border-t border-line shrink-0">
-            ${b.s ? `
-              <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">
-                <span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>
-                <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">
-                  ${inr(b.p)}
-                </span>
-              </button>
-            ` : `
-              <button type="button" onclick="window.notifySoldOut('${b.n}')" class="w-full bg-mute text-white py-2.5 rounded-xl text-xs font-bold">
-                Sold Out • Notify Me
-              </button>
-            `}
+            <div id="homeCtaWrap-v3-${idx}">
+              ${b.s ? `
+                <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">
+                  <span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>
+                  <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">
+                    ${inr(b.p)}
+                  </span>
+                </button>
+              ` : `
+                <button type="button" onclick="window.notifySoldOut('${b.n}')" class="w-full bg-mute text-white py-2.5 rounded-xl text-xs font-bold">
+                  Sold Out • Notify Me
+                </button>
+              `}
+            </div>
             <span id="homePer-v3-${idx}" class="block text-center text-[10px] text-mute mt-1 font-medium">
               ${inr(b.p / 10)} / pod • 1-2 day express
             </span>
@@ -3351,6 +3450,8 @@ body {
         </article>
       `;
     }).join('');
+
+    window.syncHomeCardsWithCart();
   }
 
   // Alias for backward compatibility
@@ -3476,9 +3577,20 @@ body {
     $('pQty').textContent = state.product.q;
 
     var cta = $('pCta');
+    var pdpItemId = getHomeCardItemId(b, pk, state.product.buy === 'sub');
+    var inCartQty = getCartQtyForItemId(pdpItemId);
     if (b.s) {
-      cta.textContent = 'Add to Cart (' + inr(totalPrice) + ')';
+      cta.textContent = inCartQty > 0
+        ? '✓ In Cart (' + inCartQty + ') • Add ' + state.product.q + ' More (' + inr(totalPrice) + ')'
+        : 'Add to Cart (' + inr(totalPrice) + ')';
       cta.className = 'flex-1 bg-brand text-brandink font-bold rounded-full py-3.5 text-sm shadow hover:opacity-95 transition';
+      if ($('pMsg')) {
+        if (inCartQty > 0) {
+          $('pMsg').innerHTML = '✓ <strong>' + inCartQty + '</strong> in your cart • <button type="button" onclick="window.openCart()" class="underline font-bold">View Cart →</button>';
+        } else {
+          $('pMsg').textContent = '';
+        }
+      }
     } else {
       cta.textContent = 'Notify Me When in Stock';
       cta.className = 'flex-1 bg-accent text-ink font-bold rounded-full py-3.5 text-sm shadow hover:opacity-95 transition';
