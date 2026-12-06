@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 
-const rawName = String(usePage().props.name || '');
+const page = usePage();
+const rawName = String(page.props.name || '');
 const name = rawName && rawName !== 'Laravel' ? rawName : 'Orelli Coffee';
+const logoUrl = String(
+    (page.props as { brandLogo?: string | null }).brandLogo || '',
+);
 </script>
 
 <template>
+    <img
+        v-if="logoUrl"
+        :src="logoUrl"
+        :alt="name"
+        class="size-8 rounded-full border border-[#D4AF37] bg-[#154734] object-contain p-0.5"
+    />
     <div
+        v-else
         class="flex aspect-square size-8 items-center justify-center rounded-full border border-[#D4AF37] bg-[#154734] text-sm font-bold text-[#F5F2EC]"
     >
         O

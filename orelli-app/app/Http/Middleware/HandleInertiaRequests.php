@@ -38,6 +38,10 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'brandLogo' => fn (): ?string => \App\Models\SiteSetting::query()
+                ->whereIn('key', ['site_logo_light_url', 'site_logo_dark_url'])
+                ->pluck('value', 'key')
+                ->pipe(fn ($m) => ($m->get('site_logo_light_url') ?: $m->get('site_logo_dark_url')) ?: null),
             'auth' => [
                 'user' => $request->user(),
             ],
