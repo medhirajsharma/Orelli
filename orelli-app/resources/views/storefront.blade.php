@@ -1796,9 +1796,9 @@ body {
 
     <!-- TAB 1: ORDERS & TRACKING -->
     <section id="accPanel-orders" class="space-y-4">
-      <div class="rounded-2xl border border-line bg-surface p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <input type="text" id="accOrderSearch" oninput="window.renderAccountView()" placeholder="Search by Order # (e.g. ORL-4224), blend name, or city..." class="flex-1 rounded-xl border border-line bg-bg px-3.5 py-2 text-xs focus:outline-none focus:border-brand">
-        <select id="accOrderStatusFilter" onchange="window.renderAccountView()" class="rounded-xl border border-line bg-bg px-3 py-2 text-xs font-bold text-ink">
+      <div id="accOrderFilterBar" class="rounded-2xl border border-line bg-surface p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <input type="text" id="accOrderSearch" oninput="window.accOrderPage=1; window.renderAccountView();" placeholder="Search by Order # (e.g. ORL-4224), blend name, or city..." class="flex-1 rounded-xl border border-line bg-bg px-3.5 py-2 text-xs focus:outline-none focus:border-brand">
+        <select id="accOrderStatusFilter" onchange="window.accOrderPage=1; window.renderAccountView();" class="rounded-xl border border-line bg-bg px-3 py-2 text-xs font-bold text-ink">
           <option value="all">All Order Statuses</option>
           <option value="Processing (Express 1-2 Days)">Processing</option>
           <option value="Dispatched">Dispatched</option>
@@ -1807,8 +1807,11 @@ body {
           <option value="Cancelled">Cancelled</option>
         </select>
       </div>
-      <div id="accOrdersRichList" class="space-y-4">
-        <!-- Populated by JS -->
+      <div id="accOrdersRichList">
+        <!-- Populated by JS (List by default; click row for full detail) -->
+      </div>
+      <div id="accOrderDetailBox" class="hidden">
+        <!-- Populated by JS when an order is clicked -->
       </div>
     </section>
 
@@ -2811,6 +2814,10 @@ body {
 
   window.switchAccountTab = function(tabName) {
     currentAccTab = tabName || 'orders';
+    if (currentAccTab === 'orders' && selectedAccountOrderId) {
+      selectedAccountOrderId = null;
+      renderAccountView();
+    }
     ['orders', 'subs', 'addresses', 'profile'].forEach(function(k) {
       var panel = $('accPanel-' + k);
       if (panel) panel.classList.toggle('hidden', k !== currentAccTab);
@@ -2897,9 +2904,41 @@ body {
   }
   window.renderAccountView = renderAccountView;
 
+  var selectedAccountOrderId = null;
+  window.accOrderPage = 1;
+
+  window.openAccountOrderDetail = function(orderId) {
+    selectedAccountOrderId = orderId;
+    renderAccountView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  window.closeAccountOrderDetail = function() {
+    selectedAccountOrderId = null;
+    renderAccountView();
+  };
+
   function renderAccountOrders(orders) {
     var list = $('accOrdersRichList');
-    if (!list) return;
+    var detailBox = $('accOrderDetailBox');
+    var filterBar = $('accOrderFilterBar');
+    if (!list || !detailBox) return;
+
+    if (selectedAccountOrderId) {
+      var selectedOrd = orders.find(function(o) { return o.id === selectedAccountOrderId; });
+      if (selectedOrd) {
+        if (filterBar) filterBar.classList.add('hidden');
+        list.classList.add('hidden');
+        detailBox.classList.remove('hidden');
+        detailBox.innerHTML = buildSingleOrderDetailHtml(selectedOrd);
+        return;
+      }
+      selectedAccountOrderId = null;
+    }
+
+    if (filterBar) filterBar.classList.remove('hidden');
+    list.classList.remove('hidden');
+    detailBox.classList.add('hidden');
 
     var search = (($('accOrderSearch') && $('accOrderSearch').value) || '').trim().toLowerCase();
     var statusFlt = ($('accOrderStatusFilter') && $('accOrderStatusFilter').value) || 'all';
@@ -2914,43 +2953,124 @@ body {
     });
 
     if (filtered.length === 0) {
-      list.innerHTML = '<div class="rounded-3xl border border-line bg-surface p-10 text-center text-sm text-mute"><p class="font-bold text-ink text-base">No matching orders found</p><p class="text-xs mt-1">Once you place an order, full item breakdowns, tracking progress, and printable invoices appear here.</p><a href="#series" class="inline-block mt-4 bg-brand text-brandink px-5 py-2.5 rounded-full text-xs font-bold">Explore Capsules →</a></div>';
+      list.innerHTML = '<div class="rounded-3xl border border-line bg-surface p-10 text-center text-sm text-mute"><p class="font-bold text-ink text-base">No matching orders found</p><p class="text-xs mt-1">Once you place an order, your order history and printable invoices appear here.</p><a href="#series" class="inline-block mt-4 bg-brand text-brandink px-5 py-2.5 rounded-full text-xs font-bold">Explore Capsules →</a></div>';
       return;
     }
 
-    list.innerHTML = filtered.map(function(ord) {
-      var ordItems = Array.isArray(ord.items_json) && ord.items_json.length > 0
-        ? ord.items_json
-        : [{ title: ord.items || 'Coffee Order', variant: '', qty: 1, price: ord.total_amount || 0 }];
+    var pageSize = 10;
+    var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    var curPage = Math.min(Math.max(1, window.accOrderPage || 1), totalPages);
+    window.accOrderPage = curPage;
+    var paged = filtered.slice((curPage - 1) * pageSize, curPage * pageSize);
 
-      var itemsRowsHtml = ordItems.map(function(it) {
-        var qty = Number(it.qty || 1);
-        var price = Number(it.price || 0);
-        return '<div class="py-2.5 flex items-center justify-between gap-3 text-xs">' +
-          '<div class="flex items-center gap-2.5 min-w-0">' +
-            '<span class="w-3 h-3 rounded-full shrink-0 border border-black/10" style="background:' + escHtml(it.color || '#154734') + '"></span>' +
-            '<div class="min-w-0">' +
-              '<p class="font-bold text-ink truncate">' + escHtml(it.title) + (it.isSub ? ' <span class="ml-1 bg-accent/25 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Subscribed</span>' : '') + '</p>' +
-              (it.variant ? '<p class="text-[11px] text-mute truncate">' + escHtml(it.variant) + '</p>' : '') +
-            '</div>' +
-          '</div>' +
-          '<div class="text-right shrink-0">' +
-            '<p class="font-bold text-ink">' + (price > 0 ? inr(price * qty) : escHtml(ord.total)) + '</p>' +
-            '<p class="text-[10px] text-mute">Qty ' + qty + (price > 0 ? ' × ' + inr(price) : '') + '</p>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-
+    var rowsHtml = paged.map(function(ord) {
+      var ordItems = Array.isArray(ord.items_json) ? ord.items_json : [];
+      var hasSub = ordItems.some(function(it) { return !!it.isSub; });
       var invoiceHref = ord.invoice_url || (ORELLI_CONFIG.endpoints.orderInvoiceBase + '/' + encodeURIComponent(ord.id) + '/invoice');
-      var canCancel = ord.can_cancel !== undefined ? !!ord.can_cancel : (ord.status === 'Processing (Express 1-2 Days)');
-      var ordHasSub = ordItems.some(function(it) { return !!it.isSub; });
-      var helpWaUrl = 'https://wa.me/' + ORELLI_CONFIG.whatsappNumber + '?text=' + encodeURIComponent('Hi Orelli Support, I need help with Order #' + ord.id);
+      var stBadgeCls = ord.status === 'Delivered'
+        ? 'bg-emerald-600 text-white'
+        : (ord.status === 'Cancelled' ? 'bg-brandred/15 text-brandred' : 'bg-brand/10 text-brand');
 
-      return '<article class="rounded-3xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">' +
+      return '<tr class="hover:bg-bg/70 transition cursor-pointer" onclick="window.openAccountOrderDetail(\'' + escHtml(ord.id) + '\')">' +
+        '<td class="px-4 py-3.5 align-middle">' +
+          '<p class="font-mono font-extrabold text-sm text-brand">#' + escHtml(ord.id) + '</p>' +
+          '<p class="text-[11px] text-mute whitespace-nowrap">' + escHtml(ord.date) + '</p>' +
+        '</td>' +
+        '<td class="px-4 py-3.5 align-middle max-w-xs">' +
+          '<p class="text-xs font-bold text-ink line-clamp-1">' + escHtml(ord.items || 'Orelli Coffee Order') + '</p>' +
+          '<p class="text-[11px] text-mute mt-0.5">' +
+            escHtml(ord.city || '') +
+            (hasSub ? ' <span class="ml-1 inline-block bg-accent/25 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Auto-Refill</span>' : '') +
+          '</p>' +
+        '</td>' +
+        '<td class="px-4 py-3.5 align-middle whitespace-nowrap">' +
+          (ord.payment_method ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-ink mr-1">' + escHtml(String(ord.payment_method).toUpperCase()) + '</span>' : '') +
+          (ord.payment_status ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ' + (ord.payment_status === 'Paid' ? 'bg-emerald-600 text-white' : 'bg-accent/25 text-ink') + '">' + escHtml(ord.payment_status) + '</span>' : '') +
+        '</td>' +
+        '<td class="px-4 py-3.5 align-middle">' +
+          '<span class="inline-block text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap ' + stBadgeCls + '">' + escHtml(ord.status) + '</span>' +
+        '</td>' +
+        '<td class="px-4 py-3.5 align-middle text-right font-bold text-sm text-ink whitespace-nowrap">' +
+          escHtml(ord.total || inr(ord.total_amount || 0)) +
+        '</td>' +
+        '<td class="px-4 py-3.5 align-middle text-right whitespace-nowrap" onclick="event.stopPropagation()">' +
+          '<div class="inline-flex items-center gap-1.5">' +
+            '<a href="' + invoiceHref + '" target="_blank" class="border border-line bg-bg hover:border-brand text-ink px-2.5 py-1.5 rounded-full text-[11px] font-bold transition" title="Tax Invoice">📄 Invoice</a>' +
+            '<button type="button" onclick="window.openAccountOrderDetail(\'' + escHtml(ord.id) + '\')" class="bg-brand text-brandink px-3 py-1.5 rounded-full text-[11px] font-bold shadow-2xs hover:opacity-95 transition">View Details →</button>' +
+          '</div>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    var paginationHtml = totalPages > 1
+      ? '<div class="flex items-center justify-between px-4 py-3 border-t border-line text-xs text-mute">' +
+          '<span>Page <strong>' + curPage + '</strong> of <strong>' + totalPages + '</strong> (' + filtered.length + ' orders)</span>' +
+          '<div class="flex gap-1.5">' +
+            '<button type="button" ' + (curPage <= 1 ? 'disabled ' : '') + 'onclick="window.accOrderPage=' + (curPage - 1) + '; window.renderAccountView();" class="px-3 py-1 rounded-full border border-line bg-bg font-bold disabled:opacity-40">← Prev</button>' +
+            '<button type="button" ' + (curPage >= totalPages ? 'disabled ' : '') + 'onclick="window.accOrderPage=' + (curPage + 1) + '; window.renderAccountView();" class="px-3 py-1 rounded-full border border-line bg-bg font-bold disabled:opacity-40">Next →</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+
+    list.innerHTML =
+      '<div class="rounded-3xl border border-line bg-surface shadow-xs overflow-hidden">' +
+        '<div class="overflow-x-auto">' +
+          '<table class="w-full text-left text-xs">' +
+            '<thead class="border-b border-line bg-bg/70 text-[10px] font-extrabold uppercase tracking-wider text-mute">' +
+              '<tr>' +
+                '<th class="px-4 py-3">Order # &amp; Date</th>' +
+                '<th class="px-4 py-3">Items</th>' +
+                '<th class="px-4 py-3">Payment</th>' +
+                '<th class="px-4 py-3">Status</th>' +
+                '<th class="px-4 py-3 text-right">Total</th>' +
+                '<th class="px-4 py-3 text-right">Actions</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody class="divide-y divide-line">' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        paginationHtml +
+      '</div>';
+  }
+
+  function buildSingleOrderDetailHtml(ord) {
+    var ordItems = Array.isArray(ord.items_json) && ord.items_json.length > 0
+      ? ord.items_json
+      : [{ title: ord.items || 'Coffee Order', variant: '', qty: 1, price: ord.total_amount || 0 }];
+
+    var itemsRowsHtml = ordItems.map(function(it) {
+      var qty = Number(it.qty || 1);
+      var price = Number(it.price || 0);
+      return '<div class="py-2.5 flex items-center justify-between gap-3 text-xs">' +
+        '<div class="flex items-center gap-2.5 min-w-0">' +
+          '<span class="w-3 h-3 rounded-full shrink-0 border border-black/10" style="background:' + escHtml(it.color || '#154734') + '"></span>' +
+          '<div class="min-w-0">' +
+            '<p class="font-bold text-ink truncate">' + escHtml(it.title) + (it.isSub ? ' <span class="ml-1 bg-accent/25 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Subscribed</span>' : '') + '</p>' +
+            (it.variant ? '<p class="text-[11px] text-mute truncate">' + escHtml(it.variant) + '</p>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="text-right shrink-0">' +
+          '<p class="font-bold text-ink">' + (price > 0 ? inr(price * qty) : escHtml(ord.total)) + '</p>' +
+          '<p class="text-[10px] text-mute">Qty ' + qty + (price > 0 ? ' × ' + inr(price) : '') + '</p>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    var invoiceHref = ord.invoice_url || (ORELLI_CONFIG.endpoints.orderInvoiceBase + '/' + encodeURIComponent(ord.id) + '/invoice');
+    var canCancel = ord.can_cancel !== undefined ? !!ord.can_cancel : (ord.status === 'Processing (Express 1-2 Days)');
+    var ordHasSub = ordItems.some(function(it) { return !!it.isSub; });
+    var helpWaUrl = 'https://wa.me/' + ORELLI_CONFIG.whatsappNumber + '?text=' + encodeURIComponent('Hi Orelli Support, I need help with Order #' + ord.id);
+
+    return '<div class="space-y-4">' +
+      '<div class="flex items-center justify-between">' +
+        '<button type="button" onclick="window.closeAccountOrderDetail()" class="inline-flex items-center gap-1.5 border border-line bg-surface hover:border-brand px-4 py-2 rounded-full text-xs font-bold text-ink transition">← Back to All Orders</button>' +
+        '<span class="text-xs font-mono font-bold text-mute">Order #' + escHtml(ord.id) + '</span>' +
+      '</div>' +
+      '<article class="rounded-3xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">' +
         '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">' +
           '<div>' +
             '<div class="flex flex-wrap items-center gap-2">' +
-              '<span class="font-mono font-extrabold text-base text-brand">#' + escHtml(ord.id) + '</span>' +
+              '<span class="font-mono font-extrabold text-lg text-brand">#' + escHtml(ord.id) + '</span>' +
               '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand/10 text-brand">' + escHtml(ord.status) + '</span>' +
               (ord.payment_method ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-ink">' + escHtml(String(ord.payment_method).toUpperCase()) + '</span>' : '') +
               (ord.payment_status ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ' + (ord.payment_status === 'Paid' ? 'bg-emerald-600 text-white' : 'bg-accent/25 text-ink') + '">' + escHtml(ord.payment_status) + '</span>' : '') +
@@ -2959,7 +3079,7 @@ body {
           '</div>' +
           '<div class="text-left sm:text-right">' +
             '<p class="text-xs text-mute">Order Total</p>' +
-            '<p class="text-xl font-display font-bold text-ink">' + escHtml(ord.total || inr(ord.total_amount || 0)) + '</p>' +
+            '<p class="text-2xl font-display font-bold text-ink">' + escHtml(ord.total || inr(ord.total_amount || 0)) + '</p>' +
           '</div>' +
         '</div>' +
 
@@ -2994,8 +3114,8 @@ body {
           '</div>' +
           (canCancel ? '<button type="button" onclick="window.cancelCustomerOrder(\'' + escHtml(ord.id) + '\')" class="text-xs font-bold text-brandred hover:underline px-3 py-1.5">✕ Cancel Order</button>' : '') +
         '</div>' +
-      '</article>';
-    }).join('');
+      '</article>' +
+    '</div>';
   }
 
   function renderAccountSubscriptions(subs) {
