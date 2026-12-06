@@ -168,7 +168,7 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'cart_policy_text', 'value' => 'Dispatched within 1-2 business days • 7-day sealed sleeve replacement • 100% Vegetarian & Recyclable', 'type' => 'textarea', 'group' => 'cart_policies', 'label' => 'Cart Policy Box Text'],
             ['key' => 'checkout_enable_upi', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Allow UPI / QR Payment at Checkout'],
             ['key' => 'checkout_enable_card', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Allow Cards / Net Banking at Checkout'],
-            ['key' => 'checkout_enable_cod', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Allow Cash on Delivery (COD) at Checkout'],
+            ['key' => 'checkout_enable_cod', 'value' => '0', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Allow Cash on Delivery (COD) at Checkout'],
             ['key' => 'razorpay_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Enable Razorpay Online Checkout (UPI / Cards / Wallets)'],
             ['key' => 'razorpay_key_id', 'value' => '', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Razorpay Key ID (rzp_test_... or rzp_live_...)'],
             ['key' => 'razorpay_key_secret', 'value' => '', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Razorpay Key Secret (Server-Side Signature Verification)'],

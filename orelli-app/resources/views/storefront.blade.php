@@ -82,7 +82,8 @@
     'authCart' => route('storefront.auth.cart'),
     'authLogout' => route('storefront.auth.logout'),
   ];
-  $razorpayEnabled = $sBool('razorpay_enabled', true) && trim($s('razorpay_key_id')) !== '';
+  $razorpayKey = trim($s('razorpay_key_id')) ?: trim((string) config('services.razorpay.key_id', ''));
+  $razorpayEnabled = $sBool('razorpay_enabled', true) && $razorpayKey !== '';
   $seriesColors = [
     'bg-brand text-brandink',
     'bg-accent text-ink',
@@ -1763,7 +1764,7 @@ body {
       <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
         <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Total Spent</p>
         <p id="accStatSpent" class="text-2xl font-display font-bold text-ink mt-1">₹0</p>
-        <p class="text-[11px] text-mute mt-0.5">Verified &amp; COD orders</p>
+        <p class="text-[11px] text-mute mt-0.5">Prepaid &amp; verified orders</p>
       </div>
       <div class="rounded-2xl border border-line bg-surface p-4 shadow-2xs">
         <p class="text-[11px] font-bold uppercase tracking-wider text-mute">Auto-Refill Plans</p>
@@ -2206,40 +2207,48 @@ body {
       @php
         $payUpi = $sBool('checkout_enable_upi', true);
         $payCard = $sBool('checkout_enable_card', true);
-        $payCod = $sBool('checkout_enable_cod', true);
+        $payCod = $sBool('checkout_enable_cod', false);
         if (!$payUpi && !$payCard && !$payCod) { $payUpi = true; }
+        $payCount = ($payUpi ? 1 : 0) + ($payCard ? 1 : 0) + ($payCod ? 1 : 0);
       @endphp
       <div>
-        <label class="block text-xs font-bold text-mute mb-2">Payment Option</label>
-        <div class="grid grid-cols-3 gap-2 text-xs">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-xs font-bold text-mute">Payment Method (Razorpay Secure Checkout)</label>
+          <span class="text-[10px] font-extrabold text-brand bg-brand/10 px-2 py-0.5 rounded-full">🔒 Prepaid Only</span>
+        </div>
+        <div class="grid {{ $payCount === 3 ? 'grid-cols-3' : ($payCount === 2 ? 'grid-cols-2' : 'grid-cols-1') }} gap-2 text-xs">
           @if($payUpi)
-          <label class="border-2 border-brand rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer bg-bg">
-            <input type="radio" name="payMethod" value="UPI" checked class="accent-brand">
-            <span class="font-bold">UPI / QR</span>
+          <label class="payOptCard border-2 border-brand rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer bg-bg transition">
+            <input type="radio" name="payMethod" value="UPI" checked onchange="window.updatePayMethodUI()" class="accent-brand">
+            <span class="font-bold">UPI / QR / GPay</span>
           </label>
           @endif
           @if($payCard)
-          <label class="border border-line rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer bg-surface">
-            <input type="radio" name="payMethod" value="Card" @checked(!$payUpi) class="accent-brand">
-            <span class="font-bold">Cards / Net</span>
+          <label class="payOptCard border {{ !$payUpi ? 'border-2 border-brand bg-bg' : 'border-line bg-surface' }} rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer transition">
+            <input type="radio" name="payMethod" value="Card" @checked(!$payUpi) onchange="window.updatePayMethodUI()" class="accent-brand">
+            <span class="font-bold">Cards / NetBanking</span>
           </label>
           @endif
           @if($payCod)
-          <label class="border border-line rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer bg-surface">
-            <input type="radio" name="payMethod" value="COD" @checked(!$payUpi && !$payCard) class="accent-brand">
+          <label class="payOptCard border {{ (!$payUpi && !$payCard) ? 'border-2 border-brand bg-bg' : 'border-line bg-surface' }} rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer transition">
+            <input type="radio" name="payMethod" value="COD" @checked(!$payUpi && !$payCard) onchange="window.updatePayMethodUI()" class="accent-brand">
             <span class="font-bold">Cash on Del.</span>
           </label>
           @endif
         </div>
       </div>
 
-      <div class="p-4 rounded-2xl bg-bg border border-line text-xs space-y-1">
+      <div class="p-4 rounded-2xl bg-bg border border-line text-xs space-y-1.5">
         <div class="flex justify-between font-bold"><span>Total to Pay:</span><span id="checkoutTotalAmount">₹0</span></div>
         <p class="text-mute">{{ $s('checkout_tax_note', 'Includes all taxes and free Pan-India Express shipping (1-2 days).') }}</p>
+        <p class="text-[11px] font-semibold text-brand flex items-center gap-1.5 pt-0.5">
+          <span>🛡️</span>
+          <span>{{ $razorpayEnabled ? 'Razorpay 256-bit Encrypted Payment • UPI, Cards & NetBanking' : 'Online Prepaid Checkout (COD is disabled)' }}</span>
+        </p>
       </div>
 
-      <button type="submit" class="w-full bg-brand text-brandink font-bold py-3.5 rounded-full text-sm shadow hover:opacity-95 transition">
-        Place Order & Pay
+      <button id="checkoutSubmitBtn" type="submit" class="w-full bg-brand text-brandink font-bold py-3.5 rounded-full text-sm shadow hover:opacity-95 transition">
+        {{ $razorpayEnabled ? '🔒 Pay Securely with Razorpay' : 'Place Prepaid Order & Pay' }}
       </button>
     </form>
   </div>
@@ -3687,11 +3696,27 @@ body {
     window.openModal('orderSuccessModal');
   }
 
-  function launchRazorpayPopup(resData, ctx) {
-    if (typeof window.Razorpay === 'undefined') {
-      showToast('Razorpay SDK loading failed. Please refresh and try again.');
-      return;
+  window.updatePayMethodUI = function() {
+    document.querySelectorAll('.payOptCard').forEach(function(lbl) {
+      var radio = lbl.querySelector('input[type="radio"]');
+      var active = radio && radio.checked;
+      lbl.className = 'payOptCard rounded-xl p-3 flex flex-col items-center justify-center gap-1 cursor-pointer transition ' +
+        (active ? 'border-2 border-brand bg-bg' : 'border border-line bg-surface');
+    });
+  };
+
+  function setCheckoutSubmitting(busy) {
+    var btn = $('checkoutSubmitBtn');
+    if (!btn) return;
+    btn.disabled = !!busy;
+    if (busy) {
+      btn.textContent = 'Opening Razorpay...';
+    } else {
+      btn.textContent = ORELLI_CONFIG.razorpayEnabled ? '🔒 Pay Securely with Razorpay' : 'Place Prepaid Order & Pay';
     }
+  }
+
+  function openRazorpayModalWithSdk(resData, ctx) {
     var rzp = resData.razorpay;
     var rzpInstance = new window.Razorpay({
       key: rzp.key,
@@ -3701,6 +3726,7 @@ body {
       description: rzp.description || ('Order #' + resData.order_number),
       order_id: rzp.order_id,
       prefill: rzp.prefill || {},
+      notes: { order_number: resData.order_number },
       theme: { color: rzp.theme_color || '#154734' },
       handler: function(paymentResponse) {
         postJson(ORELLI_CONFIG.endpoints.razorpayVerify, {
@@ -3709,6 +3735,7 @@ body {
           razorpay_payment_id: paymentResponse.razorpay_payment_id,
           razorpay_signature: paymentResponse.razorpay_signature
         }).then(function(verifyRes) {
+          setCheckoutSubmitting(false);
           if (verifyRes.ok && verifyRes.data && verifyRes.data.ok) {
             finalizeOrderSuccess(
               verifyRes.data.order_number,
@@ -3723,24 +3750,50 @@ body {
             showToast((verifyRes.data && verifyRes.data.message) || 'Payment signature verification failed.');
           }
         }).catch(function() {
+          setCheckoutSubmitting(false);
           showToast('Could not verify payment. Contact support with Order #' + resData.order_number);
         });
       },
       modal: {
         ondismiss: function() {
-          showToast('Payment paused for #' + resData.order_number + '. Click Place Order & Pay to retry.');
+          setCheckoutSubmitting(false);
+          showToast('Payment paused for #' + resData.order_number + '. Tap Pay to retry.');
         }
       }
     });
     rzpInstance.on('payment.failed', function(failResp) {
-      var errMsg = (failResp && failResp.error && failResp.error.description) || 'Payment failed. Please retry or choose COD.';
+      setCheckoutSubmitting(false);
+      var errMsg = (failResp && failResp.error && failResp.error.description) || 'Payment failed. Please retry via UPI, Card, or NetBanking.';
       showToast(errMsg);
     });
     rzpInstance.open();
   }
 
+  function launchRazorpayPopup(resData, ctx) {
+    if (typeof window.Razorpay !== 'undefined') {
+      openRazorpayModalWithSdk(resData, ctx);
+      return;
+    }
+    var script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = function() {
+      if (typeof window.Razorpay !== 'undefined') {
+        openRazorpayModalWithSdk(resData, ctx);
+      } else {
+        setCheckoutSubmitting(false);
+        showToast('Razorpay SDK unavailable. Please refresh and try again.');
+      }
+    };
+    script.onerror = function() {
+      setCheckoutSubmitting(false);
+      showToast('Razorpay checkout failed to load. Check internet connection.');
+    };
+    document.head.appendChild(script);
+  }
+
   window.submitOrder = function(e) {
     e.preventDefault();
+    setCheckoutSubmitting(true);
     var name = $('custName').value;
     var phone = $('custPhone').value;
     var email = $('custEmail').value;
@@ -3772,6 +3825,7 @@ body {
       })
     }).then(function(res) {
       if (!res.ok || !res.data || !res.data.ok) {
+        setCheckoutSubmitting(false);
         showToast((res.data && res.data.message) || 'Could not process order. Check fields or payment gateway settings.');
         return;
       }
@@ -3784,6 +3838,7 @@ body {
         return;
       }
 
+      setCheckoutSubmitting(false);
       finalizeOrderSuccess(
         res.data.order_number,
         res.data.total_formatted || $('checkoutTotalAmount').textContent,
@@ -3794,6 +3849,7 @@ body {
         res.data.order || null
       );
     }).catch(function() {
+      setCheckoutSubmitting(false);
       showToast('Could not submit order. Please verify fields.');
     });
   };

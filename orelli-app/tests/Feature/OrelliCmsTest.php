@@ -540,6 +540,19 @@ class OrelliCmsTest extends TestCase
             'otp' => $code,
         ])->assertOk()->assertJson(['ok' => true]);
 
+        // Verify COD is disabled by default on storefront UI and blocked on order endpoint
+        $this->get(route('home'))->assertDontSee('Cash on Del.');
+        $this->postJson(route('storefront.orders'), [
+            'customer_name' => 'Dhiraj Sharma',
+            'customer_phone' => '9795164872',
+            'customer_email' => 'dhiraj@example.com',
+            'shipping_address' => 'Mugalpura Markinganj',
+            'city' => 'Ghazipur',
+            'pincode' => '233001',
+            'payment_method' => 'COD',
+            'items' => [['title' => 'Lisboa Glaze', 'price' => 499, 'qty' => 1]],
+        ])->assertStatus(422)->assertJson(['ok' => false]);
+
         // Place an order containing a subscription item as an authenticated customer
         $orderResp = $this->postJson(route('storefront.orders'), [
             'customer_name' => 'Dhiraj Sharma',
@@ -548,7 +561,7 @@ class OrelliCmsTest extends TestCase
             'shipping_address' => 'Mugalpura Markinganj',
             'city' => 'Ghazipur',
             'pincode' => '233001',
-            'payment_method' => 'COD',
+            'payment_method' => 'UPI',
             'items' => [
                 [
                     'title' => 'Lisboa Glaze',
@@ -643,7 +656,7 @@ class OrelliCmsTest extends TestCase
             'shipping_address' => '22 Indiranagar',
             'city' => 'Bengaluru',
             'pincode' => '560038',
-            'payment_method' => 'COD',
+            'payment_method' => 'UPI',
             'items' => [
                 [
                     'title' => 'Torino Cacao',

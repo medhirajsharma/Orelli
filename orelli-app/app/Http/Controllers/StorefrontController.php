@@ -344,21 +344,30 @@ class StorefrontController extends Controller
 
         $payMethod = $validated['payment_method'] ?? 'UPI';
         $isCod = strtoupper($payMethod) === 'COD';
-        $rzpEnabled = ! array_key_exists('razorpay_enabled', $settings) || (bool) $settings['razorpay_enabled'];
-        $rzpKeyId = trim((string) ($settings['razorpay_key_id'] ?? ''));
-        $rzpSecret = trim((string) ($settings['razorpay_key_secret'] ?? ''));
-        $useRazorpay = ! $isCod && $rzpEnabled && $rzpKeyId !== '' && $rzpSecret !== '' && $totalAmount > 0;
+        $codEnabled = array_key_exists('checkout_enable_cod', $settings) && (bool) $settings['checkout_enable_cod'];
+
+        if ($isCod && ! $codEnabled) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Cash on Delivery (COD) is disabled. Please pay online via Razorpay (UPI / Cards / NetBanking).',
+            ], 422);
+        }
+
+        $rzpConfig = $this->resolveRazorpayConfig($settings);
+        $useRazorpay = ! $isCod && $rzpConfig['enabled'] && $rzpConfig['key_id'] !== '' && $rzpConfig['key_secret'] !== '' && $totalAmount > 0;
 
         $rzpOrderId = null;
         if ($useRazorpay) {
             try {
-                $rzpResponse = Http::withBasicAuth($rzpKeyId, $rzpSecret)
+                $rzpResponse = Http::withBasicAuth($rzpConfig['key_id'], $rzpConfig['key_secret'])
                     ->timeout(10)
                     ->post('https://api.razorpay.com/v1/orders', [
                         'amount' => $totalAmount * 100,
                         'currency' => 'INR',
                         'receipt' => $orderNumber,
+                        'payment_capture' => 1,
                         'notes' => [
+                            'order_number' => $orderNumber,
                             'customer_phone' => $phone10,
                             'customer_name' => $validated['customer_name'],
                         ],
@@ -367,7 +376,7 @@ class StorefrontController extends Controller
                 if (! $rzpResponse->successful()) {
                     return response()->json([
                         'ok' => false,
-                        'message' => 'Could not initialize Razorpay checkout. Please verify Razorpay keys or choose Cash on Delivery.',
+                        'message' => 'Could not initialize Razorpay checkout. Please verify your Razorpay Key ID & Secret.',
                     ], 502);
                 }
 
@@ -381,7 +390,7 @@ class StorefrontController extends Controller
             } catch (Throwable) {
                 return response()->json([
                     'ok' => false,
-                    'message' => 'Unable to reach Razorpay servers right now. Please try again or use Cash on Delivery.',
+                    'message' => 'Unable to reach Razorpay servers right now. Please try again shortly.',
                 ], 502);
             }
         }
@@ -428,12 +437,13 @@ class StorefrontController extends Controller
 
         if ($useRazorpay) {
             $payload['razorpay'] = [
-                'key' => $rzpKeyId,
+                'key' => $rzpConfig['key_id'],
                 'order_id' => $rzpOrderId,
                 'amount' => $totalAmount * 100,
                 'currency' => 'INR',
                 'name' => (string) ($settings['brand_full_name'] ?? 'Orelli Coffee'),
                 'description' => 'Order #'.$order->order_number,
+                'preferred_method' => strtolower($payMethod) === 'card' ? 'card' : 'upi',
                 'prefill' => [
                     'name' => $validated['customer_name'],
                     'email' => $validated['customer_email'],
@@ -465,7 +475,8 @@ class StorefrontController extends Controller
         }
 
         $settings = SiteSetting::allMap();
-        $secret = trim((string) ($settings['razorpay_key_secret'] ?? ''));
+        $rzpConfig = $this->resolveRazorpayConfig($settings);
+        $secret = $rzpConfig['key_secret'];
 
         if ($secret === '') {
             return response()->json(['ok' => false, 'message' => 'Razorpay secret is not configured.'], 422);
@@ -548,5 +559,29 @@ class StorefrontController extends Controller
             'ok' => true,
             'orders' => $orders,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     * @return array{enabled: bool, key_id: string, key_secret: string}
+     */
+    private function resolveRazorpayConfig(array $settings): array
+    {
+        $enabled = ! array_key_exists('razorpay_enabled', $settings) || (bool) $settings['razorpay_enabled'];
+        $keyId = trim((string) ($settings['razorpay_key_id'] ?? ''));
+        $secret = trim((string) ($settings['razorpay_key_secret'] ?? ''));
+
+        if ($keyId === '') {
+            $keyId = trim((string) config('services.razorpay.key_id', ''));
+        }
+        if ($secret === '') {
+            $secret = trim((string) config('services.razorpay.key_secret', ''));
+        }
+
+        return [
+            'enabled' => $enabled,
+            'key_id' => $keyId,
+            'key_secret' => $secret,
+        ];
     }
 }
