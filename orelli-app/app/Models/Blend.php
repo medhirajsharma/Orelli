@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $tag
  * @property string $bg_class
  * @property string|null $image_url
+ * @property array<int, string>|null $gallery_images
  * @property array<int, string> $serve_labels
  * @property array<int, string> $serve_icons
  * @property string|null $quiz_key
@@ -45,6 +46,7 @@ class Blend extends Model
         'tag',
         'bg_class',
         'image_url',
+        'gallery_images',
         'serve_labels',
         'serve_icons',
         'quiz_key',
@@ -68,6 +70,7 @@ class Blend extends Model
             'sort_order' => 'integer',
             'serve_labels' => 'array',
             'serve_icons' => 'array',
+            'gallery_images' => 'array',
         ];
     }
 
@@ -92,6 +95,7 @@ class Blend extends Model
             'tag' => $this->tag,
             'bgClass' => $this->bg_class,
             'imageUrl' => $this->image_url,
+            'galleryImages' => $this->gallery_images ?? [],
             'serve' => $this->serve_labels,
             'serveIcons' => $this->serve_icons,
             'quizKey' => $this->quiz_key,

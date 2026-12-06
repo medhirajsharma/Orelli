@@ -109,8 +109,42 @@ watch(
     },
 );
 const saving = ref(false);
-const heroImageFile = ref<File | null>(null);
-const heroPreviewUrl = ref<string | null>(null);
+const mediaUploadMap: Record<
+    string,
+    {
+        field: string;
+        placeholder: string;
+        hint: string;
+        darkPreview?: boolean;
+        isFavicon?: boolean;
+    }
+> = {
+    hero_image_url: {
+        field: 'hero_image',
+        placeholder: '/storage/hero/... or image URL',
+        hint: 'Leave empty for default animated SVG cup',
+    },
+    site_logo_light_url: {
+        field: 'logo_light_file',
+        placeholder: '/storage/branding/... or Day logo URL',
+        hint: 'PNG/SVG/WEBP shown in Day (Light) Mode header',
+    },
+    site_logo_dark_url: {
+        field: 'logo_dark_file',
+        placeholder: '/storage/branding/... or Night logo URL',
+        hint: 'PNG/SVG/WEBP shown in Night (Dark) Mode & dark footer',
+        darkPreview: true,
+    },
+    site_favicon_url: {
+        field: 'favicon_file',
+        placeholder: '/storage/branding/... or .png/.ico/.svg URL',
+        hint: 'Browser tab icon (32x32 PNG, SVG, or ICO)',
+        isFavicon: true,
+    },
+};
+
+const mediaFiles = reactive<Record<string, File | null>>({});
+const mediaPreviews = reactive<Record<string, string | null>>({});
 
 function parseSettingValue(row: SiteSettingRow): unknown {
     if (row.type === 'boolean') {
@@ -136,11 +170,17 @@ const activeSettings = computed(() =>
     props.settings.filter((s) => s.group === activeGroup.value),
 );
 
-function onHeroFileSelected(event: Event): void {
+function onMediaFileSelected(settingKey: string, event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
-    heroImageFile.value = file;
-    heroPreviewUrl.value = file ? URL.createObjectURL(file) : null;
+    mediaFiles[settingKey] = file;
+    mediaPreviews[settingKey] = file ? URL.createObjectURL(file) : null;
+}
+
+function clearMediaSetting(settingKey: string): void {
+    formState[settingKey] = '';
+    mediaFiles[settingKey] = null;
+    mediaPreviews[settingKey] = null;
 }
 
 function asArray<T>(key: string): T[] {
@@ -211,16 +251,23 @@ function saveSettings(): void {
     const payload: Record<string, unknown> = {
         settings: formState,
     };
-    if (heroImageFile.value) {
-        payload.hero_image = heroImageFile.value;
+    let hasFiles = false;
+    for (const [settingKey, meta] of Object.entries(mediaUploadMap)) {
+        const file = mediaFiles[settingKey];
+        if (file) {
+            payload[meta.field] = file;
+            hasFiles = true;
+        }
     }
 
     router.post(updateSettingsRoute.url(), payload as Record<string, never>, {
-        forceFormData: Boolean(heroImageFile.value),
+        forceFormData: hasFiles,
         preserveScroll: true,
         onFinish: () => {
             saving.value = false;
-            heroImageFile.value = null;
+            for (const key of Object.keys(mediaFiles)) {
+                mediaFiles[key] = null;
+            }
         },
     });
 }
@@ -744,10 +791,10 @@ function saveSettings(): void {
                         />
                     </div>
 
-                    <!-- Hero Image URL + Upload Helper -->
+                    <!-- Default Theme Dropdown -->
                     <div
-                        v-else-if="row.key === 'hero_image_url'"
-                        class="space-y-3"
+                        v-else-if="row.key === 'default_theme'"
+                        class="space-y-2"
                     >
                         <div class="flex items-baseline justify-between">
                             <Label class="text-sm font-semibold">{{
@@ -755,13 +802,41 @@ function saveSettings(): void {
                             }}</Label>
                             <span
                                 class="font-mono text-xs text-muted-foreground"
-                                >Leave empty for default animated SVG cup</span
+                                >{{ row.key }}</span
+                            >
+                        </div>
+                        <select
+                            :value="String(formState[row.key] || 'light')"
+                            class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                            @change="
+                                formState[row.key] = (
+                                    $event.target as HTMLSelectElement
+                                ).value
+                            "
+                        >
+                            <option value="light">Day / Light Mode</option>
+                            <option value="dark">Night / Dark Mode</option>
+                            <option value="system">Match Visitor Device</option>
+                        </select>
+                    </div>
+
+                    <!-- Media Upload Helper (Hero, Day/Night Logo, Favicon) -->
+                    <div v-else-if="mediaUploadMap[row.key]" class="space-y-3">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <Label class="text-sm font-semibold">{{
+                                row.label
+                            }}</Label>
+                            <span
+                                class="font-mono text-xs text-muted-foreground"
+                                >{{ mediaUploadMap[row.key].hint }}</span
                             >
                         </div>
                         <div class="flex flex-col gap-3 sm:flex-row">
                             <Input
                                 :model-value="String(formState[row.key] ?? '')"
-                                placeholder="/storage/hero/... or image URL"
+                                :placeholder="
+                                    mediaUploadMap[row.key].placeholder
+                                "
                                 class="flex-1"
                                 @update:model-value="
                                     (v) => (formState[row.key] = String(v))
@@ -774,21 +849,47 @@ function saveSettings(): void {
                                 Upload Image
                                 <input
                                     type="file"
-                                    accept="image/*"
+                                    accept="image/*,.ico,.svg"
                                     class="hidden"
-                                    @change="onHeroFileSelected"
+                                    @change="
+                                        onMediaFileSelected(row.key, $event)
+                                    "
                                 />
                             </label>
+                            <Button
+                                v-if="
+                                    mediaPreviews[row.key] || formState[row.key]
+                                "
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                @click="clearMediaSetting(row.key)"
+                            >
+                                Clear
+                            </Button>
                         </div>
-                        <img
-                            v-if="heroPreviewUrl || formState[row.key]"
-                            :src="
-                                heroPreviewUrl ||
-                                String(formState[row.key] || '')
+                        <div
+                            v-if="mediaPreviews[row.key] || formState[row.key]"
+                            class="inline-flex rounded-lg border p-3"
+                            :class="
+                                mediaUploadMap[row.key].darkPreview
+                                    ? 'bg-[#0D1913]'
+                                    : 'bg-white'
                             "
-                            alt="Hero preview"
-                            class="h-28 rounded-lg border object-cover"
-                        />
+                        >
+                            <img
+                                :src="
+                                    mediaPreviews[row.key] ||
+                                    String(formState[row.key] || '')
+                                "
+                                :alt="row.label"
+                                :class="
+                                    mediaUploadMap[row.key].isFavicon
+                                        ? 'size-10 object-contain'
+                                        : 'h-16 max-w-xs object-contain'
+                                "
+                            />
+                        </div>
                     </div>
 
                     <!-- Standard Text / Number Input -->

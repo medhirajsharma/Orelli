@@ -11,6 +11,8 @@ use App\Models\QuizQuestion;
 use App\Models\User;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class OrelliCmsTest extends TestCase
@@ -248,5 +250,66 @@ class OrelliCmsTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame('Dispatched', $order->fresh()?->status);
+    }
+
+    public function test_admin_can_upload_product_gallery_and_branding_media(): void
+    {
+        $this->seed(OrelliDataSeeder::class);
+        Storage::fake('public');
+        $user = User::factory()->create();
+
+        $mainImg = UploadedFile::fake()->image('main.jpg', 400, 400);
+        $gal1 = UploadedFile::fake()->image('gal1.png', 400, 400);
+        $gal2 = UploadedFile::fake()->image('gal2.png', 400, 400);
+
+        $this->actingAs($user)
+            ->post(route('admin.blends.store'), [
+                'name' => 'Nilgiri Mist',
+                'color' => '#264E36',
+                'price' => 599,
+                'intensity' => 7,
+                'roast' => 'Medium Roast',
+                'tasting_notes' => 'Nutmeg • Milk Chocolate',
+                'description' => 'Limited South Indian roast.',
+                'in_stock' => true,
+                'is_active' => true,
+                'tag' => 'Micro-Lot',
+                'bg_class' => 'img-box1',
+                'serve_labels' => ['Espresso (40ml)'],
+                'serve_icons' => ['espresso'],
+                'sort_order' => 8,
+                'image' => $mainImg,
+                'gallery_files' => [$gal1, $gal2],
+            ])
+            ->assertRedirect();
+
+        $blend = Blend::query()->where('name', 'Nilgiri Mist')->firstOrFail();
+        $this->assertNotNull($blend->image_url);
+        $this->assertIsArray($blend->gallery_images);
+        $this->assertCount(2, $blend->gallery_images);
+
+        $logoLight = UploadedFile::fake()->image('logo-day.png', 180, 60);
+        $logoDark = UploadedFile::fake()->image('logo-night.png', 180, 60);
+        $favicon = UploadedFile::fake()->image('favicon.png', 32, 32);
+
+        $this->actingAs($user)
+            ->post(route('admin.settings.update'), [
+                'settings' => [
+                    'default_theme' => 'dark',
+                    'color_bg_light' => '#FAF7F2',
+                ],
+                'logo_light_file' => $logoLight,
+                'logo_dark_file' => $logoDark,
+                'favicon_file' => $favicon,
+            ])
+            ->assertRedirect();
+
+        $response = $this->get(route('home'));
+        $response->assertOk();
+        $response->assertSee('orelli-logo-light');
+        $response->assertSee('orelli-logo-dark');
+        $response->assertSee('#FAF7F2');
+        $response->assertSee(basename((string) $blend->image_url));
+        $response->assertSee(basename((string) ($blend->gallery_images[0] ?? '')));
     }
 }

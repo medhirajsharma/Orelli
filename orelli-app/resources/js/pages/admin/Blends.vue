@@ -41,6 +41,7 @@ type BlendRow = {
     tag: string;
     bg_class: string;
     image_url: string | null;
+    gallery_images: string[] | null;
     serve_labels: string[];
     serve_icons: string[];
     quiz_key: string | null;
@@ -81,6 +82,8 @@ const bgClasses = [
 const modalOpen = ref(false);
 const editingBlendId = ref<number | null>(null);
 const previewUrl = ref<string | null>(null);
+const galleryPreviews = ref<string[]>([]);
+const newGalleryUrl = ref('');
 
 const form = useForm<{
     slug: string;
@@ -96,6 +99,8 @@ const form = useForm<{
     tag: string;
     bg_class: string;
     image_url: string;
+    gallery_images: string[];
+    gallery_files: File[];
     serve_labels: string[];
     serve_icons: string[];
     quiz_key: string;
@@ -118,6 +123,8 @@ const form = useForm<{
     tag: 'Signature',
     bg_class: 'img-box1',
     image_url: '',
+    gallery_images: [],
+    gallery_files: [],
     serve_labels: ['Espresso (40ml)', 'Lungo (110ml)'],
     serve_icons: ['espresso', 'lungo'],
     quiz_key: '',
@@ -131,6 +138,8 @@ const form = useForm<{
 function openCreate(): void {
     editingBlendId.value = null;
     previewUrl.value = null;
+    galleryPreviews.value = [];
+    newGalleryUrl.value = '';
     form.reset();
     form.clearErrors();
     modalOpen.value = true;
@@ -139,6 +148,8 @@ function openCreate(): void {
 function openEdit(blend: BlendRow): void {
     editingBlendId.value = blend.id;
     previewUrl.value = blend.image_url;
+    galleryPreviews.value = [];
+    newGalleryUrl.value = '';
     form.clearErrors();
     form.slug = blend.slug;
     form.name = blend.name;
@@ -153,6 +164,8 @@ function openEdit(blend: BlendRow): void {
     form.tag = blend.tag;
     form.bg_class = blend.bg_class;
     form.image_url = blend.image_url ?? '';
+    form.gallery_images = [...(blend.gallery_images ?? [])];
+    form.gallery_files = [];
     form.serve_labels = [...(blend.serve_labels ?? ['Espresso (40ml)'])];
     form.serve_icons = [...(blend.serve_icons ?? ['espresso'])];
     form.quiz_key = blend.quiz_key ?? '';
@@ -185,6 +198,33 @@ function onFileChange(event: Event): void {
     previewUrl.value = file
         ? URL.createObjectURL(file)
         : form.image_url || null;
+}
+
+function onGalleryFilesChange(event: Event): void {
+    const files = Array.from((event.target as HTMLInputElement).files ?? []);
+    if (files.length === 0) {
+        return;
+    }
+    form.gallery_files.push(...files);
+    galleryPreviews.value.push(...files.map((f) => URL.createObjectURL(f)));
+}
+
+function addGalleryUrl(): void {
+    const clean = newGalleryUrl.value.trim();
+    if (!clean) {
+        return;
+    }
+    form.gallery_images.push(clean);
+    newGalleryUrl.value = '';
+}
+
+function removeSavedGalleryImage(idx: number): void {
+    form.gallery_images.splice(idx, 1);
+}
+
+function removeQueuedGalleryFile(idx: number): void {
+    form.gallery_files.splice(idx, 1);
+    galleryPreviews.value.splice(idx, 1);
 }
 
 function submitForm(): void {
@@ -273,7 +313,14 @@ function deleteBlend(blend: BlendRow): void {
                             </td>
                             <td class="py-3 pr-4">
                                 <div class="flex items-center gap-3">
+                                    <img
+                                        v-if="blend.image_url"
+                                        :src="blend.image_url"
+                                        :alt="blend.name"
+                                        class="size-8 shrink-0 rounded-md border object-cover"
+                                    />
                                     <span
+                                        v-else
                                         class="size-7 shrink-0 rounded-full border shadow-2xs"
                                         :style="{
                                             backgroundColor: blend.color,
@@ -293,6 +340,20 @@ function deleteBlend(blend: BlendRow): void {
                                         >
                                             {{ blend.roast }} &middot;
                                             {{ blend.tasting_notes }}
+                                            <span
+                                                v-if="
+                                                    blend.gallery_images &&
+                                                    blend.gallery_images
+                                                        .length > 0
+                                                "
+                                                class="ml-1 font-medium text-primary"
+                                            >
+                                                &middot;
+                                                {{
+                                                    blend.gallery_images.length
+                                                }}
+                                                gallery photo(s)
+                                            </span>
                                         </p>
                                     </div>
                                 </div>
@@ -482,7 +543,10 @@ function deleteBlend(blend: BlendRow): void {
                     </div>
 
                     <div class="space-y-2 sm:col-span-2">
-                        <Label>Custom Capsule Box Image (Optional)</Label>
+                        <Label
+                            >Main Product Photo (Home Cards & Box
+                            Preview)</Label
+                        >
                         <div class="flex flex-wrap items-center gap-3">
                             <Input
                                 v-model="form.image_url"
@@ -493,7 +557,7 @@ function deleteBlend(blend: BlendRow): void {
                                 class="inline-flex cursor-pointer items-center gap-2 rounded-md border bg-secondary px-3 py-2 text-xs font-medium"
                             >
                                 <Upload class="size-4" />
-                                Upload Photo
+                                Upload Main Photo
                                 <input
                                     type="file"
                                     accept="image/*"
@@ -501,6 +565,19 @@ function deleteBlend(blend: BlendRow): void {
                                     @change="onFileChange"
                                 />
                             </label>
+                            <Button
+                                v-if="form.image_url || previewUrl"
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                @click="
+                                    form.image_url = '';
+                                    form.image = null;
+                                    previewUrl = null;
+                                "
+                            >
+                                Clear
+                            </Button>
                         </div>
                         <img
                             v-if="previewUrl"
@@ -508,6 +585,91 @@ function deleteBlend(blend: BlendRow): void {
                             alt="Blend preview"
                             class="mt-2 h-24 rounded-lg border object-cover"
                         />
+                    </div>
+
+                    <div
+                        class="space-y-2 rounded-lg border bg-muted/20 p-3 sm:col-span-2"
+                    >
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <Label
+                                >Product Gallery Photos (Multi-Image
+                                Carousel)</Label
+                            >
+                            <label
+                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted"
+                            >
+                                <Upload class="size-3.5" />
+                                Upload Gallery Photos
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    class="hidden"
+                                    @change="onGalleryFilesChange"
+                                />
+                            </label>
+                        </div>
+                        <div class="flex gap-2">
+                            <Input
+                                v-model="newGalleryUrl"
+                                placeholder="Paste extra gallery image URL..."
+                                class="h-8 flex-1 text-xs"
+                            />
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                @click="addGalleryUrl"
+                            >
+                                Add URL
+                            </Button>
+                        </div>
+                        <div
+                            v-if="
+                                form.gallery_images.length > 0 ||
+                                galleryPreviews.length > 0
+                            "
+                            class="flex flex-wrap gap-2 pt-1"
+                        >
+                            <div
+                                v-for="(url, idx) in form.gallery_images"
+                                :key="'saved-' + idx"
+                                class="group relative h-16 w-16 overflow-hidden rounded-md border bg-background"
+                            >
+                                <img
+                                    :src="url"
+                                    class="h-full w-full object-cover"
+                                    alt="Gallery image"
+                                />
+                                <button
+                                    type="button"
+                                    class="absolute top-0.5 right-0.5 rounded-full bg-black/75 px-1.5 text-[10px] font-bold text-white"
+                                    @click="removeSavedGalleryImage(idx)"
+                                >
+                                    &times;
+                                </button>
+                            </div>
+                            <div
+                                v-for="(url, idx) in galleryPreviews"
+                                :key="'queued-' + idx"
+                                class="relative h-16 w-16 overflow-hidden rounded-md border-2 border-primary bg-background"
+                            >
+                                <img
+                                    :src="url"
+                                    class="h-full w-full object-cover"
+                                    alt="New gallery upload"
+                                />
+                                <button
+                                    type="button"
+                                    class="absolute top-0.5 right-0.5 rounded-full bg-black/75 px-1.5 text-[10px] font-bold text-white"
+                                    @click="removeQueuedGalleryFile(idx)"
+                                >
+                                    &times;
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="space-y-2 sm:col-span-2">

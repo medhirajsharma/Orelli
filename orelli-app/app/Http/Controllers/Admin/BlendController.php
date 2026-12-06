@@ -34,6 +34,8 @@ class BlendController extends Controller
             }
         }
 
+        $validated['gallery_images'] = $this->mergeGalleryImages($request, $validated['gallery_images'] ?? []);
+
         $validated['slug'] = ! empty($validated['slug'])
             ? $validated['slug']
             : Str::slug($validated['name']).'-'.random_int(100, 999);
@@ -52,6 +54,8 @@ class BlendController extends Controller
                 $validated['image_url'] = Storage::url($path);
             }
         }
+
+        $validated['gallery_images'] = $this->mergeGalleryImages($request, $validated['gallery_images'] ?? []);
 
         $blend->update($validated);
 
@@ -88,6 +92,10 @@ class BlendController extends Controller
             'tag' => ['required', 'string', 'max:80'],
             'bg_class' => ['required', 'string', 'max:40'],
             'image_url' => ['nullable', 'string', 'max:500'],
+            'gallery_images' => ['nullable', 'array'],
+            'gallery_images.*' => ['nullable', 'string', 'max:500'],
+            'gallery_files' => ['nullable', 'array'],
+            'gallery_files.*' => ['nullable', 'image', 'max:4096'],
             'serve_labels' => ['required', 'array', 'min:1'],
             'serve_icons' => ['required', 'array', 'min:1'],
             'quiz_key' => ['nullable', 'string', 'max:40'],
@@ -98,8 +106,32 @@ class BlendController extends Controller
             'image' => ['nullable', 'image', 'max:4096'],
         ]);
 
-        unset($data['image']);
+        unset($data['image'], $data['gallery_files']);
 
         return $data;
+    }
+
+    /**
+     * @param  array<int, string|null>  $existingUrls
+     * @return array<int, string>
+     */
+    private function mergeGalleryImages(Request $request, array $existingUrls): array
+    {
+        $gallery = array_values(array_filter(
+            array_map(static fn (?string $u): string => trim((string) $u), $existingUrls),
+            static fn (string $u): bool => $u !== ''
+        ));
+
+        $files = $request->file('gallery_files');
+        if (is_array($files)) {
+            foreach ($files as $file) {
+                $path = $file->store('blends/gallery', 'public');
+                if (is_string($path)) {
+                    $gallery[] = Storage::url($path);
+                }
+            }
+        }
+
+        return array_values(array_unique($gallery));
     }
 }

@@ -41,6 +41,26 @@
     $b = hexdec(substr($c, 4, 2));
     return (0.299 * $r + 0.587 * $g + 0.114 * $b) > 155;
   };
+  $hexRgb = function (string $hex, string $fallback): string {
+    $c = ltrim(trim($hex), '#');
+    if (strlen($c) !== 6 || ! ctype_xdigit($c)) return $fallback;
+    return hexdec(substr($c, 0, 2)).' '.hexdec(substr($c, 2, 2)).' '.hexdec(substr($c, 4, 2));
+  };
+  $logoLight = $s('site_logo_light_url');
+  $logoDark = $s('site_logo_dark_url');
+  $logoHeight = max(20, min(80, $sNum('site_logo_height', 34)));
+  $faviconUrl = $s('site_favicon_url');
+  $defaultTheme = in_array($s('default_theme', 'light'), ['light', 'dark', 'system'], true) ? $s('default_theme', 'light') : 'light';
+  $themeToggleEnabled = $sBool('theme_toggle_enabled', true);
+  $colorBrand = $s('color_brand', '#154734');
+  $colorAccent = $s('color_accent', '#D8A500');
+  $colorBrandRed = $s('color_brandred', '#A82B11');
+  $colorBgLight = $s('color_bg_light', '#F5F7F3');
+  $colorSurfaceLight = $s('color_surface_light', '#FFFFFF');
+  $colorInkLight = $s('color_ink_light', '#11221A');
+  $colorBrandDark = $s('color_brand_dark', '#62B893');
+  $colorBgDark = $s('color_bg_dark', '#0D1913');
+  $colorSurfaceDark = $s('color_surface_dark', '#14251D');
   $endpointsMap = [
     'inquiries' => route('storefront.inquiries'),
     'corporate' => route('storefront.corporate'),
@@ -72,8 +92,12 @@
 <meta property="og:site_name" content="{{ $s('brand_full_name', 'Orelli Coffee') }}">
 <link rel="canonical" href="{{ $s('canonical_url', 'https://orellicoffee.com/') }}">
 
-<!-- Favicon (Inline SVG Coffee Bean / Pod with Official Brand Colors) -->
+<!-- Favicon -->
+@if($faviconUrl !== '')
+<link rel="icon" href="{{ $faviconUrl }}">
+@else
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23154734'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23D8A500'/%3E%3Cellipse cx='16' cy='16' rx='5' ry='8' fill='%23F7FAF5' transform='rotate(25 16 16)'/%3E%3Cpath d='M15 8c2 4-2 12 0 16' stroke='%23154734' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+@endif
 
 <!-- Google Fonts: Figtree (Body/Sans) + Gilda Display / Playfair Display (Gilden Serif fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -112,76 +136,80 @@ tailwind.config = {
 }
 
 :root {
-  --brand-rgb: 21 71 52;
-  --accent-rgb: 216 165 0;
-  --brandred-rgb: 168 43 17;
-  --bg-rgb: 245 247 243;
-  --surface-rgb: 255 255 255;
-  --ink-rgb: 17 34 26;
+  --brand-rgb: {{ $hexRgb($colorBrand, '21 71 52') }};
+  --accent-rgb: {{ $hexRgb($colorAccent, '216 165 0') }};
+  --brandred-rgb: {{ $hexRgb($colorBrandRed, '168 43 17') }};
+  --bg-rgb: {{ $hexRgb($colorBgLight, '245 247 243') }};
+  --surface-rgb: {{ $hexRgb($colorSurfaceLight, '255 255 255') }};
+  --ink-rgb: {{ $hexRgb($colorInkLight, '17 34 26') }};
   --mute-rgb: 84 104 93;
   --brandink-rgb: 247 250 245;
   --line-rgb: 213 223 217;
 
-  --brand: {{ $s('color_brand', '#154734') }};       /* Official Green */
-  --accent: {{ $s('color_accent', '#D8A500') }};      /* Official Gold */
-  --brandred: {{ $s('color_brandred', '#A82B11') }};    /* Official Red */
-  --bg: #F5F7F3;
-  --surface: #FFFFFF;
-  --ink: #11221A;
+  --brand: {{ $colorBrand }};
+  --accent: {{ $colorAccent }};
+  --brandred: {{ $colorBrandRed }};
+  --bg: {{ $colorBgLight }};
+  --surface: {{ $colorSurfaceLight }};
+  --ink: {{ $colorInkLight }};
   --mute: #54685D;
   --brandink: #F7FAF5;
   --line: #D5DFD9;
-  --bx: #154734;
+  --bx: {{ $colorBrand }};
   box-sizing: border-box;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --brand-rgb: 98 184 147;
+  --brand-rgb: {{ $hexRgb($colorBrandDark, '98 184 147') }};
   --accent-rgb: 229 180 37;
   --brandred-rgb: 230 78 48;
-  --bg-rgb: 13 25 19;
-  --surface-rgb: 20 37 29;
+  --bg-rgb: {{ $hexRgb($colorBgDark, '13 25 19') }};
+  --surface-rgb: {{ $hexRgb($colorSurfaceDark, '20 37 29') }};
   --ink-rgb: 234 242 236;
   --mute-rgb: 148 170 158;
   --brandink-rgb: 7 20 14;
   --line-rgb: 34 56 45;
 
-  --brand: #62B893;
+  --brand: {{ $colorBrandDark }};
   --accent: #E5B425;
   --brandred: #E64E30;
-  --bg: #0D1913;
-  --surface: #14251D;
+  --bg: {{ $colorBgDark }};
+  --surface: {{ $colorSurfaceDark }};
   --ink: #EAF2EC;
   --mute: #94AA9E;
   --brandink: #07140E;
   --line: #22382D;
-  --bx: #62B893;
+  --bx: {{ $colorBrandDark }};
   color-scheme: dark;
 }
 
+.orelli-logo-dark { display: none; }
+:root[data-theme="dark"] .orelli-logo-light { display: none; }
+:root[data-theme="dark"] .orelli-logo-dark { display: block; }
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --brand-rgb: 98 184 147;
+    --brand-rgb: {{ $hexRgb($colorBrandDark, '98 184 147') }};
     --accent-rgb: 229 180 37;
     --brandred-rgb: 230 78 48;
-    --bg-rgb: 13 25 19;
-    --surface-rgb: 20 37 29;
+    --bg-rgb: {{ $hexRgb($colorBgDark, '13 25 19') }};
+    --surface-rgb: {{ $hexRgb($colorSurfaceDark, '20 37 29') }};
     --ink-rgb: 234 242 236;
     --mute-rgb: 148 170 158;
     --brandink-rgb: 7 20 14;
     --line-rgb: 34 56 45;
 
-    --brand: #62B893;
+    --brand: {{ $colorBrandDark }};
     --accent: #E5B425;
     --brandred: #E64E30;
-    --bg: #0D1913;
-    --surface: #14251D;
+    --bg: {{ $colorBgDark }};
+    --surface: {{ $colorSurfaceDark }};
     --ink: #EAF2EC;
     --mute: #94AA9E;
     --brandink: #07140E;
     --line: #22382D;
-    --bx: #62B893;
+    --bx: {{ $colorBrandDark }};
     color-scheme: dark;
   }
 }
@@ -352,10 +380,15 @@ body {
 <!-- Header -->
 <header class="sticky top-0 z-40 bg-bg/95 backdrop-blur border-b border-line">
   <div class="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4">
-    <!-- Logo with Gilden Typography -->
+    <!-- Logo with Gilden Typography or Uploaded Day/Night Logo -->
     <a href="#" class="flex items-center gap-2 sm:gap-2.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-brand shrink-0 mr-3 lg:mr-6">
-      <span class="w-8 h-8 rounded-full bg-brand text-accent flex items-center justify-center text-base font-bold shadow-sm">{{ $s('logo_letter', 'O') }}</span>
-      <span>{{ $s('brand_name', 'Orelli') }}</span>
+      @if($logoLight !== '' || $logoDark !== '')
+        <img src="{{ $logoLight !== '' ? $logoLight : $logoDark }}" alt="{{ $s('brand_name', 'Orelli') }}" style="height: {{ $logoHeight }}px;" class="orelli-logo-light w-auto object-contain" />
+        <img src="{{ $logoDark !== '' ? $logoDark : $logoLight }}" alt="{{ $s('brand_name', 'Orelli') }}" style="height: {{ $logoHeight }}px;" class="orelli-logo-dark w-auto object-contain" />
+      @else
+        <span class="w-8 h-8 rounded-full bg-brand text-accent flex items-center justify-center text-base font-bold shadow-sm">{{ $s('logo_letter', 'O') }}</span>
+        <span>{{ $s('brand_name', 'Orelli') }}</span>
+      @endif
     </a>
 
     <!-- Desktop Navigation (Figtree) -->
@@ -379,10 +412,12 @@ body {
       </button>
 
       <!-- Dark/Light Theme Toggle -->
+      @if($themeToggleEnabled)
       <button id="themeBtn" type="button" aria-label="Toggle theme" class="p-2 rounded-full border border-line bg-surface hover:border-brand transition-colors text-ink">
         <svg id="themeIconSun" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
         <svg id="themeIconMoon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
       </button>
+      @endif
 
       <!-- Cart Button -->
       <button id="cartBtn" type="button" class="flex items-center gap-1.5 bg-brand text-brandink rounded-full px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold shadow-sm hover:opacity-95 transition-opacity" title="Shopping Cart">
@@ -959,6 +994,7 @@ body {
     <!-- Gallery -->
     <div>
       <div class="aspect-square rounded-3xl overflow-hidden border border-line bg-surface shadow-sm relative">
+        <img id="pMainImg" class="w-full h-full object-cover hidden" src="" alt="Product Gallery Image" />
         <svg id="pMain" class="w-full h-full" viewBox="0 0 400 400" role="img" aria-label="Product Image">
           <use href="#v1"/>
         </svg>
@@ -966,7 +1002,7 @@ body {
           In Stock
         </span>
       </div>
-      <div class="mt-4 grid grid-cols-3 gap-3">
+      <div id="pThumbs" class="mt-4 grid grid-cols-3 gap-3">
         <button type="button" class="pthumb rounded-2xl overflow-hidden border-2 border-brand p-1 bg-surface transition" data-v="v1" aria-label="Box view">
           <svg viewBox="0 0 400 400" class="w-full aspect-square"><use href="#v1"/></svg>
         </button>
@@ -1418,8 +1454,13 @@ body {
     <!-- Sidebar Header -->
     <div class="p-5 border-b border-line flex items-center justify-between bg-bg/50">
       <a href="#" onclick="window.closeMobileMenu()" class="flex items-center gap-2.5 font-display font-bold text-2xl tracking-tight text-brand">
-        <span class="w-8 h-8 rounded-full bg-brand text-accent flex items-center justify-center text-sm font-bold shadow-sm">O</span>
-        <span>Orelli</span>
+        @if($logoLight !== '' || $logoDark !== '')
+          <img src="{{ $logoLight !== '' ? $logoLight : $logoDark }}" alt="{{ $s('brand_name', 'Orelli') }}" style="height: {{ $logoHeight }}px;" class="orelli-logo-light w-auto object-contain" />
+          <img src="{{ $logoDark !== '' ? $logoDark : $logoLight }}" alt="{{ $s('brand_name', 'Orelli') }}" style="height: {{ $logoHeight }}px;" class="orelli-logo-dark w-auto object-contain" />
+        @else
+          <span class="w-8 h-8 rounded-full bg-brand text-accent flex items-center justify-center text-sm font-bold shadow-sm">{{ $s('logo_letter', 'O') }}</span>
+          <span>{{ $s('brand_name', 'Orelli') }}</span>
+        @endif
       </a>
       <button type="button" onclick="window.closeMobileMenu()" aria-label="Close menu" class="w-8 h-8 rounded-full border border-line flex items-center justify-center text-mute hover:text-ink hover:border-brand transition text-sm font-bold">
         ✕
@@ -1483,6 +1524,7 @@ body {
 
     <!-- Sidebar Footer: Theme Switcher & Brand Tagline -->
     <div class="p-4 border-t border-line bg-bg/50 flex flex-col gap-3">
+      @if($themeToggleEnabled)
       <div class="flex items-center justify-between">
         <span class="text-xs text-mute font-medium">Appearance</span>
         <button type="button" onclick="window.toggleTheme()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-line bg-surface text-xs font-bold text-ink hover:border-brand transition shadow-2xs">
@@ -1490,8 +1532,9 @@ body {
           <span id="sidebarThemeLabel">Switch Mode</span>
         </button>
       </div>
+      @endif
       <p class="text-[10px] text-mute text-center font-medium">
-        Born in London • Crafted for Your Daily Ritual
+        {{ $s('brand_tagline', 'Born in London • Crafted for Your Daily Ritual') }}
       </p>
     </div>
   </aside>
@@ -2201,8 +2244,12 @@ body {
   <div class="max-w-6xl mx-auto px-5 py-14 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-sm">
     <div>
       <div class="flex items-center gap-2.5 font-display font-extrabold text-2xl tracking-tight text-brandink">
-        <span class="w-8 h-8 rounded-full bg-accent text-brand flex items-center justify-center text-sm font-bold">{{ $s('logo_letter', 'O') }}</span>
-        {{ $s('brand_name', 'Orelli') }}
+        @if($logoDark !== '' || $logoLight !== '')
+          <img src="{{ $logoDark !== '' ? $logoDark : $logoLight }}" alt="{{ $s('brand_name', 'Orelli') }}" style="height: {{ $logoHeight }}px;" class="w-auto object-contain" />
+        @else
+          <span class="w-8 h-8 rounded-full bg-accent text-brand flex items-center justify-center text-sm font-bold">{{ $s('logo_letter', 'O') }}</span>
+          {{ $s('brand_name', 'Orelli') }}
+        @endif
       </div>
       <p class="mt-3 text-xs opacity-80 leading-relaxed font-normal">
         {{ $s('footer_description') }}
@@ -2278,6 +2325,7 @@ body {
     subDiscountRate: {{ $subPct / 100 }},
     subDiscountPct: {{ $subPct }},
     defaultFreq: @json((string) ($subFreqs[1] ?? $subFreqs[0] ?? 'Every 4 weeks (Most Popular)')),
+    defaultTheme: @json($defaultTheme),
     welcomeCoupon: @json($welcomeCoupon),
     quizDuoEnabled: @json($quizDuoEnabled),
     quizDuoTitle: @json($s('quiz_duo_title', 'Taste The Duo Bundle (Rank #1 + #2)')),
@@ -2348,7 +2396,8 @@ body {
       k: 0,
       buy: 'once',
       q: 1,
-      v: 'v1'
+      v: 'v1',
+      galleryIdx: 0
     },
     builder: {
       k: 1,
@@ -3393,6 +3442,7 @@ body {
     state.product.k = 0;
     state.product.buy = 'once';
     state.product.q = 1;
+    state.product.galleryIdx = 0;
     location.hash = 'product';
   };
 
@@ -3498,7 +3548,7 @@ body {
     document.querySelectorAll('[data-buy]').forEach(function(e) {
       e.setAttribute('aria-pressed', e.dataset.buy === state.product.buy);
     });
-    $('pFreqWrap').classList.toggle('hidden', state.product.buy !== 'sub');
+    if ($('pFreqWrap')) $('pFreqWrap').classList.toggle('hidden', state.product.buy !== 'sub');
 
     $('pQty').textContent = state.product.q;
 
@@ -3511,10 +3561,43 @@ body {
       cta.className = 'flex-1 bg-accent text-ink font-bold rounded-full py-3.5 text-sm shadow hover:opacity-95 transition';
     }
 
-    $('pMain').innerHTML = '<use href="#' + state.product.v + '"/>';
-    document.querySelectorAll('.pthumb').forEach(function(t) {
-      t.style.borderColor = t.dataset.v === state.product.v ? 'var(--brand)' : 'var(--line)';
-    });
+    var galleryList = [];
+    if (b.imageUrl) galleryList.push(b.imageUrl);
+    if (Array.isArray(b.galleryImages)) {
+      b.galleryImages.forEach(function(u) {
+        if (u && galleryList.indexOf(u) === -1) galleryList.push(u);
+      });
+    }
+
+    var pMainImg = $('pMainImg');
+    var pMainSvg = $('pMain');
+    var pThumbs = $('pThumbs');
+
+    if (galleryList.length > 0 && pMainImg && pThumbs) {
+      var activeIdx = Math.min(state.product.galleryIdx || 0, galleryList.length - 1);
+      pMainImg.src = galleryList[activeIdx];
+      pMainImg.alt = b.n;
+      pMainImg.classList.remove('hidden');
+      pMainSvg.classList.add('hidden');
+      pThumbs.className = 'mt-4 grid ' + (galleryList.length >= 4 ? 'grid-cols-4' : 'grid-cols-3') + ' gap-3';
+      pThumbs.innerHTML = galleryList.map(function(imgUrl, gIdx) {
+        return '<button type="button" class="pthumb rounded-2xl overflow-hidden border-2 ' + (gIdx === activeIdx ? 'border-brand' : 'border-line') + ' p-1 bg-surface transition" data-gallery-idx="' + gIdx + '" aria-label="View photo ' + (gIdx + 1) + '">' +
+          '<img src="' + imgUrl + '" alt="' + b.n + ' ' + (gIdx + 1) + '" class="w-full aspect-square object-cover rounded-xl" />' +
+          '</button>';
+      }).join('');
+    } else if (pThumbs) {
+      if (pMainImg) pMainImg.classList.add('hidden');
+      pMainSvg.classList.remove('hidden');
+      pMainSvg.innerHTML = '<use href="#' + state.product.v + '"/>';
+      pThumbs.className = 'mt-4 grid grid-cols-3 gap-3';
+      pThumbs.innerHTML = '' +
+        '<button type="button" class="pthumb rounded-2xl overflow-hidden border-2 p-1 bg-surface transition" data-v="v1" aria-label="Box view"><svg viewBox="0 0 400 400" class="w-full aspect-square"><use href="#v1"/></svg></button>' +
+        '<button type="button" class="pthumb rounded-2xl overflow-hidden border-2 p-1 bg-surface transition" data-v="v2" aria-label="Pod view"><svg viewBox="0 0 400 400" class="w-full aspect-square"><use href="#v2"/></svg></button>' +
+        '<button type="button" class="pthumb rounded-2xl overflow-hidden border-2 p-1 bg-surface transition" data-v="v3" aria-label="Brewed espresso view"><svg viewBox="0 0 400 400" class="w-full aspect-square"><use href="#v3"/></svg></button>';
+      pThumbs.querySelectorAll('.pthumb').forEach(function(t) {
+        t.style.borderColor = t.dataset.v === state.product.v ? 'var(--brand)' : 'var(--line)';
+      });
+    }
   }
 
   $('productView').addEventListener('click', function(e) {
@@ -3523,6 +3606,7 @@ body {
 
     if (t.dataset.b !== undefined) {
       state.product.b = +t.dataset.b;
+      state.product.galleryIdx = 0;
       $('pMsg').textContent = '';
       renderProductView();
     } else if (t.dataset.k !== undefined) {
@@ -3530,6 +3614,9 @@ body {
       renderProductView();
     } else if (t.dataset.buy) {
       state.product.buy = t.dataset.buy;
+      renderProductView();
+    } else if (t.dataset.galleryIdx !== undefined) {
+      state.product.galleryIdx = +t.dataset.galleryIdx;
       renderProductView();
     } else if (t.dataset.v) {
       state.product.v = t.dataset.v;
@@ -3877,14 +3964,14 @@ body {
   function applyTheme(theme) {
     if (theme === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
-      sunIcon.classList.remove('hidden');
-      moonIcon.classList.add('hidden');
+      if (sunIcon) sunIcon.classList.remove('hidden');
+      if (moonIcon) moonIcon.classList.add('hidden');
       if ($('sidebarThemeIcon')) $('sidebarThemeIcon').textContent = '☀️';
       if ($('sidebarThemeLabel')) $('sidebarThemeLabel').textContent = 'Light Mode';
     } else {
       document.documentElement.setAttribute('data-theme', 'light');
-      sunIcon.classList.add('hidden');
-      moonIcon.classList.remove('hidden');
+      if (sunIcon) sunIcon.classList.add('hidden');
+      if (moonIcon) moonIcon.classList.remove('hidden');
       if ($('sidebarThemeIcon')) $('sidebarThemeIcon').textContent = '🌙';
       if ($('sidebarThemeLabel')) $('sidebarThemeLabel').textContent = 'Dark Mode';
     }
@@ -3897,15 +3984,15 @@ body {
     localStorage.setItem('orelli_theme', next);
   };
 
-  var savedTheme = localStorage.getItem('orelli_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  var defaultSiteTheme = ORELLI_CONFIG.defaultTheme === 'system'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : (ORELLI_CONFIG.defaultTheme || 'light');
+  var savedTheme = localStorage.getItem('orelli_theme') || defaultSiteTheme;
   applyTheme(savedTheme);
 
-  themeBtn.addEventListener('click', function() {
-    var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    var next = current === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    localStorage.setItem('orelli_theme', next);
-  });
+  if (themeBtn) {
+    themeBtn.addEventListener('click', window.toggleTheme);
+  }
 
 
   // -------------------------------------------------------------

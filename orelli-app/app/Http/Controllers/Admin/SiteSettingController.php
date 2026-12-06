@@ -31,6 +31,9 @@ class SiteSettingController extends Controller
             'settings' => ['required', 'array'],
             'settings.*' => ['nullable'],
             'hero_image' => ['nullable', 'image', 'max:4096'],
+            'logo_light_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
+            'logo_dark_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
+            'favicon_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg,ico', 'max:1024'],
         ]);
 
         foreach ($validated['settings'] as $key => $val) {
@@ -50,12 +53,21 @@ class SiteSettingController extends Controller
             }
         }
 
-        if ($request->hasFile('hero_image')) {
-            $path = $request->file('hero_image')->store('hero', 'public');
-            if (is_string($path)) {
-                SiteSetting::query()->where('key', 'hero_image_url')->update([
-                    'value' => Storage::url($path),
-                ]);
+        $fileUploads = [
+            'hero_image' => ['dir' => 'hero', 'setting' => 'hero_image_url'],
+            'logo_light_file' => ['dir' => 'branding', 'setting' => 'site_logo_light_url'],
+            'logo_dark_file' => ['dir' => 'branding', 'setting' => 'site_logo_dark_url'],
+            'favicon_file' => ['dir' => 'branding', 'setting' => 'site_favicon_url'],
+        ];
+
+        foreach ($fileUploads as $inputKey => $meta) {
+            if ($request->hasFile($inputKey)) {
+                $path = $request->file($inputKey)->store($meta['dir'], 'public');
+                if (is_string($path)) {
+                    SiteSetting::query()->where('key', $meta['setting'])->update([
+                        'value' => Storage::url($path),
+                    ]);
+                }
             }
         }
 
