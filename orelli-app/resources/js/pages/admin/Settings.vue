@@ -376,88 +376,7 @@ function saveSettings(): void {
             </Button>
         </div>
 
-        <!-- Unified 3-Mode Pricing & Discount Matrix (Bundles & Subscriptions) -->
-        <Card
-            v-if="activeGroup === 'bundles' || activeGroup === 'subscriptions'"
-            class="border-primary/30 bg-primary/5"
-        >
-            <CardContent class="space-y-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <p
-                            class="text-xs font-bold tracking-wider text-primary uppercase"
-                        >
-                            How Pricing &amp; Subscribe Discounts Stack
-                        </p>
-                        <p class="text-[11px] text-muted-foreground">
-                            Formula: <strong>Base Blend Price</strong> &rarr;
-                            <strong>Pack / Builder Tier Discount %</strong>
-                            &rarr;
-                            <strong>Subscribe &amp; Save % (per mode)</strong>
-                        </p>
-                    </div>
-                    <div class="flex gap-1.5">
-                        <Button
-                            size="sm"
-                            class="h-7 text-xs"
-                            :variant="
-                                activeGroup === 'bundles'
-                                    ? 'default'
-                                    : 'outline'
-                            "
-                            @click="activeGroup = 'bundles'"
-                        >
-                            1. Edit Pack &amp; Builder Slabs
-                        </Button>
-                        <Button
-                            size="sm"
-                            class="h-7 text-xs"
-                            :variant="
-                                activeGroup === 'subscriptions'
-                                    ? 'default'
-                                    : 'outline'
-                            "
-                            @click="activeGroup = 'subscriptions'"
-                        >
-                            2. Edit Subscribe % Discounts
-                        </Button>
-                    </div>
-                </div>
-
-                <div class="grid gap-2.5 text-xs sm:grid-cols-3">
-                    <div class="rounded-lg border bg-card px-3 py-2">
-                        <p class="font-bold">1. Single Product (10 pods)</p>
-                        <p class="text-[11px] text-muted-foreground">
-                            Base Blend Price + Single Sub ({{
-                                formState.subscription_discount_percent ?? 10
-                            }}% extra off)
-                        </p>
-                    </div>
-                    <div class="rounded-lg border bg-card px-3 py-2">
-                        <p class="font-bold">2. Group Packs (30 / 55 pods)</p>
-                        <p class="text-[11px] text-muted-foreground">
-                            Pack Discount + Group Sub ({{
-                                formState.subscription_group_discount_percent ??
-                                formState.subscription_discount_percent ??
-                                10
-                            }}% extra off)
-                        </p>
-                    </div>
-                    <div class="rounded-lg border bg-card px-3 py-2">
-                        <p class="font-bold">
-                            3. Custom Box (20 / 30 / 50 pods)
-                        </p>
-                        <p class="text-[11px] text-muted-foreground">
-                            Builder Tier % + Custom Sub ({{
-                                formState.subscription_builder_discount_percent ??
-                                formState.subscription_discount_percent ??
-                                10
-                            }}% extra off)
-                        </p>
-                    </div>
-                </div>
-            </CardContent>
-        </Card>
+        <!-- Settings Card -->
 
         <Card>
             <CardHeader class="px-4 pt-3.5 pb-2">
@@ -610,8 +529,7 @@ function saveSettings(): void {
                                     Cards)
                                 </Label>
                                 <p class="text-xs text-muted-foreground">
-                                    Set Pod Count &amp; Pack Discount (%) — live
-                                    ₹ price preview shown on a ₹499 base blend.
+                                    Set Pod Count &amp; Pack Discount (%).
                                 </p>
                             </div>
                             <Button
