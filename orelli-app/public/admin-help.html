@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orelli Coffee — Admin Panel Help Guide</title>
+  <style>
+    :root {
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --ink: #1b1b18;
+      --mute: #6b6a65;
+      --brand: #154734;
+      --accent: #d4a373;
+      --line: #e5e2dc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--brand);
+      color: #fff;
+      padding: 28px 20px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 26px; }
+    header p { margin: 6px 0 0; opacity: 0.9; font-size: 14px; }
+    .container {
+      max-width: 960px;
+      margin: 28px auto;
+      padding: 0 18px 48px;
+    }
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+    }
+    .toc h2 { margin: 0 0 10px; font-size: 16px; color: var(--brand); }
+    .toc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px 16px;
+      font-size: 14px;
+    }
+    .toc a { color: var(--brand); text-decoration: none; font-weight: 600; }
+    .toc a:hover { text-decoration: underline; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: var(--brand);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .route {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #eef2ef;
+      color: var(--brand);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    ul { margin: 8px 0 0; padding-left: 20px; }
+    li { margin-bottom: 6px; font-size: 14px; }
+    .tip {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: #fbf8f3;
+      border-left: 3px solid var(--accent);
+      font-size: 13px;
+      color: #4a453c;
+      border-radius: 0 8px 8px 0;
+    }
+    footer {
+      text-align: center;
+      color: var(--mute);
+      font-size: 13px;
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Orelli Coffee — Admin Panel Help Guide</h1>
+    <p>Admin panel mein kaun si entry kahan aur kaise karni hai, uski complete step-by-step guide.</p>
+  </header>
+
+  <div class="container">
+    <div class="toc">
+      <h2>Quick Navigation</h2>
+      <div class="toc-grid">
+        <a href="#login">1. Admin Login</a>
+        <a href="#dashboard">2. Dashboard</a>
+        <a href="#blends">3. Products / Blends</a>
+        <a href="#origins">4. Origins &amp; Map</a>
+        <a href="#faqs">5. FAQs &amp; Policies</a>
+        <a href="#quiz">6. Coffee Quiz &amp; Mapping</a>
+        <a href="#coupons">7. Coupons &amp; Promo Codes</a>
+        <a href="#orders">8. Orders &amp; Invoices</a>
+        <a href="#abandoned">9. Abandoned Carts</a>
+        <a href="#subscriptions">10. Subscriptions (Auto-Refill)</a>
+        <a href="#inquiries">11. Inquiries &amp; Leads</a>
+        <a href="#settings">12. Website CMS (Settings)</a>
+      </div>
+    </div>
+
+    <section id="login">
+      <h3>1. Admin Login <span class="route">/admin/login</span></h3>
+      <ul>
+        <li>Admin panel open karne ke liye browser mein <strong>/admin/login</strong> par jayein.</li>
+        <li>Apna registered Admin Email &amp; Password (ya Passkey) daal kar login karein.</li>
+        <li>Public registration disabled hai, isliye koi bahari user admin account nahi bana sakta.</li>
+      </ul>
+    </section>
+
+    <section id="dashboard">
+      <h3>2. Dashboard <span class="route">/dashboard</span></h3>
+      <ul>
+        <li>Yahan aapko total orders, revenue, active subscriptions, aur recent activity ka quick overview milta hai.</li>
+      </ul>
+    </section>
+
+    <section id="blends">
+      <h3>3. Products / Blends <span class="route">/admin/blends</span></h3>
+      <ul>
+        <li><strong>Add / Edit Blend:</strong> Naya coffee blend add karne ke liye <em>Add Blend</em> par click karein.</li>
+        <li><strong>Fields:</strong> Name, Price (INR), Intensity, Roast Level, Tasting Notes, Pack Size, Stock Status, aur Product Image upload karein.</li>
+        <li><strong>Delete:</strong> Delete karne par item soft-delete hota hai (database mein safe rehta hai, storefront se hide ho jata hai).</li>
+      </ul>
+    </section>
+
+    <section id="origins">
+      <h3>4. Origins &amp; Map <span class="route">/admin/origins</span></h3>
+      <ul>
+        <li>Storefront ke Origins section aur map par dikhne wale coffee regions (Country, Region, Altitude, Notes) yahan se add/edit karein.</li>
+      </ul>
+    </section>
+
+    <section id="faqs">
+      <h3>5. FAQs &amp; Policies <span class="route">/admin/faqs</span></h3>
+      <ul>
+        <li>Storefront par dikhne wale Frequently Asked Questions (Question &amp; Answer) yahan se manage karein.</li>
+      </ul>
+    </section>
+
+    <section id="quiz">
+      <h3>6. Coffee Quiz &amp; Mapping <span class="route">/admin/quiz</span></h3>
+      <ul>
+        <li><strong>Quiz Questions:</strong> Customers ke liye taste quiz ke questions aur options add/edit karein.</li>
+        <li><strong>Blend Mapping:</strong> Har quiz result/profile ke saath kaun sa Orelli Blend recommend hoga, wo yahan map karein.</li>
+      </ul>
+    </section>
+
+    <section id="coupons">
+      <h3>7. Coupons &amp; Promo Codes <span class="route">/admin/coupons</span></h3>
+      <ul>
+        <li><strong>Coupon Code:</strong> Uppercase code daalein (e.g. <code>WELCOME10</code>, <code>FLAT150</code>).</li>
+        <li><strong>Discount Type:</strong> <em>Percentage (%)</em> ya <em>Flat Amount (₹)</em> choose karein.</li>
+        <li><strong>Max Discount Cap (₹):</strong> Percentage coupon par maximum discount limit set karein (optional, e.g. 10% off up to ₹200).</li>
+        <li><strong>Min Order (INR):</strong> Minimum cart value jiske baad coupon apply ho (0 matlab koi minimum nahi).</li>
+        <li><strong>Usage Limit &amp; Expiry Date:</strong> Total kitni baar coupon use ho sakta hai aur kab expire hoga, wo set karein.</li>
+      </ul>
+      <div class="tip"><strong>Tip:</strong> Table mein har coupon ka live <em>Usage</em> (used / limit) aur <em>Expiry</em> status dikhta hai.</div>
+    </section>
+
+    <section id="orders">
+      <h3>8. Orders &amp; Invoices <span class="route">/admin/orders</span></h3>
+      <ul>
+        <li><strong>Order Status:</strong> Pending, Confirmed, Shipped, Delivered, ya Cancelled update karein (single ya bulk).</li>
+        <li><strong>Invoice:</strong> Har order ke saamne Invoice view/print aur CSV export ka option available hai.</li>
+        <li><strong>Discount Info:</strong> Agar customer ne coupon lagaya hai, to order details aur invoice dono mein coupon code aur discount amount dikhta hai.</li>
+      </ul>
+    </section>
+
+    <section id="abandoned">
+      <h3>9. Abandoned Carts <span class="route">/admin/abandoned-carts</span></h3>
+      <ul>
+        <li>Jin customers ne cart mein items daale lekin checkout complete nahi kiya, unki list aur details yahan dikhti hain.</li>
+      </ul>
+    </section>
+
+    <section id="subscriptions">
+      <h3>10. Subscriptions (Auto-Refill) <span class="route">/admin/subscriptions</span></h3>
+      <ul>
+        <li>Customers ke recurring capsule/coffee subscriptions yahan manage hote hain.</li>
+        <li>Aap yahan se cycle <strong>Dispatch</strong> kar sakte hain, <strong>Skip</strong> kar sakte hain, ya status update aur CSV export kar sakte hain.</li>
+      </ul>
+    </section>
+
+    <section id="inquiries">
+      <h3>11. Inquiries &amp; Leads <span class="route">/admin/inquiries</span></h3>
+      <ul>
+        <li>Contact form, corporate quotes, newsletter, aur out-of-stock notify requests yahan aate hain.</li>
+        <li>Status update karein ya CSV export karein.</li>
+      </ul>
+    </section>
+
+    <section id="settings">
+      <h3>12. Website CMS (Settings) <span class="route">/admin/settings</span></h3>
+      <ul>
+        <li><strong>Branding &amp; Logos:</strong> Site Logo (Light/Dark) yahan se upload karein—yeh storefront aur admin login dono par dikhega.</li>
+        <li><strong>Storefront Content:</strong> Hero text, Why Orelli pillars, Story, Shipping fees, Free shipping threshold, WhatsApp number, aur Razorpay settings yahan se update karein.</li>
+      </ul>
+    </section>
+
+    <footer>
+      Orelli Coffee Admin Help Guide • Open anytime at <code>/admin-help.html</code>
+    </footer>
+  </div>
+</body>
+</html>
