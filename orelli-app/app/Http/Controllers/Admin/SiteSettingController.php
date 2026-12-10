@@ -89,6 +89,29 @@ class SiteSettingController extends Controller
             ['key' => 'shiprocket_height', 'label' => 'Default Height (cm)', 'type' => 'number', 'value' => '8', 'hint' => 'Package height in cm.', 'sort_order' => 908],
         ];
 
+        $defaultMenu = json_encode([
+            ['label' => 'Coffee Blends', 'href' => '#series', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Custom Pack', 'href' => '#builder', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Origins', 'href' => '#origins', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Our Story', 'href' => '#story', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Sustainability', 'href' => '#sustainability', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'FAQs', 'href' => '#faqs', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Contact', 'href' => '#contact', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Coffee Quiz', 'href' => '#quiz', 'visible' => true, 'is_quiz' => true],
+        ]);
+
+        SiteSetting::query()->firstOrCreate(
+            ['key' => 'header_menu_json'],
+            [
+                'group' => 'brand',
+                'label' => 'Header Navigation Menu',
+                'type' => 'json',
+                'value' => $defaultMenu,
+                'hint' => 'Edit labels, links, visibility, and order of top navbar items.',
+                'sort_order' => 95,
+            ]
+        );
+
         foreach ($defs as $def) {
             SiteSetting::query()->firstOrCreate(
                 ['key' => $def['key']],

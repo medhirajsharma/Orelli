@@ -483,9 +483,135 @@ function saveSettings(): void {
                                       : 'md:col-span-6',
                             ]"
                         >
+                            <!-- Header Navigation Menu Editor -->
+                            <div
+                                v-if="row.key === 'header_menu_json'"
+                                class="space-y-3"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <Label class="text-sm font-semibold">{{ row.label }}</Label>
+                                        <p class="text-xs text-muted-foreground">{{ row.hint }}</p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        @click="
+                                            (() => {
+                                                const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                items.push({ label: 'New Link', href: '#', visible: true, is_quiz: false });
+                                                formState.header_menu_json = JSON.stringify(items);
+                                            })()
+                                        "
+                                    >
+                                        + Add Link
+                                    </Button>
+                                </div>
+                                <div class="space-y-2">
+                                    <div
+                                        v-for="(item, idx) in JSON.parse(String(formState.header_menu_json || '[]'))"
+                                        :key="idx"
+                                        class="flex flex-wrap items-center gap-2 rounded-md border bg-muted/20 p-2"
+                                    >
+                                        <Input
+                                            :model-value="item.label"
+                                            placeholder="Label"
+                                            class="h-8 w-36 text-xs"
+                                            @update:model-value="
+                                                (v) => {
+                                                    const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                    items[idx].label = String(v);
+                                                    formState.header_menu_json = JSON.stringify(items);
+                                                }
+                                            "
+                                        />
+                                        <Input
+                                            :model-value="item.href"
+                                            placeholder="#section or /url"
+                                            class="h-8 w-36 font-mono text-xs"
+                                            @update:model-value="
+                                                (v) => {
+                                                    const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                    items[idx].href = String(v);
+                                                    formState.header_menu_json = JSON.stringify(items);
+                                                }
+                                            "
+                                        />
+                                        <label class="flex items-center gap-1.5 text-xs">
+                                            <input
+                                                type="checkbox"
+                                                :checked="item.visible !== false"
+                                                @change="
+                                                    (e) => {
+                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                        items[idx].visible = (e.target as HTMLInputElement).checked;
+                                                        formState.header_menu_json = JSON.stringify(items);
+                                                    }
+                                                "
+                                            />
+                                            Show
+                                        </label>
+                                        <div class="ml-auto flex items-center gap-1">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                class="h-7 px-2 text-xs"
+                                                :disabled="idx === 0"
+                                                @click="
+                                                    (() => {
+                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                        if (idx > 0) {
+                                                            [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
+                                                            formState.header_menu_json = JSON.stringify(items);
+                                                        }
+                                                    })()
+                                                "
+                                            >
+                                                ↑
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                class="h-7 px-2 text-xs"
+                                                :disabled="idx === JSON.parse(String(formState.header_menu_json || '[]')).length - 1"
+                                                @click="
+                                                    (() => {
+                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                        if (idx < items.length - 1) {
+                                                            [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
+                                                            formState.header_menu_json = JSON.stringify(items);
+                                                        }
+                                                    })()
+                                                "
+                                            >
+                                                ↓
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                class="h-7 px-2 text-xs text-destructive"
+                                                @click="
+                                                    (() => {
+                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                        items.splice(idx, 1);
+                                                        formState.header_menu_json = JSON.stringify(items);
+                                                    })()
+                                                "
+                                            >
+                                                ✕
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Boolean Toggle -->
                             <div
-                                v-if="row.type === 'boolean'"
+                                v-else-if="row.type === 'boolean'"
                                 class="flex items-center justify-between gap-4"
                             >
                                 <div>

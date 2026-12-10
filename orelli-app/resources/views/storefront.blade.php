@@ -411,15 +411,31 @@ body {
     </a>
 
     <!-- Desktop Navigation (Figtree) -->
+    @php
+      $navItems = $sArr('header_menu_json');
+      if (empty($navItems)) {
+        $navItems = [
+          ['label' => 'Coffee Blends', 'href' => '#series', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Custom Pack', 'href' => '#builder', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Origins', 'href' => '#origins', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Our Story', 'href' => '#story', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Sustainability', 'href' => '#sustainability', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'FAQs', 'href' => '#faqs', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Contact', 'href' => '#contact', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Coffee Quiz', 'href' => '#quiz', 'visible' => true, 'is_quiz' => true],
+        ];
+      }
+    @endphp
     <nav class="hidden lg:flex items-center gap-3.5 xl:gap-5 text-xs xl:text-sm font-semibold tracking-wide text-ink whitespace-nowrap">
-      <a href="#series" class="hover:text-brand transition-colors whitespace-nowrap">Coffee Blends</a>
-      <a href="#builder" class="hover:text-brand transition-colors whitespace-nowrap">Custom Pack</a>
-      <a href="#origins" class="hover:text-brand transition-colors whitespace-nowrap">Origins</a>
-      <a href="#story" class="hover:text-brand transition-colors whitespace-nowrap">Our Story</a>
-      <a href="#sustainability" class="hover:text-brand transition-colors whitespace-nowrap">Sustainability</a>
-      <a href="#faqs" class="hover:text-brand transition-colors whitespace-nowrap">FAQs</a>
-      <a href="#contact" class="hover:text-brand transition-colors whitespace-nowrap">Contact</a>
-      <a href="#quiz" onclick="window.openQuizModal(); return false;" class="text-brand font-bold flex items-center gap-1.5 hover:opacity-85 transition bg-brand/10 border border-brand/20 px-3 py-1.5 rounded-full text-xs whitespace-nowrap shrink-0 shadow-2xs"><span>✨</span> Coffee Quiz</a>
+      @foreach($navItems as $nav)
+        @if(($nav['visible'] ?? true) !== false)
+          @if(!empty($nav['is_quiz']))
+            <a href="{{ $nav['href'] ?? '#quiz' }}" onclick="window.openQuizModal(); return false;" class="text-brand font-bold flex items-center gap-1.5 hover:opacity-85 transition bg-brand/10 border border-brand/20 px-3 py-1.5 rounded-full text-xs whitespace-nowrap shrink-0 shadow-2xs"><span>✨</span> {{ $nav['label'] ?? 'Coffee Quiz' }}</a>
+          @else
+            <a href="{{ $nav['href'] ?? '#' }}" class="hover:text-brand transition-colors whitespace-nowrap">{{ $nav['label'] ?? '' }}</a>
+          @endif
+        @endif
+      @endforeach
     </nav>
 
     <!-- Header Actions -->
