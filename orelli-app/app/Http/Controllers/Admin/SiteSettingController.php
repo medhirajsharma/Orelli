@@ -90,14 +90,14 @@ class SiteSettingController extends Controller
         ];
 
         $defaultMenu = json_encode([
-            ['label' => 'Coffee Blends', 'href' => '#series', 'visible' => true, 'is_quiz' => false],
-            ['label' => 'Custom Pack', 'href' => '#builder', 'visible' => true, 'is_quiz' => false],
-            ['label' => 'Origins', 'href' => '#origins', 'visible' => true, 'is_quiz' => false],
-            ['label' => 'Our Story', 'href' => '#story', 'visible' => true, 'is_quiz' => false],
-            ['label' => 'Sustainability', 'href' => '#sustainability', 'visible' => true, 'is_quiz' => false],
-            ['label' => 'FAQs', 'href' => '#faqs', 'visible' => true, 'is_quiz' => false],
-            ['label' => 'Contact', 'href' => '#contact', 'visible' => true, 'is_quiz' => false],
-            ['label' => 'Coffee Quiz', 'href' => '#quiz', 'visible' => true, 'is_quiz' => true],
+            ['label' => 'Coffee Blends', 'href' => '/blends', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Custom Pack', 'href' => '/custom-pack', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Origins', 'href' => '/origins', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Our Story', 'href' => '/our-story', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Sustainability', 'href' => '/sustainability', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'FAQs', 'href' => '/faqs', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Contact', 'href' => '/contact', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Coffee Quiz', 'href' => '/quiz', 'visible' => true, 'is_quiz' => true],
         ]);
 
         SiteSetting::query()->firstOrCreate(

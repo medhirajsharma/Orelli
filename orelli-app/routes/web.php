@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Route;
 
 // Public Blade Storefront & Dynamic Storefront APIs
 Route::get('/', [StorefrontController::class, 'index'])->name('home');
+Route::get('/{section}', [StorefrontController::class, 'index'])
+    ->where('section', 'blends|custom-pack|origins|our-story|sustainability|faqs|contact|quiz')
+    ->name('home.section');
 
 Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/inquiries', [StorefrontController::class, 'submitInquiry'])->name('inquiries');

@@ -5814,5 +5814,54 @@ body {
 
 })();
 </script>
+<script>
+(function () {
+  var pathMap = {
+    '/blends': '#series',
+    '/custom-pack': '#builder',
+    '/origins': '#origins',
+    '/our-story': '#story',
+    '/sustainability': '#sustainability',
+    '/faqs': '#faqs',
+    '/contact': '#contact',
+    '/quiz': '#quiz'
+  };
+
+  function navigateToTarget(hashTarget) {
+    if (hashTarget === '#quiz' && typeof window.openQuizModal === 'function') {
+      window.openQuizModal();
+      return;
+    }
+    if (hashTarget === '#builder') {
+      window.location.hash = 'builder';
+      return;
+    }
+    var el = document.querySelector(hashTarget);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('a[href]');
+    if (!link) return;
+    var href = link.getAttribute('href');
+    if (href && pathMap[href]) {
+      e.preventDefault();
+      if (window.location.pathname !== href) {
+        history.pushState({}, '', href);
+      }
+      navigateToTarget(pathMap[href]);
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', function () {
+    var target = pathMap[window.location.pathname];
+    if (target) {
+      setTimeout(function () { navigateToTarget(target); }, 80);
+    }
+  });
+})();
+</script>
 </body>
 </html>
