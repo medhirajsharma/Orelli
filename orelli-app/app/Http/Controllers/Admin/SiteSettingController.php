@@ -16,6 +16,7 @@ class SiteSettingController extends Controller
     public function index(Request $request): Response
     {
         OrelliDataSeeder::ensureSeeded();
+        $this->ensureShiprocketSettings();
 
         $settings = SiteSetting::query()->orderBy('sort_order')->get();
 
