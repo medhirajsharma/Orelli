@@ -4559,12 +4559,12 @@ body {
               <!-- Extraction Icons Row (Visual Bar) -->
               <div class="mt-2.5 pt-2 border-t border-line">
                 <span class="text-[10px] font-bold text-mute uppercase tracking-wider block mb-1.5">Extraction Profile:</span>
-                <div class="flex flex-wrap gap-1.5">
+                <div class="grid grid-cols-7 gap-1">
                   ${SERVING_TYPES.map(function(s) {
                     var isRec = b.serveIcons.includes(s.key);
                     return `
-                      <div class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${isRec ? 'border-brand bg-brand/10 shadow-2xs' : 'border-line/60 bg-bg/50 opacity-35'}" title="${s.name}">
-                        ${s.iconSvg.replace('w-8 h-8 mx-auto', 'w-6 h-6')}
+                      <div class="aspect-square rounded-lg border p-0.5 flex items-center justify-center transition ${isRec ? 'border-brand bg-brand/10 shadow-2xs' : 'border-line/60 bg-bg/50 opacity-35'}" title="${s.name}">
+                        ${s.iconSvg.replace('w-8 h-8 mx-auto', 'w-full h-full')}
                       </div>
                     `;
                   }).join('')}
