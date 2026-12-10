@@ -5843,18 +5843,20 @@ body {
       window.openQuizModal();
       return;
     }
+    var homeEl = document.getElementById('homeView');
+    var prodEl = document.getElementById('productView');
+    var buildEl = document.getElementById('builderView');
     if (hashTarget === '#builder') {
-      if (typeof window.showView === 'function') {
-        window.showView('builder');
-      } else if (document.getElementById('builderView')) {
-        document.getElementById('homeView')?.classList.add('hidden');
-        document.getElementById('productView')?.classList.add('hidden');
-        document.getElementById('builderView')?.classList.remove('hidden');
-        if (typeof window.renderBuilderView === 'function') window.renderBuilderView();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      if (homeEl) homeEl.classList.add('hidden');
+      if (prodEl) prodEl.classList.add('hidden');
+      if (buildEl) buildEl.classList.remove('hidden');
+      if (typeof window.renderBuilderView === 'function') window.renderBuilderView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    if (buildEl) buildEl.classList.add('hidden');
+    if (prodEl) prodEl.classList.add('hidden');
+    if (homeEl) homeEl.classList.remove('hidden');
     var el = document.querySelector(hashTarget);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
