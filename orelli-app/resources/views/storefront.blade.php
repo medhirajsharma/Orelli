@@ -428,8 +428,8 @@ body {
     @endphp
     <nav class="hidden lg:flex items-center gap-3.5 xl:gap-5 text-xs xl:text-sm font-semibold tracking-wide text-ink whitespace-nowrap">
       @foreach($navItems as $nav)
-        @if(($nav['visible'] ?? true) !== false)
-          @if(!empty($nav['is_quiz']))
+        @if(filter_var($nav['visible'] ?? true, FILTER_VALIDATE_BOOLEAN))
+          @if(filter_var($nav['is_quiz'] ?? false, FILTER_VALIDATE_BOOLEAN))
             <a href="{{ $nav['href'] ?? '#quiz' }}" onclick="window.openQuizModal(); return false;" class="text-brand font-bold flex items-center gap-1.5 hover:opacity-85 transition bg-brand/10 border border-brand/20 px-3 py-1.5 rounded-full text-xs whitespace-nowrap shrink-0 shadow-2xs"><span>✨</span> {{ $nav['label'] ?? 'Coffee Quiz' }}</a>
           @else
             <a href="{{ $nav['href'] ?? '#' }}" class="hover:text-brand transition-colors whitespace-nowrap">{{ $nav['label'] ?? '' }}</a>
