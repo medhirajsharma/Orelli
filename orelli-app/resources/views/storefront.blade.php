@@ -1558,9 +1558,7 @@ body {
         Proceed to Checkout &rarr;
       </button>
       @if($sBool('cart_whatsapp_enabled', true))
-      <button type="button" onclick="window.orderViaWhatsApp()" class="w-full border-2 border-[#25D366] text-[#128C7E] hover:bg-[#25D366] hover:text-white font-bold py-2 sm:py-2.5 rounded-full text-xs flex items-center justify-center gap-2 transition">
-        <span>💬</span> {{ $s('cart_whatsapp_label', 'Order via WhatsApp') }}
-      </button>
+
       @endif
     </div>
   </div>
