@@ -12,7 +12,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import AppLayout from '@/layouts/AppLayout.vue';
 import { abandonedCarts as abandonedCartsRoute } from '@/routes/admin';
 
 interface CartItem {
@@ -104,18 +103,21 @@ function buildWhatsAppUrl(cart: ActiveCartRow): string {
     const msg = `Hi ${cart.name}, your Orelli Coffee capsules (${itemsText} - ${formatInr(cart.total_amount)}) are waiting in your cart. ${offerText} Shop here: https://orellicoffee.com`;
     return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
 }
+
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            { title: 'Dashboard', href: '/dashboard' },
+            { title: 'Active Carts', href: '/admin/abandoned-carts' },
+        ],
+    },
+});
 </script>
 
 <template>
     <Head title="Active & Abandoned Carts" />
 
-    <AppLayout
-        :breadcrumbs="[
-            { title: 'Dashboard', href: '/dashboard' },
-            { title: 'Active Carts', href: abandonedCartsRoute().url },
-        ]"
-    >
-        <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
+    <div class="flex flex-1 flex-col gap-3 p-3 md:p-4">
             <div
                 class="flex flex-col justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center"
             >
@@ -275,6 +277,5 @@ function buildWhatsAppUrl(cart: ActiveCartRow): string {
                     </table>
                 </CardContent>
             </Card>
-        </div>
-    </AppLayout>
+    </div>
 </template>
