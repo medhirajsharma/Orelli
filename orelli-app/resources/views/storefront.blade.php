@@ -5645,7 +5645,17 @@ body {
   // SPA ROUTING
   // -------------------------------------------------------------
   function route() {
-    var h = location.hash;
+    var pathToHash = {
+      '/blends': '#series',
+      '/custom-pack': '#builder',
+      '/origins': '#origins',
+      '/our-story': '#story',
+      '/sustainability': '#sustainability',
+      '/faqs': '#faqs',
+      '/contact': '#contact',
+      '/quiz': '#quiz'
+    };
+    var h = location.hash || pathToHash[location.pathname] || '';
     var showProduct = (h === '#product');
     var showBuilder = (h === '#builder');
     var showContact = (h === '#contact');
@@ -5721,7 +5731,9 @@ body {
     });
   };
 
+  window.orelliRoute = route;
   window.addEventListener('hashchange', route);
+  window.addEventListener('popstate', route);
 
   // -------------------------------------------------------------
   // COFFEE ORIGINS INTERACTIVE WORLD MAP LOGIC
@@ -5816,7 +5828,7 @@ body {
 </script>
 <script>
 (function () {
-  var pathMap = {
+  var pathToHash = {
     '/blends': '#series',
     '/custom-pack': '#builder',
     '/origins': '#origins',
@@ -5826,67 +5838,35 @@ body {
     '/contact': '#contact',
     '/quiz': '#quiz'
   };
-
   var hashToPath = {
     '#series': '/blends',
     '#builder': '/custom-pack',
     '#origins': '/origins',
     '#story': '/our-story',
     '#sustainability': '/sustainability',
-    '#faqs': '/faqs',
+    '#faqs': '#faqs' ? '/faqs' : '/faqs',
     '#contact': '/contact',
     '#quiz': '/quiz'
   };
-
-  function navigateToTarget(hashTarget) {
-    if (hashTarget === '#quiz' && typeof window.openQuizModal === 'function') {
-      window.openQuizModal();
-      return;
-    }
-    var homeEl = document.getElementById('homeView');
-    var prodEl = document.getElementById('productView');
-    var buildEl = document.getElementById('builderView');
-    if (hashTarget === '#builder') {
-      if (homeEl) homeEl.classList.add('hidden');
-      if (prodEl) prodEl.classList.add('hidden');
-      if (buildEl) buildEl.classList.remove('hidden');
-      if (typeof window.renderBuilderView === 'function') window.renderBuilderView();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    if (buildEl) buildEl.classList.add('hidden');
-    if (prodEl) prodEl.classList.add('hidden');
-    if (homeEl) homeEl.classList.remove('hidden');
-    var el = document.querySelector(hashTarget);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  }
 
   document.addEventListener('click', function (e) {
     var link = e.target.closest('a[href]');
     if (!link) return;
     var href = link.getAttribute('href');
-    if (href && pathMap[href]) {
-      e.preventDefault();
-      if (window.location.pathname !== href) {
-        history.pushState({}, '', href);
-      }
-      navigateToTarget(pathMap[href]);
+    var cleanPath = null;
+    if (href && pathToHash[href]) {
+      cleanPath = href;
     } else if (href && hashToPath[href]) {
+      cleanPath = hashToPath[href];
+    }
+    if (cleanPath) {
       e.preventDefault();
-      var cleanPath = hashToPath[href];
-      if (window.location.pathname !== cleanPath) {
+      if (window.location.pathname !== cleanPath || window.location.hash) {
         history.pushState({}, '', cleanPath);
       }
-      navigateToTarget(href);
-    }
-  });
-
-  window.addEventListener('DOMContentLoaded', function () {
-    var target = pathMap[window.location.pathname];
-    if (target) {
-      setTimeout(function () { navigateToTarget(target); }, 80);
+      if (typeof window.orelliRoute === 'function') {
+        window.orelliRoute();
+      }
     }
   });
 })();
