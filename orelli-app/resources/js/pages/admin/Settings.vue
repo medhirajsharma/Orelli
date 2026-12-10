@@ -499,9 +499,10 @@ function saveSettings(): void {
                                         variant="outline"
                                         @click="
                                             (() => {
-                                                const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                const raw = formState.header_menu_json;
+                                                const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
                                                 items.push({ label: 'New Link', href: '#', visible: true, is_quiz: false });
-                                                formState.header_menu_json = JSON.stringify(items);
+                                                formState.header_menu_json = items;
                                             })()
                                         "
                                     >
@@ -510,7 +511,7 @@ function saveSettings(): void {
                                 </div>
                                 <div class="space-y-2">
                                     <div
-                                        v-for="(item, idx) in JSON.parse(String(formState.header_menu_json || '[]'))"
+                                        v-for="(item, idx) in (Array.isArray(formState.header_menu_json) ? formState.header_menu_json : JSON.parse(String(formState.header_menu_json || '[]')))"
                                         :key="idx"
                                         class="flex flex-wrap items-center gap-2 rounded-md border bg-muted/20 p-2"
                                     >
@@ -520,9 +521,10 @@ function saveSettings(): void {
                                             class="h-8 w-36 text-xs"
                                             @update:model-value="
                                                 (v) => {
-                                                    const items = JSON.parse(String(formState.header_menu_json || '[]'));
-                                                    items[idx].label = String(v);
-                                                    formState.header_menu_json = JSON.stringify(items);
+                                                    const raw = formState.header_menu_json;
+                                                    const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
+                                                    items[idx] = { ...items[idx], label: String(v) };
+                                                    formState.header_menu_json = items;
                                                 }
                                             "
                                         />
@@ -532,9 +534,10 @@ function saveSettings(): void {
                                             class="h-8 w-36 font-mono text-xs"
                                             @update:model-value="
                                                 (v) => {
-                                                    const items = JSON.parse(String(formState.header_menu_json || '[]'));
-                                                    items[idx].href = String(v);
-                                                    formState.header_menu_json = JSON.stringify(items);
+                                                    const raw = formState.header_menu_json;
+                                                    const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
+                                                    items[idx] = { ...items[idx], href: String(v) };
+                                                    formState.header_menu_json = items;
                                                 }
                                             "
                                         />
@@ -544,9 +547,10 @@ function saveSettings(): void {
                                                 :checked="item.visible !== false"
                                                 @change="
                                                     (e) => {
-                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
-                                                        items[idx].visible = (e.target as HTMLInputElement).checked;
-                                                        formState.header_menu_json = JSON.stringify(items);
+                                                        const raw = formState.header_menu_json;
+                                                        const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
+                                                        items[idx] = { ...items[idx], visible: (e.target as HTMLInputElement).checked };
+                                                        formState.header_menu_json = items;
                                                     }
                                                 "
                                             />
@@ -561,10 +565,11 @@ function saveSettings(): void {
                                                 :disabled="idx === 0"
                                                 @click="
                                                     (() => {
-                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                        const raw = formState.header_menu_json;
+                                                        const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
                                                         if (idx > 0) {
                                                             [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
-                                                            formState.header_menu_json = JSON.stringify(items);
+                                                            formState.header_menu_json = items;
                                                         }
                                                     })()
                                                 "
@@ -576,13 +581,14 @@ function saveSettings(): void {
                                                 size="sm"
                                                 variant="ghost"
                                                 class="h-7 px-2 text-xs"
-                                                :disabled="idx === JSON.parse(String(formState.header_menu_json || '[]')).length - 1"
+                                                :disabled="idx === (Array.isArray(formState.header_menu_json) ? formState.header_menu_json : JSON.parse(String(formState.header_menu_json || '[]'))).length - 1"
                                                 @click="
                                                     (() => {
-                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                        const raw = formState.header_menu_json;
+                                                        const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
                                                         if (idx < items.length - 1) {
                                                             [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
-                                                            formState.header_menu_json = JSON.stringify(items);
+                                                            formState.header_menu_json = items;
                                                         }
                                                     })()
                                                 "
@@ -596,9 +602,10 @@ function saveSettings(): void {
                                                 class="h-7 px-2 text-xs text-destructive"
                                                 @click="
                                                     (() => {
-                                                        const items = JSON.parse(String(formState.header_menu_json || '[]'));
+                                                        const raw = formState.header_menu_json;
+                                                        const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
                                                         items.splice(idx, 1);
-                                                        formState.header_menu_json = JSON.stringify(items);
+                                                        formState.header_menu_json = items;
                                                     })()
                                                 "
                                             >
