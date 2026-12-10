@@ -541,21 +541,25 @@ function saveSettings(): void {
                                                 }
                                             "
                                         />
-                                        <label class="flex items-center gap-1.5 text-xs">
-                                            <input
-                                                type="checkbox"
-                                                :checked="item.visible !== false"
-                                                @change="
-                                                    (e) => {
-                                                        const raw = formState.header_menu_json;
-                                                        const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
-                                                        items[idx] = { ...items[idx], visible: (e.target as HTMLInputElement).checked };
-                                                        formState.header_menu_json = items;
-                                                    }
-                                                "
-                                            />
-                                            Show
-                                        </label>
+                                        <button
+                                            type="button"
+                                            class="h-7 rounded-full px-2.5 text-[11px] font-bold transition"
+                                            :class="
+                                                item.visible !== false
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-muted text-muted-foreground'
+                                            "
+                                            @click="
+                                                (() => {
+                                                    const raw = formState.header_menu_json;
+                                                    const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
+                                                    items[idx] = { ...items[idx], visible: item.visible === false };
+                                                    formState.header_menu_json = items;
+                                                })()
+                                            "
+                                        >
+                                            {{ item.visible !== false ? 'ON' : 'OFF' }}
+                                        </button>
                                         <div class="ml-auto flex items-center gap-1">
                                             <Button
                                                 type="button"
