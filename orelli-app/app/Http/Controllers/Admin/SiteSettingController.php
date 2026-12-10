@@ -74,4 +74,33 @@ class SiteSettingController extends Controller
 
         return back()->with('success', 'Website settings saved successfully!');
     }
+
+    private function ensureShiprocketSettings(): void
+    {
+        $defs = [
+            ['key' => 'shiprocket_enabled', 'label' => 'Enable Shiprocket Integration', 'type' => 'boolean', 'value' => '0', 'hint' => 'Turn on to push orders to Shiprocket from Admin Orders.', 'sort_order' => 900],
+            ['key' => 'shiprocket_test_mode', 'label' => 'Shiprocket Test Mode (Dry Run)', 'type' => 'boolean', 'value' => '1', 'hint' => 'When ON, simulates Shiprocket orders/AWB without booking real couriers.', 'sort_order' => 901],
+            ['key' => 'shiprocket_email', 'label' => 'Shiprocket API Email', 'type' => 'text', 'value' => '', 'hint' => 'API User email created in Shiprocket Settings -> API Users.', 'sort_order' => 902],
+            ['key' => 'shiprocket_password', 'label' => 'Shiprocket API Password', 'type' => 'text', 'value' => '', 'hint' => 'API User password from Shiprocket.', 'sort_order' => 903],
+            ['key' => 'shiprocket_pickup_location', 'label' => 'Shiprocket Pickup Location', 'type' => 'text', 'value' => 'Primary', 'hint' => 'Exact pickup address nickname saved in Shiprocket.', 'sort_order' => 904],
+            ['key' => 'shiprocket_weight', 'label' => 'Default Package Weight (kg)', 'type' => 'number', 'value' => '0.25', 'hint' => 'Default shipment weight in kg (e.g. 0.25).', 'sort_order' => 905],
+            ['key' => 'shiprocket_length', 'label' => 'Default Length (cm)', 'type' => 'number', 'value' => '15', 'hint' => 'Package length in cm.', 'sort_order' => 906],
+            ['key' => 'shiprocket_breadth', 'label' => 'Default Breadth (cm)', 'type' => 'number', 'value' => '12', 'hint' => 'Package breadth in cm.', 'sort_order' => 907],
+            ['key' => 'shiprocket_height', 'label' => 'Default Height (cm)', 'type' => 'number', 'value' => '8', 'hint' => 'Package height in cm.', 'sort_order' => 908],
+        ];
+
+        foreach ($defs as $def) {
+            SiteSetting::query()->firstOrCreate(
+                ['key' => $def['key']],
+                [
+                    'group' => 'cart_policies',
+                    'label' => $def['label'],
+                    'type' => $def['type'],
+                    'value' => $def['value'],
+                    'hint' => $def['hint'],
+                    'sort_order' => $def['sort_order'],
+                ]
+            );
+        }
+    }
 }
