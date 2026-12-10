@@ -904,6 +904,17 @@ function hasSubscription(items: OrderItem[]): boolean {
                                 class="h-9 w-full rounded-md border bg-background px-3 text-xs font-medium"
                             >
                                 <option
+                                    v-if="
+                                        modalPaymentStatus &&
+                                        !paymentStatusOptions.includes(
+                                            modalPaymentStatus,
+                                        )
+                                    "
+                                    :value="modalPaymentStatus"
+                                >
+                                    {{ modalPaymentStatus }}
+                                </option>
+                                <option
                                     v-for="ps in paymentStatusOptions"
                                     :key="ps"
                                     :value="ps"
