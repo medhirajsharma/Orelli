@@ -5844,7 +5844,15 @@ body {
       return;
     }
     if (hashTarget === '#builder') {
-      window.location.hash = 'builder';
+      if (typeof window.showView === 'function') {
+        window.showView('builder');
+      } else if (document.getElementById('builderView')) {
+        document.getElementById('homeView')?.classList.add('hidden');
+        document.getElementById('productView')?.classList.add('hidden');
+        document.getElementById('builderView')?.classList.remove('hidden');
+        if (typeof window.renderBuilderView === 'function') window.renderBuilderView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       return;
     }
     var el = document.querySelector(hashTarget);
