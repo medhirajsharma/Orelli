@@ -4697,7 +4697,6 @@ body {
           <div>
             <div class="${isRecommended ? 'text-brand' : 'text-mute'} mb-1">${s.iconSvg}</div>
             <p class="font-bold text-xs sm:text-sm text-ink">${s.name}</p>
-            <p class="text-[10px] sm:text-[11px] text-mute font-medium mt-0.5">${s.vol}</p>
           </div>
           <div class="mt-2 pt-0.5">
             ${isRecommended ? '<span class="inline-block bg-brand text-brandink text-[9px] sm:text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-2xs whitespace-nowrap">Recommended</span>' : '<span class="inline-block text-[9px] sm:text-[10px] text-mute font-medium bg-line/40 px-2 py-0.5 rounded-full whitespace-nowrap">Compatible</span>'}
