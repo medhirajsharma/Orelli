@@ -137,6 +137,52 @@ class ShiprocketService
         ];
     }
 
+    /**
+     * @return array{status: string, awb: string|null, courier: string|null, test_mode: bool}
+     */
+    public function trackShipment(Order $order): array
+    {
+        if (! $order->shiprocket_shipment_id) {
+            throw new RuntimeException('No Shiprocket shipment ID found for this order.');
+        }
+
+        if ($this->isTestMode() || str_starts_with((string) $order->shiprocket_order_id, 'SR-TEST-')) {
+            $next = match ($order->shiprocket_status) {
+                'TEST_CREATED' => 'IN_TRANSIT',
+                'IN_TRANSIT' => 'DELIVERED',
+                default => 'DELIVERED',
+            };
+
+            return [
+                'status' => $next,
+                'awb' => $order->shiprocket_awb,
+                'courier' => $order->shiprocket_courier,
+                'test_mode' => true,
+            ];
+        }
+
+        $s = $this->settings();
+        $token = $this->authenticate($s['shiprocket_email'] ?? '', $s['shiprocket_password'] ?? '');
+
+        $res = Http::withToken($token)
+            ->acceptJson()
+            ->timeout(15)
+            ->get(self::BASE_URL.'/courier/track/shipment/'.$order->shiprocket_shipment_id);
+
+        if (! $res->successful()) {
+            throw new RuntimeException('Shiprocket tracking error: '.($res->json('message') ?: $res->body()));
+        }
+
+        $data = $res->json('tracking_data.shipment_track.0') ?? [];
+
+        return [
+            'status' => (string) ($data['current_status'] ?? $order->shiprocket_status ?? 'IN_TRANSIT'),
+            'awb' => isset($data['awb_code']) && $data['awb_code'] !== '' ? (string) $data['awb_code'] : $order->shiprocket_awb,
+            'courier' => isset($data['courier_name']) && $data['courier_name'] !== '' ? (string) $data['courier_name'] : $order->shiprocket_courier,
+            'test_mode' => false,
+        ];
+    }
+
     private function authenticate(string $email, string $password): string
     {
         $email = trim($email);

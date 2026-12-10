@@ -132,6 +132,69 @@ class OrderController extends Controller
         }
     }
 
+    public function syncShiprocketStatus(Order $order, ShiprocketService $shiprocket): RedirectResponse
+    {
+        try {
+            $track = $shiprocket->trackShipment($order);
+            $order->update([
+                'shiprocket_status' => $track['status'],
+                'shiprocket_awb' => $track['awb'],
+                'shiprocket_courier' => $track['courier'],
+                'status' => $this->mapShiprocketOrderStatus($track['status'], $order->status),
+            ]);
+
+            return back()->with('success', 'Tracking synced: '.$track['status']);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function shiprocketWebhook(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $orderNumber = (string) $request->input('order_id', '');
+        $shipmentId = (string) $request->input('shipment_id', '');
+        $srStatus = (string) $request->input('current_status', $request->input('shipment_status', ''));
+
+        $order = Order::query()
+            ->when($orderNumber !== '', fn ($q) => $q->where('order_number', $orderNumber))
+            ->when($orderNumber === '' && $shipmentId !== '', fn ($q) => $q->where('shiprocket_shipment_id', $shipmentId))
+            ->first();
+
+        if (! $order) {
+            return response()->json(['ok' => false, 'message' => 'Order not found'], 404);
+        }
+
+        if ($srStatus !== '') {
+            $order->update([
+                'shiprocket_status' => $srStatus,
+                'shiprocket_awb' => $request->input('awb') ?: $order->shiprocket_awb,
+                'shiprocket_courier' => $request->input('courier_name') ?: $order->shiprocket_courier,
+                'status' => $this->mapShiprocketOrderStatus($srStatus, $order->status),
+            ]);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function mapShiprocketOrderStatus(string $srStatus, string $current): string
+    {
+        $upper = strtoupper(trim($srStatus));
+
+        if (str_contains($upper, 'DELIVERED')) {
+            return 'Delivered';
+        }
+
+        if (str_contains($upper, 'CANCEL')) {
+            return 'Cancelled';
+        }
+
+        if (str_contains($upper, 'TRANSIT') || str_contains($upper, 'PICKED') || str_contains($upper, 'SHIPPED') || str_contains($upper, 'OUT FOR DELIVERY')) {
+            return 'Shipped';
+        }
+
+        return $current;
+    }
+
     public function exportCsv(Request $request): StreamedResponse
     {
         $query = $this->filteredOrdersQuery($request)->orderByDesc('created_at')->orderByDesc('id');

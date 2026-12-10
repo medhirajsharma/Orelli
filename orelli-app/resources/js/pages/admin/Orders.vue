@@ -768,6 +768,20 @@ function hasSubscription(items: OrderItem[]): boolean {
                                     AWB: {{ activeOrder.shiprocket_awb }}
                                     <span v-if="activeOrder.shiprocket_courier">• {{ activeOrder.shiprocket_courier }}</span>
                                 </p>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="mt-1.5 h-6 text-[11px]"
+                                    @click="
+                                        router.post(
+                                            `/admin/orders/${activeOrder.id}/shiprocket/sync`,
+                                            {},
+                                            { preserveScroll: true, onSuccess: () => (activeOrder = null) },
+                                        )
+                                    "
+                                >
+                                    Sync Tracking
+                                </Button>
                             </div>
                             <Button
                                 v-else

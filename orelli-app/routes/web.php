@@ -40,6 +40,11 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/auth/logout', [CustomerAuthController::class, 'logout'])->name('auth.logout');
 });
 
+// Public Shiprocket Webhook (CSRF-exempt)
+Route::post('/webhooks/shiprocket', [OrderController::class, 'shiprocketWebhook'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->name('webhooks.shiprocket');
+
 // Vue 3 Admin Panel (Inertia)
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -80,6 +85,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
         Route::post('orders/{order}/shiprocket', [OrderController::class, 'pushToShiprocket'])->name('orders.shiprocket');
+        Route::post('orders/{order}/shiprocket/sync', [OrderController::class, 'syncShiprocketStatus'])->name('orders.shiprocket.sync');
 
         Route::get('abandoned-carts', [AbandonedCartController::class, 'index'])->name('abandoned-carts');
         Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions');
