@@ -1237,7 +1237,7 @@ body {
 
         <p id="bShip" class="mt-3 text-xs text-mute leading-snug"></p>
 
-        <button type="button" data-act="add" class="bCta mt-5 w-full bg-brand text-brandink font-bold rounded-full py-3.5 text-sm shadow hover:opacity-95 transition disabled:opacity-40 disabled:cursor-not-allowed">
+        <button type="button" data-act="add" onclick="window.addBuilderPackToCart()" class="bCta mt-5 w-full bg-brand text-brandink font-bold rounded-full py-3.5 text-sm shadow hover:opacity-95 transition disabled:opacity-40 disabled:cursor-not-allowed">
           Add Pack to Cart
         </button>
         <p id="bMsg" class="mt-2 text-center text-xs font-bold text-brand min-h-[1.25rem]" role="status"></p>
@@ -5114,9 +5114,17 @@ body {
       $('bMsg').textContent = '';
       renderBuilderView();
     } else if (t.dataset.act === 'add') {
+      window.addBuilderPackToCart();
+    }
+  });
+
+  window.addBuilderPackToCart = function() {
       var sz = BUILDER_SIZES[state.builder.k] || BUILDER_SIZES[0];
-    if (!sz) return;
-      if (sumBuilderPods() !== sz.n) return;
+      if (!sz) return;
+      if (sumBuilderPods() !== sz.n) {
+        showToast('Please select ' + sz.n + ' capsules to add this pack.');
+        return;
+      }
 
       var breakdown = [];
       var subtotal = 0;
@@ -5147,8 +5155,7 @@ body {
       addItemToCart(item);
       $('bMsg').textContent = '✓ Custom pack ' + (isSub ? 'subscription ' : '') + 'added to cart!';
       showToast('Custom ' + sz.n + '-pack' + (isSub ? ' subscription' : '') + ' added to cart');
-    }
-  });
+  };
 
   // -------------------------------------------------------------
   // MODALS & GENERAL EVENTS
