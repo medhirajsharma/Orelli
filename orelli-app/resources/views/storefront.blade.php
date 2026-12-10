@@ -1237,7 +1237,7 @@ body {
 
         <p id="bShip" class="mt-3 text-xs text-mute leading-snug"></p>
 
-        <button type="button" data-act="add" onclick="window.addBuilderPackToCart()" class="bCta mt-5 w-full bg-brand text-brandink font-bold rounded-full py-3.5 text-sm shadow hover:opacity-95 transition disabled:opacity-40 disabled:cursor-not-allowed">
+        <button type="button" onclick="window.addBuilderPackToCart()" class="bCta mt-5 w-full bg-brand text-brandink font-bold rounded-full py-3.5 text-sm shadow hover:opacity-95 transition disabled:opacity-40 disabled:cursor-not-allowed">
           Add Pack to Cart
         </button>
         <p id="bMsg" class="mt-2 text-center text-xs font-bold text-brand min-h-[1.25rem]" role="status"></p>
