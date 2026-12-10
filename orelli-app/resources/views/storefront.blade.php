@@ -2560,35 +2560,56 @@ body {
     });
   }
 
-  // Serving Suggestions Master Definitions with SVG Icons
+  // Serving Suggestions Master Definitions with Uploaded PNG Icons
   var SERVING_TYPES = [
-    {
-      key: 'ristretto',
-      name: 'Ristretto',
-      vol: '25 ml',
-      desc: 'Short & intense shot',
-      iconSvg: '<svg class="w-6 h-6 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v7a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/></svg>'
-    },
     {
       key: 'espresso',
       name: 'Espresso',
       vol: '40 ml',
       desc: 'Classic cup with crema',
-      iconSvg: '<svg class="w-6 h-6 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v8a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>'
+      iconSvg: '<img src="/images/serving-icons/Espresso.png" alt="Espresso" class="w-8 h-8 mx-auto object-contain" />'
     },
     {
       key: 'lungo',
       name: 'Lungo',
       vol: '110 ml',
       desc: 'Extended smooth cup',
-      iconSvg: '<svg class="w-6 h-6 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 7h1a4 4 0 0 1 0 8h-1"/><path d="M3 6h16v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6z"/><line x1="7" y1="2" x2="7" y2="4"/><line x1="11" y1="2" x2="11" y2="4"/><line x1="15" y1="2" x2="15" y2="4"/></svg>'
+      iconSvg: '<img src="/images/serving-icons/Lungo.png" alt="Lungo" class="w-8 h-8 mx-auto object-contain" />'
     },
     {
-      key: 'milk',
-      name: 'With Milk',
-      vol: 'Latte / Cappuccino',
-      desc: 'Blends with warm froth',
-      iconSvg: '<svg class="w-6 h-6 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2h8v4H8z"/><path d="M7 6h10l1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L7 6z"/><path d="M10 13c1 1 3 1 4 0"/></svg>'
+      key: 'cappuccino',
+      name: 'Cappuccino',
+      vol: '150 ml',
+      desc: 'Rich foam & espresso',
+      iconSvg: '<img src="/images/serving-icons/Cappuccino.png" alt="Cappuccino" class="w-8 h-8 mx-auto object-contain" />'
+    },
+    {
+      key: 'latte',
+      name: 'Latte',
+      vol: '200 ml',
+      desc: 'Silky steamed milk',
+      iconSvg: '<img src="/images/serving-icons/Latte.png" alt="Latte" class="w-8 h-8 mx-auto object-contain" />'
+    },
+    {
+      key: 'flat-white',
+      name: 'Flat White',
+      vol: '160 ml',
+      desc: 'Velvety micro-foam',
+      iconSvg: '<img src="/images/serving-icons/Flat White.png" alt="Flat White" class="w-8 h-8 mx-auto object-contain" />'
+    },
+    {
+      key: 'iced-americano',
+      name: 'Iced Americano',
+      vol: '180 ml',
+      desc: 'Crisp over ice',
+      iconSvg: '<img src="/images/serving-icons/Iced Americano.png" alt="Iced Americano" class="w-8 h-8 mx-auto object-contain" />'
+    },
+    {
+      key: 'iced-latte',
+      name: 'Iced Latte',
+      vol: '220 ml',
+      desc: 'Chilled & creamy',
+      iconSvg: '<img src="/images/serving-icons/Iced Latte.png" alt="Iced Latte" class="w-8 h-8 mx-auto object-contain" />'
     }
   ];
 

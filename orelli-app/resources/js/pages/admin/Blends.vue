@@ -121,10 +121,13 @@ function resetFilters(): void {
 }
 
 const serveOptions = [
-    { icon: 'ristretto', label: 'Ristretto (25ml)' },
-    { icon: 'espresso', label: 'Espresso (40ml)' },
-    { icon: 'lungo', label: 'Lungo (110ml)' },
-    { icon: 'milk', label: 'With Milk' },
+    { icon: 'espresso', label: 'Espresso (40ml)', img: '/images/serving-icons/Espresso.png' },
+    { icon: 'lungo', label: 'Lungo (110ml)', img: '/images/serving-icons/Lungo.png' },
+    { icon: 'cappuccino', label: 'Cappuccino', img: '/images/serving-icons/Cappuccino.png' },
+    { icon: 'latte', label: 'Latte', img: '/images/serving-icons/Latte.png' },
+    { icon: 'flat-white', label: 'Flat White', img: '/images/serving-icons/Flat White.png' },
+    { icon: 'iced-americano', label: 'Iced Americano', img: '/images/serving-icons/Iced Americano.png' },
+    { icon: 'iced-latte', label: 'Iced Latte', img: '/images/serving-icons/Iced Latte.png' },
 ];
 
 const bgClasses = [
@@ -882,7 +885,12 @@ function deleteBlend(blend: BlendRow): void {
                                             )
                                     "
                                 />
-                                {{ srv.label }}
+                                <img
+                                    :src="srv.img"
+                                    :alt="srv.label"
+                                    class="size-5 shrink-0 object-contain"
+                                />
+                                <span>{{ srv.label }}</span>
                             </label>
                         </div>
                     </div>
