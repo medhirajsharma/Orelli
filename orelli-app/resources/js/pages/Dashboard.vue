@@ -117,12 +117,14 @@ function formatDate(iso: string): string {
         </div>
 
         <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-            <Card class="gap-0.5 px-3.5 py-2.5">
+            <Card class="gap-0.5 border-emerald-500/30 bg-emerald-500/5 px-3.5 py-2.5 dark:bg-emerald-500/10">
                 <div
-                    class="flex items-center justify-between text-xs text-muted-foreground"
+                    class="flex items-center justify-between text-xs font-medium text-emerald-700 dark:text-emerald-300"
                 >
                     <span>Total Revenue</span>
-                    <IndianRupee class="size-3.5" />
+                    <span class="rounded-md bg-emerald-500/15 p-1">
+                        <IndianRupee class="size-3.5" />
+                    </span>
                 </div>
                 <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ formatInr(stats.totalRevenue) }}
@@ -132,12 +134,14 @@ function formatDate(iso: string): string {
                 </p>
             </Card>
 
-            <Card class="gap-0.5 px-3.5 py-2.5">
+            <Card class="gap-0.5 border-blue-500/30 bg-blue-500/5 px-3.5 py-2.5 dark:bg-blue-500/10">
                 <div
-                    class="flex items-center justify-between text-xs text-muted-foreground"
+                    class="flex items-center justify-between text-xs font-medium text-blue-700 dark:text-blue-300"
                 >
                     <span>Orders</span>
-                    <ShoppingBag class="size-3.5" />
+                    <span class="rounded-md bg-blue-500/15 p-1">
+                        <ShoppingBag class="size-3.5" />
+                    </span>
                 </div>
                 <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ stats.totalOrders }}
@@ -150,12 +154,14 @@ function formatDate(iso: string): string {
                 </Link>
             </Card>
 
-            <Card class="gap-0.5 px-3.5 py-2.5">
+            <Card class="gap-0.5 border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 dark:bg-amber-500/10">
                 <div
-                    class="flex items-center justify-between text-xs text-muted-foreground"
+                    class="flex items-center justify-between text-xs font-medium text-amber-700 dark:text-amber-300"
                 >
                     <span>Coffee Blends</span>
-                    <Coffee class="size-3.5" />
+                    <span class="rounded-md bg-amber-500/15 p-1">
+                        <Coffee class="size-3.5" />
+                    </span>
                 </div>
                 <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ stats.activeBlends }}
@@ -165,12 +171,14 @@ function formatDate(iso: string): string {
                 </p>
             </Card>
 
-            <Card class="gap-0.5 px-3.5 py-2.5">
+            <Card class="gap-0.5 border-rose-500/30 bg-rose-500/5 px-3.5 py-2.5 dark:bg-rose-500/10">
                 <div
-                    class="flex items-center justify-between text-xs text-muted-foreground"
+                    class="flex items-center justify-between text-xs font-medium text-rose-700 dark:text-rose-300"
                 >
                     <span>Open Inquiries</span>
-                    <MessageSquare class="size-3.5" />
+                    <span class="rounded-md bg-rose-500/15 p-1">
+                        <MessageSquare class="size-3.5" />
+                    </span>
                 </div>
                 <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ stats.openInquiries }}
@@ -183,12 +191,14 @@ function formatDate(iso: string): string {
                 </Link>
             </Card>
 
-            <Card class="gap-0.5 px-3.5 py-2.5">
+            <Card class="gap-0.5 border-violet-500/30 bg-violet-500/5 px-3.5 py-2.5 dark:bg-violet-500/10">
                 <div
-                    class="flex items-center justify-between text-xs text-muted-foreground"
+                    class="flex items-center justify-between text-xs font-medium text-violet-700 dark:text-violet-300"
                 >
                     <span>Coffee Club</span>
-                    <Users class="size-3.5" />
+                    <span class="rounded-md bg-violet-500/15 p-1">
+                        <Users class="size-3.5" />
+                    </span>
                 </div>
                 <p class="mt-0.5 text-xl leading-tight font-bold">
                     {{ stats.newsletterSubscribers }}
