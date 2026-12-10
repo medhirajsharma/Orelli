@@ -48,6 +48,12 @@ class Order extends Model
         'razorpay_order_id',
         'razorpay_payment_id',
         'razorpay_signature',
+        'shiprocket_order_id',
+        'shiprocket_shipment_id',
+        'shiprocket_awb',
+        'shiprocket_courier',
+        'shiprocket_status',
+        'shiprocket_payload',
         'subtotal',
         'discount_amount',
         'beans_redeemed',
@@ -72,6 +78,7 @@ class Order extends Model
             'shipping_fee' => 'integer',
             'total_amount' => 'integer',
             'items_json' => 'array',
+            'shiprocket_payload' => 'array',
         ];
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\HandlesAdminListing;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\ShiprocketService;
 use App\Models\SiteSetting;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -104,6 +105,31 @@ class OrderController extends Controller
             'order' => $order,
             'settings' => $settings,
         ]);
+    }
+
+    public function pushToShiprocket(Order $order, ShiprocketService $shiprocket): RedirectResponse
+    {
+        if ($order->shiprocket_order_id) {
+            return back()->with('error', 'Order #'.$order->order_number.' is already pushed to Shiprocket ('.$order->shiprocket_order_id.').');
+        }
+
+        try {
+            $res = $shiprocket->createShipment($order);
+            $order->update([
+                'shiprocket_order_id' => $res['order_id'],
+                'shiprocket_shipment_id' => $res['shipment_id'],
+                'shiprocket_awb' => $res['awb'],
+                'shiprocket_courier' => $res['courier'],
+                'shiprocket_status' => $res['status'],
+                'shiprocket_payload' => $res['payload'],
+            ]);
+
+            $modeLabel = $res['test_mode'] ? ' (Test Mode)' : '';
+
+            return back()->with('success', 'Shiprocket shipment created'.$modeLabel.': '.$res['order_id']);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     public function exportCsv(Request $request): StreamedResponse

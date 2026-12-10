@@ -59,6 +59,11 @@ type OrderRow = {
     payment_status: string;
     razorpay_order_id?: string | null;
     razorpay_payment_id?: string | null;
+    shiprocket_order_id?: string | null;
+    shiprocket_shipment_id?: string | null;
+    shiprocket_awb?: string | null;
+    shiprocket_courier?: string | null;
+    shiprocket_status?: string | null;
     coupon_code: string | null;
     subtotal: number;
     discount_amount: number;
@@ -751,6 +756,34 @@ function hasSubscription(items: OrderItem[]): boolean {
                                 Placed:
                                 {{ formatDateTime(activeOrder.created_at) }}
                             </p>
+                            <div
+                                v-if="activeOrder.shiprocket_order_id"
+                                class="mt-2 rounded-md border bg-muted/30 p-2 text-[11px]"
+                            >
+                                <p class="font-semibold">
+                                    Shiprocket: {{ activeOrder.shiprocket_order_id }}
+                                    <span class="ml-1 text-muted-foreground">({{ activeOrder.shiprocket_status }})</span>
+                                </p>
+                                <p v-if="activeOrder.shiprocket_awb" class="font-mono text-muted-foreground">
+                                    AWB: {{ activeOrder.shiprocket_awb }}
+                                    <span v-if="activeOrder.shiprocket_courier">• {{ activeOrder.shiprocket_courier }}</span>
+                                </p>
+                            </div>
+                            <Button
+                                v-else
+                                size="sm"
+                                variant="outline"
+                                class="mt-2 h-7 text-xs"
+                                @click="
+                                    router.post(
+                                        `/admin/orders/${activeOrder.id}/shiprocket`,
+                                        {},
+                                        { preserveScroll: true, onSuccess: () => (activeOrder = null) },
+                                    )
+                                "
+                            >
+                                Ship with Shiprocket
+                            </Button>
                         </div>
                     </div>
 

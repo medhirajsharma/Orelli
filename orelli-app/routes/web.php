@@ -79,6 +79,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('orders/bulk-status', [OrderController::class, 'bulkStatus'])->name('orders.bulk-status');
         Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('orders/{order}/shiprocket', [OrderController::class, 'pushToShiprocket'])->name('orders.shiprocket');
 
         Route::get('abandoned-carts', [AbandonedCartController::class, 'index'])->name('abandoned-carts');
         Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions');
