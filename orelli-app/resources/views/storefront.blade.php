@@ -4558,15 +4558,13 @@ body {
 
               <!-- Extraction Icons Row (Visual Bar) -->
               <div class="mt-2.5 pt-2 border-t border-line">
-                <span class="text-[10px] font-bold text-mute uppercase tracking-wider block mb-1">Extraction Profile:</span>
-                <div class="grid grid-cols-4 gap-1">
+                <span class="text-[10px] font-bold text-mute uppercase tracking-wider block mb-1.5">Extraction Profile:</span>
+                <div class="flex flex-wrap gap-1.5">
                   ${SERVING_TYPES.map(function(s) {
                     var isRec = b.serveIcons.includes(s.key);
-                    var label = s.key === 'milk' ? 'Milk' : (s.key === 'ristretto' ? 'Ristretto' : (s.key === 'espresso' ? 'Espresso' : 'Lungo'));
                     return `
-                      <div class="p-1 rounded-lg border text-center transition ${isRec ? 'border-brand bg-brand/10 text-brand font-bold shadow-2xs' : 'border-line/60 bg-bg/50 text-mute opacity-40'}" title="${s.name} (${s.vol})">
-                        <div class="w-4 h-4 mx-auto">${s.iconSvg.replace('w-6 h-6 mx-auto', 'w-3.5 h-3.5 mx-auto')}</div>
-                        <span class="text-[8px] block font-semibold mt-0.5 truncate">${label}</span>
+                      <div class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${isRec ? 'border-brand bg-brand/10 shadow-2xs' : 'border-line/60 bg-bg/50 opacity-35'}" title="${s.name}">
+                        ${s.iconSvg.replace('w-8 h-8 mx-auto', 'w-6 h-6')}
                       </div>
                     `;
                   }).join('')}
