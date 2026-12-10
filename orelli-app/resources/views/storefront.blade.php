@@ -400,7 +400,7 @@ body {
 <header class="sticky top-0 z-40 bg-bg/95 backdrop-blur border-b border-line">
   <div class="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4">
     <!-- Logo with Gilden Typography or Uploaded Day/Night Logo -->
-    <a href="#" class="flex items-center gap-2 sm:gap-2.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-brand shrink-0 mr-3 lg:mr-6">
+    <a href="/" class="flex items-center gap-2 sm:gap-2.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-brand shrink-0 mr-3 lg:mr-6">
       @if($logoLight !== '' || $logoDark !== '')
         <img src="{{ $logoLight !== '' ? $logoLight : $logoDark }}" alt="{{ $s('brand_name', 'Orelli') }}" style="height: {{ $logoHeight }}px;" class="orelli-logo-light w-auto object-contain" />
         <img src="{{ $logoDark !== '' ? $logoDark : $logoLight }}" alt="{{ $s('brand_name', 'Orelli') }}" style="height: {{ $logoHeight }}px;" class="orelli-logo-dark w-auto object-contain" />
@@ -5829,6 +5829,7 @@ body {
 <script>
 (function () {
   var pathToHash = {
+    '/': '',
     '/blends': '#series',
     '/custom-pack': '#builder',
     '/origins': '#origins',
@@ -5854,7 +5855,9 @@ body {
     if (!link) return;
     var href = link.getAttribute('href');
     var cleanPath = null;
-    if (href && pathToHash[href]) {
+    if (href === '/') {
+      cleanPath = '/';
+    } else if (href && pathToHash[href]) {
       cleanPath = href;
     } else if (href && hashToPath[href]) {
       cleanPath = hashToPath[href];
