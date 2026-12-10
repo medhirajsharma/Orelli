@@ -31,7 +31,7 @@
     header h1 { margin: 0; font-size: 26px; }
     header p { margin: 6px 0 0; opacity: 0.9; font-size: 14px; }
     .container {
-      max-width: 960px;
+      max-width: 1000px;
       margin: 24px auto;
       padding: 0 18px 48px;
     }
@@ -106,10 +106,30 @@
       padding: 3px 8px;
       border-radius: 6px;
     }
-    ul { margin: 8px 0 0; padding-left: 20px; }
-    li { margin-bottom: 6px; font-size: 14px; }
+    p.desc { margin: 4px 0 12px; font-size: 14px; color: var(--mute); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      background: #f3f1ec;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .field { font-weight: 600; color: var(--brand); white-space: nowrap; }
     .tip {
-      margin-top: 10px;
+      margin-top: 12px;
       padding: 10px 14px;
       background: #fbf8f3;
       border-left: 3px solid var(--accent);
@@ -138,12 +158,12 @@
 <body>
   <header>
     <h1>Orelli Coffee — Admin Panel Help Guide</h1>
-    <p>Complete step-by-step reference for where and how to manage entries in the admin panel.</p>
+    <p>Exact admin input fields and where each entry displays on the live Orelli website.</p>
   </header>
 
   <div class="container">
     <div class="search-box">
-      <input id="helpSearch" type="search" placeholder="Search help topics (e.g., coupon, invoice, logo, quiz, blend)..." autocomplete="off" />
+      <input id="helpSearch" type="search" placeholder="Search any field, page, or website section (e.g., intensity, pin_x, coupon, invoice, logo)..." autocomplete="off" />
       <button id="clearSearch" class="search-clear" type="button" aria-label="Clear search">&times;</button>
     </div>
 
@@ -151,17 +171,15 @@
       <h2>Quick Navigation</h2>
       <div class="toc-grid">
         <a href="#login">1. Admin Login</a>
-        <a href="#dashboard">2. Dashboard</a>
-        <a href="#blends">3. Products / Blends</a>
-        <a href="#origins">4. Origins &amp; Map</a>
-        <a href="#faqs">5. FAQs &amp; Policies</a>
-        <a href="#quiz">6. Coffee Quiz &amp; Mapping</a>
-        <a href="#coupons">7. Coupons &amp; Promo Codes</a>
-        <a href="#orders">8. Orders &amp; Invoices</a>
-        <a href="#abandoned">9. Abandoned Carts</a>
-        <a href="#subscriptions">10. Subscriptions (Auto-Refill)</a>
-        <a href="#inquiries">11. Inquiries &amp; Leads</a>
-        <a href="#settings">12. Website CMS (Settings)</a>
+        <a href="#blends">2. Products / Blends</a>
+        <a href="#origins">3. Origins &amp; Map</a>
+        <a href="#faqs">4. FAQs &amp; Policies</a>
+        <a href="#quiz">5. Coffee Quiz &amp; Mapping</a>
+        <a href="#coupons">6. Coupons &amp; Promo Codes</a>
+        <a href="#orders">7. Orders &amp; Invoices</a>
+        <a href="#subscriptions">8. Subscriptions</a>
+        <a href="#inquiries">9. Inquiries &amp; Abandoned Carts</a>
+        <a href="#settings">10. Website CMS (Settings)</a>
       </div>
     </div>
 
@@ -169,101 +187,143 @@
 
     <section id="login">
       <h3>1. Admin Login <span class="route">/admin/login</span></h3>
-      <ul>
-        <li>Open <strong>/admin/login</strong> in your browser to access the admin panel.</li>
-        <li>Sign in using your registered Admin Email &amp; Password (or Passkey).</li>
-        <li>Public registration is disabled, so external users cannot create admin accounts.</li>
-      </ul>
-    </section>
-
-    <section id="dashboard">
-      <h3>2. Dashboard <span class="route">/dashboard</span></h3>
-      <ul>
-        <li>Provides a quick overview of total orders, revenue, active subscriptions, and recent storefront activity.</li>
-      </ul>
+      <p class="desc">Secure entry point for store administrators. Public registration is disabled.</p>
+      <table>
+        <thead><tr><th>Input Field</th><th>Purpose &amp; Where It Shows</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Email &amp; Password / Passkey</td><td>Authenticates admin access to <code>/dashboard</code> and all <code>/admin/*</code> pages.</td></tr>
+          <tr><td class="field">Remember Me</td><td>Keeps your admin session signed in across browser restarts.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="blends">
-      <h3>3. Products / Blends <span class="route">/admin/blends</span></h3>
-      <ul>
-        <li><strong>Add / Edit Blend:</strong> Click <em>Add Blend</em> to create a new coffee product or edit an existing one.</li>
-        <li><strong>Fields:</strong> Enter Name, Price (INR), Intensity, Roast Level, Tasting Notes, Pack Size, Stock Status, and upload the Product Image.</li>
-        <li><strong>Delete:</strong> Deleting a blend uses soft delete—it is hidden from the storefront while remaining safely archived in the database.</li>
-      </ul>
+      <h3>2. Products / Blends <span class="route">/admin/blends</span></h3>
+      <p class="desc">Controls all coffee capsule products shown in the Storefront Shop Grid, Product Detail Modal, and Quiz Results.</p>
+      <table>
+        <thead><tr><th>Admin Input Field</th><th>Where It Displays on Website</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Name &amp; Slug</td><td>Product card title, Product Detail heading, Cart drawer, Order items, and Invoice.</td></tr>
+          <tr><td class="field">Price (INR)</td><td>Product card price, Cart subtotal, Subscription discounted price, and Checkout total.</td></tr>
+          <tr><td class="field">Intensity (1–12) &amp; Roast</td><td>Intensity badge/bar and Roast label on each blend card and Product Detail view.</td></tr>
+          <tr><td class="field">Tag</td><td>Highlight pill on the product card (e.g., <em>Best Seller</em>, <em>Single Origin</em>).</td></tr>
+          <tr><td class="field">Tasting Notes &amp; Description</td><td>Displayed on the blend card subtitle and full Product Detail modal.</td></tr>
+          <tr><td class="field">Color (Hex) &amp; Bg Class</td><td>Accent color styling for the blend card and capsule badge.</td></tr>
+          <tr><td class="field">Image URL / Upload</td><td>Main product thumbnail on the Shop Grid, Product Detail gallery, and Cart drawer.</td></tr>
+          <tr><td class="field">Sort Order</td><td>Controls the display order of blends on the storefront (lower number appears first).</td></tr>
+          <tr><td class="field">Quiz Key / Badge / Notes / Desc</td><td>Shown when a customer completes the Coffee Quiz and gets matched to this blend.</td></tr>
+        </tbody>
+      </table>
+      <div class="tip"><strong>Soft Delete:</strong> Deleting a blend hides it from the storefront immediately while keeping past order history intact in the database.</div>
     </section>
 
     <section id="origins">
-      <h3>4. Origins &amp; Map <span class="route">/admin/origins</span></h3>
-      <ul>
-        <li>Manage coffee origin regions (Country, Region, Altitude, Tasting Notes) displayed on the storefront Origins section and map.</li>
-      </ul>
+      <h3>3. Origins &amp; Map <span class="route">/admin/origins</span></h3>
+      <p class="desc">Powers the interactive Coffee Origins World Map and region cards on the storefront.</p>
+      <table>
+        <thead><tr><th>Admin Input Field</th><th>Where It Displays on Website</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Country, Flag &amp; Region</td><td>Origin card header and map pin tooltip in the <em>Origins</em> section.</td></tr>
+          <tr><td class="field">Elevation &amp; Soil</td><td>Displayed inside the Origin detail card (terroir specs).</td></tr>
+          <tr><td class="field">Character &amp; Blends Used</td><td>Flavor profile summary and which Orelli blends use beans from this region.</td></tr>
+          <tr><td class="field">Badge</td><td>Optional highlight tag on the origin card.</td></tr>
+          <tr><td class="field">Pin X (%) &amp; Pin Y (%)</td><td>Exact horizontal &amp; vertical percentage coordinates for the interactive map pin.</td></tr>
+          <tr><td class="field">Pin Label &amp; Sort Order</td><td>Label shown next to the map pin and ordering of origin cards.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="faqs">
-      <h3>5. FAQs &amp; Policies <span class="route">/admin/faqs</span></h3>
-      <ul>
-        <li>Add, edit, or remove Frequently Asked Questions (Question &amp; Answer) shown on the storefront.</li>
-      </ul>
+      <h3>4. FAQs &amp; Policies <span class="route">/admin/faqs</span></h3>
+      <p class="desc">Controls the accordion FAQ section on the storefront.</p>
+      <table>
+        <thead><tr><th>Admin Input Field</th><th>Where It Displays on Website</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Question &amp; Answer</td><td>Clickable accordion items in the storefront FAQ section.</td></tr>
+          <tr><td class="field">Category / Placement</td><td>Groups or filters FAQs by section/topic on the storefront.</td></tr>
+          <tr><td class="field">Sort Order &amp; Active</td><td>Controls display order and whether the FAQ is visible to customers.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="quiz">
-      <h3>6. Coffee Quiz &amp; Mapping <span class="route">/admin/quiz</span></h3>
-      <ul>
-        <li><strong>Quiz Questions:</strong> Add or edit customer taste quiz questions and answer options.</li>
-        <li><strong>Blend Mapping:</strong> Map each quiz profile/result to the recommended Orelli Blend.</li>
-      </ul>
+      <h3>5. Coffee Quiz &amp; Mapping <span class="route">/admin/quiz</span></h3>
+      <p class="desc">Manages the interactive "Find Your Blend" quiz modal on the storefront.</p>
+      <table>
+        <thead><tr><th>Admin Input Field</th><th>Where It Displays on Website</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Question Key &amp; Sort Order</td><td>Internal identifier and step order in the storefront Quiz modal.</td></tr>
+          <tr><td class="field">Topic &amp; Category Label</td><td>Step badge/category shown above the quiz question.</td></tr>
+          <tr><td class="field">Question Text &amp; Options</td><td>The question and clickable answer cards shown to customers.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="coupons">
-      <h3>7. Coupons &amp; Promo Codes <span class="route">/admin/coupons</span></h3>
-      <ul>
-        <li><strong>Coupon Code:</strong> Enter an uppercase code (e.g., <code>WELCOME10</code>, <code>FLAT150</code>).</li>
-        <li><strong>Discount Type:</strong> Choose between <em>Percentage (%)</em> or <em>Flat Amount (₹)</em>.</li>
-        <li><strong>Max Discount Cap (₹):</strong> Optional cap for percentage coupons (e.g., 10% off up to ₹200).</li>
-        <li><strong>Min Order (INR):</strong> Minimum cart subtotal required to apply the coupon (0 means no minimum).</li>
-        <li><strong>Usage Limit &amp; Expiry Date:</strong> Set how many total times the coupon can be redeemed and when it expires.</li>
-      </ul>
-      <div class="tip"><strong>Tip:</strong> The coupons table displays live <em>Usage</em> (used / limit) and <em>Expiry</em> status for every promo code.</div>
+      <h3>6. Coupons &amp; Promo Codes <span class="route">/admin/coupons</span></h3>
+      <p class="desc">Creates promo codes customers enter in the Slide-Out Cart Drawer.</p>
+      <table>
+        <thead><tr><th>Admin Input Field</th><th>Where It Displays &amp; Applies on Website</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Coupon Code</td><td>Customer enters this in the Cart Drawer; shown on Order summary &amp; Printable Invoice.</td></tr>
+          <tr><td class="field">Discount Type</td><td>Choose <strong>Percentage (%)</strong> or <strong>Flat Amount (₹)</strong> off the cart subtotal.</td></tr>
+          <tr><td class="field">Discount Value</td><td>Percentage (1–90%) or flat ₹ amount deducted at checkout.</td></tr>
+          <tr><td class="field">Max Discount Cap (₹)</td><td>Optional maximum ₹ discount limit for percentage coupons (e.g., 10% off up to ₹200).</td></tr>
+          <tr><td class="field">Min Order (INR)</td><td>Minimum cart subtotal required before the coupon is accepted.</td></tr>
+          <tr><td class="field">Usage Limit &amp; Expiry Date</td><td>Automatically blocks expired coupons or coupons that hit their max redemptions.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="orders">
-      <h3>8. Orders &amp; Invoices <span class="route">/admin/orders</span></h3>
-      <ul>
-        <li><strong>Order Status:</strong> Update status to Pending, Confirmed, Shipped, Delivered, or Cancelled (single or bulk).</li>
-        <li><strong>Invoices:</strong> View/print individual order invoices or export orders to CSV.</li>
-        <li><strong>Discounts:</strong> Applied coupon codes and discount amounts appear on both order details and printable invoices.</li>
-      </ul>
-    </section>
-
-    <section id="abandoned">
-      <h3>9. Abandoned Carts <span class="route">/admin/abandoned-carts</span></h3>
-      <ul>
-        <li>View customers who added items to their cart but did not complete checkout.</li>
-      </ul>
+      <h3>7. Orders &amp; Invoices <span class="route">/admin/orders</span></h3>
+      <p class="desc">Manage customer orders, payment status, and printable GST/order invoices.</p>
+      <table>
+        <thead><tr><th>Admin Control</th><th>What It Updates</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Order Status</td><td>Updates customer's order tracking status (Pending, Confirmed, Shipped, Delivered, Cancelled).</td></tr>
+          <tr><td class="field">View / Print Invoice</td><td>Opens the formatted invoice showing items, coupon code, discount, shipping, and total.</td></tr>
+          <tr><td class="field">Export CSV</td><td>Downloads filtered orders for accounting and fulfillment.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="subscriptions">
-      <h3>10. Subscriptions (Auto-Refill) <span class="route">/admin/subscriptions</span></h3>
-      <ul>
-        <li>Manage recurring capsule/coffee subscriptions.</li>
-        <li>You can <strong>Dispatch</strong> a cycle, <strong>Skip</strong> a cycle, update status, or export subscriptions to CSV.</li>
-      </ul>
+      <h3>8. Subscriptions (Auto-Refill) <span class="route">/admin/subscriptions</span></h3>
+      <p class="desc">Manage recurring customer capsule deliveries.</p>
+      <table>
+        <thead><tr><th>Admin Control</th><th>What It Does</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Dispatch Cycle</td><td>Creates/dispatches the next scheduled refill order for the subscriber.</td></tr>
+          <tr><td class="field">Skip Cycle / Status</td><td>Skips the upcoming cycle or pauses/cancels the subscription (also visible in customer account).</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="inquiries">
-      <h3>11. Inquiries &amp; Leads <span class="route">/admin/inquiries</span></h3>
-      <ul>
-        <li>Review contact form submissions, corporate quote requests, newsletter signups, and back-in-stock notifications.</li>
-        <li>Update inquiry status or export leads to CSV.</li>
-      </ul>
+      <h3>9. Inquiries &amp; Abandoned Carts <span class="route">/admin/inquiries</span> &amp; <span class="route">/admin/abandoned-carts</span></h3>
+      <p class="desc">Tracks customer leads and incomplete checkouts from the storefront.</p>
+      <table>
+        <thead><tr><th>Source on Website</th><th>Where It Appears in Admin</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Contact, Corporate Quote, Newsletter, Notify-Stock</td><td>All submissions appear in <strong>Inquiries &amp; Leads</strong> with status tracking &amp; CSV export.</td></tr>
+          <tr><td class="field">Incomplete Carts</td><td>Customers who added items without ordering appear in <strong>Abandoned Carts</strong>.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="settings">
-      <h3>12. Website CMS (Settings) <span class="route">/admin/settings</span></h3>
-      <ul>
-        <li><strong>Branding &amp; Logos:</strong> Upload Site Logo (Light/Dark) here—it automatically appears on both the storefront and admin login page.</li>
-        <li><strong>Storefront Content:</strong> Update hero text, Why Orelli pillars, story copy, shipping fees, free shipping threshold, WhatsApp number, and Razorpay settings.</li>
-      </ul>
+      <h3>10. Website CMS (Settings) <span class="route">/admin/settings</span></h3>
+      <p class="desc">Global branding, storefront copy, shipping rules, and payment gateway configuration.</p>
+      <table>
+        <thead><tr><th>Admin Setting</th><th>Where It Displays / Applies on Website</th></tr></thead>
+        <tbody>
+          <tr><td class="field">Site Logo (Light / Dark)</td><td>Storefront header/footer and Admin Login page (<code>/admin/login</code>).</td></tr>
+          <tr><td class="field">Hero, Why Orelli, Story Copy</td><td>Main landing page sections on <code>/</code>.</td></tr>
+          <tr><td class="field">Shipping Fee &amp; Free-Ship Min</td><td>Cart Drawer and Checkout shipping calculation.</td></tr>
+          <tr><td class="field">WhatsApp Number &amp; Razorpay</td><td>"Order via WhatsApp" button and Razorpay Checkout modal.</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <footer>
