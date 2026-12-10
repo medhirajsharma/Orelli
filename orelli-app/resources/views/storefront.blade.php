@@ -5827,6 +5827,17 @@ body {
     '/quiz': '#quiz'
   };
 
+  var hashToPath = {
+    '#series': '/blends',
+    '#builder': '/custom-pack',
+    '#origins': '/origins',
+    '#story': '/our-story',
+    '#sustainability': '/sustainability',
+    '#faqs': '/faqs',
+    '#contact': '/contact',
+    '#quiz': '/quiz'
+  };
+
   function navigateToTarget(hashTarget) {
     if (hashTarget === '#quiz' && typeof window.openQuizModal === 'function') {
       window.openQuizModal();
@@ -5852,6 +5863,13 @@ body {
         history.pushState({}, '', href);
       }
       navigateToTarget(pathMap[href]);
+    } else if (href && hashToPath[href]) {
+      e.preventDefault();
+      var cleanPath = hashToPath[href];
+      if (window.location.pathname !== cleanPath) {
+        history.pushState({}, '', cleanPath);
+      }
+      navigateToTarget(href);
     }
   });
 
