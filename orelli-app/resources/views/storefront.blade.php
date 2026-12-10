@@ -5121,8 +5121,9 @@ body {
   window.addBuilderPackToCart = function() {
       var sz = BUILDER_SIZES[state.builder.k] || BUILDER_SIZES[0];
       if (!sz) return;
-      if (sumBuilderPods() !== sz.n) {
-        showToast('Please select ' + sz.n + ' capsules to add this pack.');
+      var currentPods = sumBuilderPods();
+      if (currentPods !== sz.n) {
+        showToast('Please select exactly ' + sz.n + ' capsules (currently ' + currentPods + ').');
         return;
       }
 
