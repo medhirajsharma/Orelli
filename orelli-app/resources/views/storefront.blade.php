@@ -106,17 +106,26 @@
 @endphp
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>{{ $s('site_title', 'Orelli Coffee: Nespresso® Compatible Recyclable Aluminium Capsules') }}</title>
-<meta name="description" content="{{ $s('meta_description') }}">
+@php
+  $baseUrl = rtrim($s('canonical_url', 'https://orellicoffee.com/'), '/');
+  $pageTitle = !empty($productPage) ? ($productPage['name'].' | '.$s('brand_full_name', 'Orelli Coffee')) : $s('site_title', 'Orelli Coffee: Nespresso® Compatible Recyclable Aluminium Capsules');
+  $pageDesc = !empty($productPage) && $productPage['description'] !== '' ? \Illuminate\Support\Str::limit(strip_tags($productPage['description']), 160) : $s('meta_description');
+  $pageUrl = !empty($productPage) ? $baseUrl.'/product/'.$productPage['slug'] : $s('canonical_url', 'https://orellicoffee.com/');
+@endphp
+<title>{{ $pageTitle }}</title>
+<meta name="description" content="{{ $pageDesc }}">
 <meta name="theme-color" content="{{ $s('color_brand', '#154734') }}">
 
 <!-- OpenGraph / Social Meta -->
-<meta property="og:title" content="{{ $s('site_title') }}">
-<meta property="og:description" content="{{ $s('meta_description') }}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="{{ $s('canonical_url', 'https://orellicoffee.com/') }}">
+<meta property="og:title" content="{{ $pageTitle }}">
+<meta property="og:description" content="{{ $pageDesc }}">
+<meta property="og:type" content="{{ !empty($productPage) ? 'product' : 'website' }}">
+<meta property="og:url" content="{{ $pageUrl }}">
 <meta property="og:site_name" content="{{ $s('brand_full_name', 'Orelli Coffee') }}">
-<link rel="canonical" href="{{ $s('canonical_url', 'https://orellicoffee.com/') }}">
+<link rel="canonical" href="{{ $pageUrl }}">
+@if(!empty($productPage) && !empty($productPage['image']))
+<meta property="og:image" content="{{ $productPage['image'] }}">
+@endif
 
 <!-- Favicon -->
 @if($faviconUrl !== '')
@@ -5052,18 +5061,21 @@ body {
 
 
 
+  function productPath(idx) {
+    return '/product/' + encodeURIComponent((BLENDS[idx] && BLENDS[idx].id) || '');
+  }
+
   window.selectBlendAndGo = function(idx) {
     state.product.b = idx;
     state.product.k = 0;
     state.product.buy = 'once';
     state.product.q = 1;
     state.product.galleryIdx = 0;
-    var target = '#product/' + encodeURIComponent((BLENDS[idx] && BLENDS[idx].id) || '');
-    if (location.hash === target) {
-      route();
-    } else {
-      location.hash = target;
+    var target = productPath(idx);
+    if (location.pathname + location.hash !== target) {
+      history.pushState({}, '', target);
     }
+    route();
   };
 
   window.notifySoldOut = function(blendName) {
@@ -5291,8 +5303,8 @@ body {
       state.product.b = +t.dataset.b;
       state.product.galleryIdx = 0;
       $('pMsg').textContent = '';
-      if (BLENDS[state.product.b] && /^#product/.test(location.hash)) {
-        history.replaceState(null, '', location.pathname + location.search + '#product/' + encodeURIComponent(BLENDS[state.product.b].id));
+      if (BLENDS[state.product.b] && !$('productView').hidden) {
+        history.replaceState(null, '', productPath(state.product.b) + location.search);
         lastRoutedLocation = location.pathname + location.search + location.hash;
       }
       renderProductView();
@@ -6227,8 +6239,17 @@ body {
       '/contact': '#contact',
       '/quiz': '#quiz'
     };
-    var h = location.hash || pathToHash[location.pathname] || '';
-    // Deep links: #product/<slug>
+    // Legacy #product / #product/<slug> links: upgrade to the clean /product/<slug> URL.
+    var legacyProduct = location.hash.match(/^#product(?:\/(.+))?$/);
+    if (legacyProduct && BLENDS.length) {
+      var legacySlug = legacyProduct[1] ? decodeURIComponent(legacyProduct[1]) : (BLENDS[state.product.b] || BLENDS[0]).id;
+      history.replaceState({}, '', '/product/' + encodeURIComponent(legacySlug) + location.search);
+      locKey = location.pathname + location.search + location.hash;
+      lastRoutedLocation = locKey;
+    }
+    var pathProduct = location.pathname.match(/^\/product\/([^\/]+)\/?$/);
+    var h = location.hash || (pathProduct ? '#product/' + pathProduct[1] : '') || pathToHash[location.pathname] || '';
+    // Product pages: /product/<slug>
     var productMatch = h.match(/^#product(?:\/(.+))?$/);
     if (productMatch && productMatch[1]) {
       var slug = decodeURIComponent(productMatch[1]);
@@ -6448,10 +6469,13 @@ body {
       cleanPath = href;
     } else if (href && hashToPath[href]) {
       cleanPath = hashToPath[href];
+    } else if (href && href.charAt(0) === '#' && href.length > 1 && /^\/product\//.test(window.location.pathname)) {
+      // Home-page section links clicked from a /product/<slug> page.
+      cleanPath = '/' + href;
     }
     if (cleanPath) {
       e.preventDefault();
-      if (window.location.pathname !== cleanPath || window.location.hash) {
+      if (window.location.pathname + window.location.hash !== cleanPath) {
         history.pushState({}, '', cleanPath);
       }
       if (typeof window.orelliRoute === 'function') {

@@ -28,7 +28,17 @@ class StorefrontController extends Controller
     /** Loyalty beans awarded for each confirmed (COD / paid) order placed by a signed-in customer. */
     public const BEANS_PER_ORDER = 10;
 
-    public function index(): View
+    public function product(string $slug): View
+    {
+        OrelliDataSeeder::ensureSeeded();
+
+        $product = Blend::query()->where('is_active', true)->where('slug', $slug)->first();
+        abort_if(! $product, 404);
+
+        return $this->index($product);
+    }
+
+    public function index(?Blend $product = null): View
     {
         OrelliDataSeeder::ensureSeeded();
 
@@ -137,6 +147,12 @@ class StorefrontController extends Controller
             'quizQuestionsForJs' => $quizQuestionsForJs,
             'quizScoring' => $quizScoring,
             'quizFallbackOrder' => $orderedFallback,
+            'productPage' => $product ? [
+                'slug' => $product->slug,
+                'name' => $product->name,
+                'description' => (string) ($product->description ?: $product->tasting_notes),
+                'image' => $product->image_url,
+            ] : null,
         ]);
     }
 

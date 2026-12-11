@@ -21,6 +21,9 @@ Route::get('/', [StorefrontController::class, 'index'])->name('home');
 Route::get('/{section}', [StorefrontController::class, 'index'])
     ->where('section', 'blends|custom-pack|origins|our-story|sustainability|faqs|contact|quiz')
     ->name('home.section');
+Route::get('/product/{slug}', [StorefrontController::class, 'product'])
+    ->where('slug', '[A-Za-z0-9\-_]+')
+    ->name('product.show');
 
 Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/inquiries', [StorefrontController::class, 'submitInquiry'])->name('inquiries');
