@@ -36,6 +36,12 @@ type BundleItemRow = {
     qty: number;
 };
 
+type PackSizeRow = {
+    pieces: number;
+    price: number;
+    mrp: number | null;
+};
+
 type SubPlanRow = {
     label: string;
     discount_percent: number;
@@ -58,6 +64,7 @@ type BlendRow = {
     price: number;
     pieces_count?: number;
     mrp?: number | null;
+    pack_sizes?: PackSizeRow[] | null;
     bundle_items?: BundleItemRow[] | null;
     sub_plans?: SubPlanRow[] | null;
     intensity: number;
@@ -185,6 +192,7 @@ const form = useForm<{
     price: number;
     pieces_count: number;
     mrp: number | null;
+    pack_sizes: PackSizeRow[];
     intensity: number;
     roast: string;
     tasting_notes: string;
@@ -216,6 +224,7 @@ const form = useForm<{
     price: 499,
     pieces_count: 10,
     mrp: 599,
+    pack_sizes: [],
     intensity: 8,
     roast: 'Medium Dark Roast',
     tasting_notes: '',
@@ -250,6 +259,7 @@ function openCreate(): void {
     form.product_type = 'single';
     form.pieces_count = 10;
     form.mrp = 599;
+    form.pack_sizes = [];
     form.bundle_items = [];
     form.sub_plans = defaultSubPlans();
     form.clearErrors();
@@ -269,6 +279,7 @@ function openEdit(blend: BlendRow): void {
     form.price = blend.price;
     form.pieces_count = blend.pieces_count ?? 10;
     form.mrp = blend.mrp ?? null;
+    form.pack_sizes = (blend.pack_sizes ?? []).map((ps) => ({ ...ps }));
     form.intensity = blend.intensity;
     form.roast = blend.roast;
     form.tasting_notes = blend.tasting_notes;
@@ -296,6 +307,43 @@ function openEdit(blend: BlendRow): void {
     form.sort_order = blend.sort_order;
     form.image = null;
     modalOpen.value = true;
+}
+
+function addPackSize(): void {
+    const used = new Set([
+        Number(form.pieces_count) || 10,
+        ...form.pack_sizes.map((ps) => Number(ps.pieces)),
+    ]);
+    const base = Number(form.pieces_count) || 10;
+    let pieces = base * 3;
+    while (used.has(pieces)) {
+        pieces += base;
+    }
+    const perCapsule = (Number(form.price) || 0) / base;
+    const perCapsuleMrp = (Number(form.mrp) || 0) / base;
+    form.pack_sizes.push({
+        pieces,
+        price: Math.max(50, Math.round(perCapsule * pieces * 0.9)),
+        mrp: perCapsuleMrp > 0 ? Math.round(perCapsuleMrp * pieces) : null,
+    });
+}
+
+function removePackSize(idx: number): void {
+    form.pack_sizes.splice(idx, 1);
+}
+
+function packDiscountPercent(ps: PackSizeRow): number {
+    const mrp = Number(ps.mrp) || 0;
+    const sale = Number(ps.price) || 0;
+    if (mrp <= 0 || sale <= 0 || sale >= mrp) {
+        return 0;
+    }
+    return Math.round(((mrp - sale) / mrp) * 100);
+}
+
+function packPerCapsule(ps: PackSizeRow): string {
+    const pieces = Number(ps.pieces) || 0;
+    return pieces > 0 ? (Number(ps.price) / pieces).toFixed(1) : '0';
 }
 
 function addSubPlan(): void {
@@ -654,6 +702,9 @@ function toastFirstError(errors: Record<string, string>): void {
                                 </span>
                                 <span class="block text-[11px] font-normal text-muted-foreground">
                                     {{ blend.pieces_count ?? 10 }} pcs
+                                    <template v-if="blend.pack_sizes && blend.pack_sizes.length">
+                                        • +{{ blend.pack_sizes.length }} more size{{ blend.pack_sizes.length > 1 ? 's' : '' }}
+                                    </template>
                                 </span>
                             </td>
                             <td class="px-3 py-3">
@@ -863,6 +914,64 @@ function toastFirstError(errors: Record<string, string>): void {
                                 </span>
                             </Label>
                             <Input v-model.number="form.price" type="number" min="50" />
+                        </div>
+                    </div>
+
+                    <div
+                        v-if="form.product_type !== 'bundle'"
+                        class="space-y-2 rounded-lg border border-dashed p-3 sm:col-span-2"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <Label class="text-sm font-semibold">Extra Pack Sizes</Label>
+                                <p class="text-xs text-muted-foreground">
+                                    The main pack above ({{ form.pieces_count || 10 }} capsules) is always shown first.
+                                    Add bigger packs with their own price, e.g. 30 or 50 capsules.
+                                </p>
+                            </div>
+                            <Button type="button" size="sm" variant="outline" :disabled="form.pack_sizes.length >= 10" @click="addPackSize">
+                                + Add Pack Size
+                            </Button>
+                        </div>
+                        <p v-if="form.pack_sizes.length === 0" class="text-xs text-muted-foreground">
+                            No extra sizes: the storefront shows only the main pack.
+                        </p>
+                        <div
+                            v-for="(ps, idx) in form.pack_sizes"
+                            :key="idx"
+                            class="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2"
+                        >
+                            <div class="space-y-1">
+                                <Label class="text-xs">Capsules</Label>
+                                <Input v-model.number="ps.pieces" type="number" min="1" />
+                            </div>
+                            <div class="space-y-1">
+                                <Label class="text-xs">MRP (₹)</Label>
+                                <Input
+                                    :model-value="ps.mrp ?? ''"
+                                    type="number"
+                                    min="0"
+                                    @update:model-value="(v) => (ps.mrp = v === '' || v === null ? null : Number(v))"
+                                />
+                            </div>
+                            <div class="space-y-1">
+                                <Label class="text-xs">
+                                    Sale Price (₹)
+                                    <span v-if="packDiscountPercent(ps) > 0" class="ml-1 font-bold text-emerald-600">
+                                        {{ packDiscountPercent(ps) }}% OFF
+                                    </span>
+                                </Label>
+                                <Input v-model.number="ps.price" type="number" min="50" />
+                            </div>
+                            <Button type="button" size="sm" variant="ghost" class="text-destructive" @click="removePackSize(idx)">
+                                Remove
+                            </Button>
+                            <p class="col-span-4 -mt-1 text-[11px] text-muted-foreground">
+                                ₹{{ packPerCapsule(ps) }} per capsule
+                                <span v-if="form.errors[`pack_sizes.${idx}.pieces`]" class="ml-2 text-destructive">{{ form.errors[`pack_sizes.${idx}.pieces`] }}</span>
+                                <span v-if="form.errors[`pack_sizes.${idx}.price`]" class="ml-2 text-destructive">{{ form.errors[`pack_sizes.${idx}.price`] }}</span>
+                                <span v-if="form.errors[`pack_sizes.${idx}.mrp`]" class="ml-2 text-destructive">{{ form.errors[`pack_sizes.${idx}.mrp`] }}</span>
+                            </p>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">

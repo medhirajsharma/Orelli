@@ -42,6 +42,7 @@ use Illuminate\Support\Carbon;
 class Blend extends Model
 {
     use SoftDeletes;
+
     protected $fillable = [
         'slug',
         'product_type',
@@ -50,6 +51,7 @@ class Blend extends Model
         'price',
         'pieces_count',
         'mrp',
+        'pack_sizes',
         'intensity',
         'roast',
         'tasting_notes',
@@ -82,6 +84,7 @@ class Blend extends Model
             'price' => 'integer',
             'pieces_count' => 'integer',
             'mrp' => 'integer',
+            'pack_sizes' => 'array',
             'intensity' => 'integer',
             'in_stock' => 'boolean',
             'is_active' => 'boolean',
@@ -106,6 +109,53 @@ class Blend extends Model
             ['label' => 'Every 4 weeks', 'discount_percent' => 10, 'active' => true],
             ['label' => 'Every 8 weeks', 'discount_percent' => 5, 'active' => true],
         ];
+    }
+
+    /**
+     * Every purchasable pack of this product: the base pack first, then the extra
+     * pack sizes, sorted by capsule count. Bundles only have their base pack.
+     *
+     * @return array<int, array{pieces: int, price: int, mrp: int|null}>
+     */
+    public function packList(): array
+    {
+        $base = [
+            'pieces' => max(1, (int) ($this->pieces_count ?: 10)),
+            'price' => (int) $this->price,
+            'mrp' => $this->mrp !== null ? (int) $this->mrp : null,
+        ];
+        $packs = [$base['pieces'] => $base];
+
+        if ($this->product_type !== 'bundle' && is_array($this->pack_sizes)) {
+            foreach ($this->pack_sizes as $row) {
+                $pieces = (int) ($row['pieces'] ?? 0);
+                $price = (int) ($row['price'] ?? 0);
+                if ($pieces < 1 || $price < 1 || isset($packs[$pieces])) {
+                    continue;
+                }
+                $mrp = isset($row['mrp']) && $row['mrp'] !== '' && $row['mrp'] !== null ? (int) $row['mrp'] : null;
+                $packs[$pieces] = ['pieces' => $pieces, 'price' => $price, 'mrp' => $mrp];
+            }
+        }
+
+        $extra = array_values(array_filter($packs, fn (array $p): bool => $p['pieces'] !== $base['pieces']));
+        usort($extra, fn (array $a, array $b): int => $a['pieces'] <=> $b['pieces']);
+
+        return array_merge([$base], $extra);
+    }
+
+    /**
+     * @return array{pieces: int, price: int, mrp: int|null}|null
+     */
+    public function findPack(int $pieces): ?array
+    {
+        foreach ($this->packList() as $pack) {
+            if ($pack['pieces'] === $pieces) {
+                return $pack;
+            }
+        }
+
+        return null;
     }
 
     public function resolveSubDiscountPercent(?string $freq, int $fallbackPct): int
@@ -145,6 +195,7 @@ class Blend extends Model
             'p' => $this->price,
             'pieces' => $this->pieces_count ?: 10,
             'mrp' => $this->mrp,
+            'packs' => array_map(fn (array $p): array => ['n' => $p['pieces'], 'p' => $p['price'], 'mrp' => $p['mrp']], $this->packList()),
             'bundleItems' => $this->bundle_items ?? [],
             'subPlans' => is_array($this->sub_plans) && $this->sub_plans !== [] ? $this->sub_plans : [],
             'i' => $this->intensity,

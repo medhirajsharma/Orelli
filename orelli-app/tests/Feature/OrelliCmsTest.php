@@ -668,8 +668,8 @@ class OrelliCmsTest extends TestCase
             'items' => [
                 [
                     'title' => 'Torino Cacao',
-                    'variant' => '30 pods (10/13 Intensity) (Every 3 weeks • 10% Off)',
-                    'price' => 1212,
+                    'variant' => '10 capsules (10/13 Intensity) (Every 3 weeks • 10% Off)',
+                    'price' => 449,
                     'qty' => 1,
                     'isSub' => true,
                     'subFreq' => 'Every 3 weeks',

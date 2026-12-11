@@ -337,11 +337,6 @@ class StorefrontController extends Controller
         $subSinglePct = (int) ($settings['subscription_discount_percent'] ?? 10);
         $subGroupPct = (int) ($settings['subscription_group_discount_percent'] ?? $subSinglePct);
         $subBuilderPct = (int) ($settings['subscription_builder_discount_percent'] ?? $subSinglePct);
-        $packOptions = is_array($settings['pack_options_json'] ?? null) ? $settings['pack_options_json'] : [
-            ['n' => 10, 'm' => 1.0],
-            ['n' => 30, 'm' => 2.7],
-            ['n' => 55, 'm' => 4.5],
-        ];
         $builderSizes = is_array($settings['builder_sizes_json'] ?? null) ? $settings['builder_sizes_json'] : [
             ['n' => 20, 'd' => 0.05],
             ['n' => 30, 'd' => 0.10],
@@ -355,7 +350,6 @@ class StorefrontController extends Controller
             $authPrice = $this->resolveAuthoritativeItemPrice(
                 $it,
                 $blendsByName,
-                $packOptions,
                 $builderSizes,
                 $subEnabled,
                 $subSinglePct,
@@ -789,13 +783,11 @@ class StorefrontController extends Controller
      *
      * @param  array<string, mixed>  $item
      * @param  Collection<string, Blend>  $blendsByName
-     * @param  array<int, array<string, mixed>>  $packOptions
      * @param  array<int, array<string, mixed>>  $builderSizes
      */
     private function resolveAuthoritativeItemPrice(
         array $item,
         Collection $blendsByName,
-        array $packOptions,
         array $builderSizes,
         bool $subEnabled,
         int $subSinglePct,
@@ -884,21 +876,12 @@ class StorefrontController extends Controller
             $pods = (int) $vm[1];
         }
 
-        if ($blend->product_type === 'bundle' || $pods === $blendPieces) {
-            $basePrice = (float) $blend->price;
-        } else {
-            $matchedPack = null;
-            foreach ($packOptions as $pk) {
-                if ((int) ($pk['n'] ?? 0) === $pods) {
-                    $matchedPack = $pk;
-                    break;
-                }
-            }
-            if (! $matchedPack) {
-                return null;
-            }
-            $basePrice = $blend->price * (float) ($matchedPack['m'] ?? 1.0);
+        // Each pack size has its own admin-set price (Blend::packList()).
+        $matchedPack = $blend->findPack($pods);
+        if (! $matchedPack) {
+            return null;
         }
+        $basePrice = (float) $matchedPack['price'];
 
         if ($wantsSub) {
             $fallbackPct = $pods > $blendPieces ? $subGroupPct : $subSinglePct;

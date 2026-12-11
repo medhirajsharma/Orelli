@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,7 +28,7 @@ class BlendController extends Controller
      *
      * @var list<string>
      */
-    private const FORM_LIST_FIELDS = ['sub_plans', 'bundle_items', 'gallery_images'];
+    private const FORM_LIST_FIELDS = ['sub_plans', 'bundle_items', 'gallery_images', 'pack_sizes'];
 
     public function index(Request $request): Response
     {
@@ -202,6 +203,10 @@ class BlendController extends Controller
             'price' => ['required', 'integer', 'min:50', 'max:100000'],
             'pieces_count' => ['sometimes', 'integer', 'min:1', 'max:500'],
             'mrp' => ['nullable', 'integer', 'min:0', 'max:100000', 'gte:price'],
+            'pack_sizes' => ['nullable', 'array', 'max:10'],
+            'pack_sizes.*.pieces' => ['required', 'integer', 'min:1', 'max:1000', 'distinct'],
+            'pack_sizes.*.price' => ['required', 'integer', 'min:50', 'max:500000'],
+            'pack_sizes.*.mrp' => ['nullable', 'integer', 'min:0', 'max:500000'],
             'intensity' => ['required', 'integer', 'min:1', 'max:13'],
             'roast' => ['required', 'string', 'max:80'],
             'tasting_notes' => ['required', 'string', 'max:255'],
@@ -240,6 +245,32 @@ class BlendController extends Controller
 
         if ($data['product_type'] !== 'bundle') {
             $data['bundle_items'] = null;
+        }
+
+        if (array_key_exists('pack_sizes', $data)) {
+            if ($data['product_type'] === 'bundle') {
+                $data['pack_sizes'] = null;
+            } else {
+                $packs = [];
+                foreach ($data['pack_sizes'] ?? [] as $idx => $row) {
+                    $pieces = (int) $row['pieces'];
+                    $price = (int) $row['price'];
+                    $mrp = isset($row['mrp']) && $row['mrp'] !== '' ? (int) $row['mrp'] : null;
+                    if ($pieces === (int) $data['pieces_count']) {
+                        throw ValidationException::withMessages([
+                            "pack_sizes.$idx.pieces" => "Pack size of $pieces capsules is already the main pack. Use a different capsule count.",
+                        ]);
+                    }
+                    if ($mrp !== null && $mrp > 0 && $mrp < $price) {
+                        throw ValidationException::withMessages([
+                            "pack_sizes.$idx.mrp" => "MRP for the $pieces-capsule pack must be at least its sale price.",
+                        ]);
+                    }
+                    $packs[] = ['pieces' => $pieces, 'price' => $price, 'mrp' => $mrp ?: null];
+                }
+                usort($packs, fn (array $a, array $b): int => $a['pieces'] <=> $b['pieces']);
+                $data['pack_sizes'] = $packs === [] ? null : $packs;
+            }
         }
 
         unset($data['image'], $data['gallery_files']);

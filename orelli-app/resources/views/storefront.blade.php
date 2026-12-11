@@ -2624,6 +2624,27 @@ body {
     return Math.max(1, Number(b && b.pieces) || 10);
   }
 
+  // All purchasable packs of a product (base pack first), each with its own admin-set price.
+  function blendPacks(b) {
+    if (b && Array.isArray(b.packs) && b.packs.length > 0) {
+      return b.packs.map(function(pk) { return { n: Number(pk.n), p: Number(pk.p), mrp: pk.mrp != null ? Number(pk.mrp) : null }; });
+    }
+    return [{ n: blendPieces(b), p: Number(b && b.p) || 0, mrp: b && b.mrp != null ? Number(b.mrp) : null }];
+  }
+
+  function findBlendPack(b, n) {
+    var packs = blendPacks(b);
+    return packs.find(function(pk) { return pk.n === Number(n); }) || null;
+  }
+
+  // Capsule count of a single-blend cart item: stored pack, else parsed from its variant, else the base pack.
+  function cartItemPackN(item, b) {
+    if (item && Number(item.pack) > 0) return Number(item.pack);
+    var m = String((item && item.variant) || '').match(/^(\d+)\s+(?:capsules|pods|pcs)/i);
+    if (m) return Number(m[1]);
+    return blendPieces(b);
+  }
+
   function findBlendById(id) {
     return BLENDS.find(function(b) { return b.id === id; }) || null;
   }
@@ -3653,14 +3674,16 @@ body {
       var blendObj = findBlendByName(it.title);
       if (!blendObj || !blendObj.s) { skipped++; return; }
       if (isSub && blendObj.allowSub === false) { isSub = false; freq = null; }
-      // Old 30/55 multi-packs no longer exist: re-add as the blend's current pack.
-      var pct = isSub ? getBlendSubPct(blendPieces(blendObj), blendObj, freq) : 0;
+      // Re-add the same pack size if it is still offered, otherwise the blend's main pack.
+      var reorderPack = findBlendPack(blendObj, cartItemPackN({ variant: it.variant }, blendObj)) || blendPacks(blendObj)[0];
+      var pct = isSub ? getBlendSubPct(reorderPack.n, blendObj, freq) : 0;
       addItemToCart({
-        id: getBlendCartItemId(blendObj.id, blendPieces(blendObj), isSub, freq),
+        id: getBlendCartItemId(blendObj.id, reorderPack.n, isSub, freq),
         blendId: blendObj.id,
+        pack: reorderPack.n,
         title: blendObj.n,
-        variant: buildBlendVariant(blendObj, isSub, freq, pct),
-        price: isSub ? Math.round(blendObj.p * (1 - pct / 100)) : Math.round(blendObj.p),
+        variant: buildBlendVariant(blendObj, isSub, freq, pct, reorderPack),
+        price: isSub ? Math.round(reorderPack.p * (1 - pct / 100)) : Math.round(reorderPack.p),
         qty: qty,
         color: blendObj.c || it.color || '#154734',
         isSub: isSub,
@@ -3999,7 +4022,7 @@ body {
   function getCartItemSubPct(item, freq) {
     if (isBuilderCartItem(item)) return Number(ORELLI_CONFIG.subBuilderPct);
     var b = cartItemBlend(item);
-    if (b) return getBlendSubPct(blendPieces(b), b, freq || item.subFreq);
+    if (b) return getBlendSubPct(cartItemPackN(item, b), b, freq || item.subFreq);
     return Number(ORELLI_CONFIG.subDiscountPct);
   }
 
@@ -4011,8 +4034,8 @@ body {
     return getAvailableSubFreqs().map(function(f) { return { label: f, pct: getCartItemSubPct(item, f) }; });
   }
 
-  function buildBlendVariant(b, isSub, freq, pct) {
-    return blendPieces(b) + ' capsules (' + b.i + '/13 Intensity)' + (isSub ? ' (' + freqShort(freq) + ' • ' + pct + '% Off)' : ' (One-time)');
+  function buildBlendVariant(b, isSub, freq, pct, pk) {
+    return (pk ? pk.n : blendPieces(b)) + ' capsules (' + b.i + '/13 Intensity)' + (isSub ? ' (' + freqShort(freq) + ' • ' + pct + '% Off)' : ' (One-time)');
   }
 
   function builderVariantSuffix(isSub, freq) {
@@ -4044,10 +4067,12 @@ body {
     } else {
       var b = cartItemBlend(item);
       if (b) {
+        var itemPack = findBlendPack(b, cartItemPackN(item, b)) || blendPacks(b)[0];
         item.blendId = b.id;
-        item.price = Math.round(b.p * (1 - pct / 100));
-        item.variant = buildBlendVariant(b, true, newFreq, pct);
-        var nextId = getBlendCartItemId(b.id, blendPieces(b), true, newFreq);
+        item.pack = itemPack.n;
+        item.price = Math.round(itemPack.p * (1 - pct / 100));
+        item.variant = buildBlendVariant(b, true, newFreq, pct, itemPack);
+        var nextId = getBlendCartItemId(b.id, itemPack.n, true, newFreq);
         var mergeTarget = state.cart.find(function(other, oIdx) { return oIdx !== idx && other.id === nextId; });
         if (mergeTarget) {
           mergeTarget.qty = Math.min(MAX_CART_QTY, mergeTarget.qty + item.qty);
@@ -5147,7 +5172,9 @@ body {
 
     var isBundle = b.productType === 'bundle';
     var pieces = blendPieces(b);
-    var activePk = { n: pieces, m: 1 };
+    var productPacks = blendPacks(b);
+    if (!(state.product.k >= 0 && state.product.k < productPacks.length)) state.product.k = 0;
+    var activePk = productPacks[state.product.k];
 
     // Populate per-product dynamic delivery frequencies in #pFreq
     var plans = getProductSubPlans(b);
@@ -5162,8 +5189,8 @@ body {
     }
     var selectedFreq = pFreqEl ? pFreqEl.value : ((plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq);
 
-    var full = b.p;
-    var mrpUnit = Number(b.mrp) > b.p ? Number(b.mrp) : b.p;
+    var full = activePk.p;
+    var mrpUnit = Number(activePk.mrp) > activePk.p ? Number(activePk.mrp) : activePk.p;
     var modeSubPct = getBlendSubPct(activePk.n, b, selectedFreq);
     var modeSubRate = modeSubPct / 100;
     if ($('pSubTitle')) $('pSubTitle').textContent = ORELLI_CONFIG.subTitle + ' ' + modeSubPct + '%';
@@ -5210,13 +5237,28 @@ body {
           <p class="mt-1 text-[11px] text-mute">Includes: ${bundleDesc}</p>
         </div>
       `;
+    } else if (productPacks.length > 1) {
+      var basePerCapsule = productPacks[0].p / productPacks[0].n;
+      $('pPacks').innerHTML = productPacks.map(function(pk, kIdx) {
+        var selected = kIdx === state.product.k;
+        var mrpDisc = Number(pk.mrp) > pk.p ? Math.round(((Number(pk.mrp) - pk.p) / Number(pk.mrp)) * 100) : 0;
+        var bulkSave = kIdx > 0 ? Math.round((1 - (pk.p / pk.n) / basePerCapsule) * 100) : 0;
+        var saveLabel = mrpDisc > 0 ? mrpDisc + '% OFF' : (bulkSave > 0 ? 'Save ' + bulkSave + '%' : '');
+        return '<button type="button" class="opt text-left text-xs ' + (selected ? 'border-brand bg-brand/5' : '') + '" data-k="' + kIdx + '" aria-pressed="' + selected + '">' +
+          '<span class="block font-bold text-ink">' + pk.n + ' capsules</span>' +
+          '<span class="block mt-0.5 font-bold text-ink">' + inr(pk.p) +
+            (Number(pk.mrp) > pk.p ? ' <span class="font-normal text-mute line-through">' + inr(pk.mrp) + '</span>' : '') + '</span>' +
+          '<span class="block text-[10px] text-mute">' + inr(pk.p / pk.n) + ' / capsule</span>' +
+          (saveLabel ? '<span class="inline-block mt-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-ink">' + saveLabel + '</span>' : '') +
+          '</button>';
+      }).join('');
     } else {
-      var singleDisc = Number(b.mrp) > b.p ? Math.round(((Number(b.mrp) - b.p) / Number(b.mrp)) * 100) : 0;
+      var singleDisc = Number(activePk.mrp) > activePk.p ? Math.round(((Number(activePk.mrp) - activePk.p) / Number(activePk.mrp)) * 100) : 0;
       $('pPacks').innerHTML = `
         <div class="col-span-3 rounded-xl border border-brand bg-brand/5 p-3 text-xs">
           <div class="flex items-center justify-between font-bold text-ink">
-            <span>☕ ${pieces} capsules</span>
-            <span>${singleDisc > 0 ? '<span class="text-brand mr-2">' + singleDisc + '% OFF</span>' : ''}${inr(b.p)}</span>
+            <span>☕ ${activePk.n} capsules</span>
+            <span>${singleDisc > 0 ? '<span class="text-brand mr-2">' + singleDisc + '% OFF</span>' : ''}${inr(activePk.p)}</span>
           </div>
         </div>
       `;
@@ -5301,6 +5343,7 @@ body {
 
     if (t.dataset.b !== undefined) {
       state.product.b = +t.dataset.b;
+      state.product.k = 0;
       state.product.galleryIdx = 0;
       $('pMsg').textContent = '';
       if (BLENDS[state.product.b] && !$('productView').hidden) {
@@ -5333,19 +5376,20 @@ body {
         window.notifySoldOut(b.n);
         return;
       }
-      var pk = { n: blendPieces(b), m: 1 };
+      var pk = blendPacks(b)[state.product.k] || blendPacks(b)[0];
       var isSub = state.product.buy === 'sub';
       var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
       var modeSubPct = getBlendSubPct(pk.n, b, pdpFreq);
       var modeSubRate = modeSubPct / 100;
-      var basePackPrice = b.p;
+      var basePackPrice = pk.p;
       var unitPrice = Math.round(isSub ? (basePackPrice * (1 - modeSubRate)) : basePackPrice);
 
       var item = {
         id: getHomeCardItemId(b, pk, isSub, pdpFreq),
         blendId: b.id,
         title: b.n,
-        variant: buildBlendVariant(b, isSub, pdpFreq, modeSubPct),
+        variant: buildBlendVariant(b, isSub, pdpFreq, modeSubPct, pk),
+        pack: pk.n,
         price: unitPrice,
         qty: state.product.q,
         color: b.c,
