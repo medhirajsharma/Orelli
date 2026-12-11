@@ -2713,7 +2713,7 @@ body {
   // Custom Builder sizes (Admin Managed)
   var BUILDER_SIZES = @json(array_values($builderSizes))
     .filter(function(sz) { return sz && Number(sz.n) > 0; })
-    .map(function(sz) { return Object.assign({}, sz, { n: Number(sz.n), d: Number(sz.d) || 0, label: sz.label || '' }); });
+    .map(function(sz) { return Object.assign({}, sz, { n: Number(sz.n), d: Math.max(0, Math.min(0.8, Number(sz.d) || 0)), label: sz.label || '' }); });
 
   // Blends that can be picked inside the Custom Pack Builder.
   function isBuilderEligible(b) {
@@ -2724,7 +2724,7 @@ body {
     var eligibleSeen = 0;
     var target = BUILDER_SIZES.length > 1 ? BUILDER_SIZES[1].n : (BUILDER_SIZES[0] ? BUILDER_SIZES[0].n : 0);
     var used = 0;
-    return BLENDS.map(function(b) {
+    var q = BLENDS.map(function(b) {
       if (!isBuilderEligible(b)) return 0;
       var want = eligibleSeen === 0 ? 10 : (eligibleSeen < 5 ? 5 : 0);
       eligibleSeen++;
@@ -2732,6 +2732,16 @@ body {
       used += give;
       return give;
     });
+    // Fewer than 5 eligible blends (e.g. one sold out): top up round-robin so the box starts complete.
+    var eligibleIdx = [];
+    BLENDS.forEach(function(b, i) { if (isBuilderEligible(b)) eligibleIdx.push(i); });
+    var ptr = 0;
+    while (eligibleIdx.length > 0 && used < target) {
+      q[eligibleIdx[ptr % eligibleIdx.length]]++;
+      used++;
+      ptr++;
+    }
+    return q;
   }
 
   // Application State

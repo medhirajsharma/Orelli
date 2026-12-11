@@ -861,7 +861,8 @@ class StorefrontController extends Controller
                 return null;
             }
 
-            $packDiscount = (int) round($subtotal * (float) ($matchedSize['d'] ?? 0));
+            // Admin enters 0-80%; clamp defensively so a bad value can never make the pack free.
+            $packDiscount = (int) round($subtotal * max(0.0, min(0.8, (float) ($matchedSize['d'] ?? 0))));
             $packPrice = (int) round($subtotal) - $packDiscount;
 
             if ($wantsSub) {
