@@ -169,7 +169,8 @@ tailwind.config = {
 <style>
 @font-face {
   font-family: 'Gilden';
-  src: local('Gilden'), local('Gilda Display'), url('https://fonts.gstatic.com/s/gildadisplay/v17/m8JWjf1WiWJg9_H673e4bZq1kU-h.woff2') format('woff2');
+  /* Gilda Display itself is loaded by the Google Fonts stylesheet above; no hardcoded (stale) gstatic URL here. */
+  src: local('Gilden'), local('Gilda Display');
   font-display: swap;
 }
 
@@ -5907,24 +5908,27 @@ body {
     var html = qData.options.map(function(opt) {
       var isSel = (opt.code === selectedCode);
       return `
-        <div onclick="window.selectQuizOption('${opt.code}')" class="p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between group ${isSel ? 'border-brand bg-brand/10 shadow-sm' : 'border-line bg-bg/50 hover:border-brand/60 hover:bg-bg'}">
+        <button type="button" data-quiz-code="${escHtml(opt.code)}" aria-pressed="${isSel}" class="w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between group focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${isSel ? 'border-brand bg-brand/10 shadow-sm' : 'border-line bg-bg/50 hover:border-brand/60 hover:bg-bg'}">
           <div class="flex items-center gap-3.5 min-w-0">
             <span class="w-7 h-7 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 transition ${isSel ? 'bg-brand text-brandink' : 'bg-surface border border-line text-mute group-hover:text-ink'}">
-              ${opt.code}
+              ${escHtml(opt.code)}
             </span>
             <div class="min-w-0">
-              <h4 class="font-bold text-xs sm:text-sm text-ink leading-snug">${opt.title}</h4>
-              <p class="text-[11px] text-mute line-clamp-1 mt-0.5">${opt.subtitle}</p>
+              <h4 class="font-bold text-xs sm:text-sm text-ink leading-snug">${escHtml(opt.title)}</h4>
+              <p class="text-[11px] text-mute line-clamp-1 mt-0.5">${escHtml(opt.subtitle)}</p>
             </div>
           </div>
           <div class="shrink-0 text-mute group-hover:text-brand pl-2 transition">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
           </div>
-        </div>
+        </button>
       `;
     }).join('');
 
     $('quizOptionsContainer').innerHTML = html;
+    $('quizOptionsContainer').querySelectorAll('[data-quiz-code]').forEach(function(btn) {
+      btn.addEventListener('click', function() { window.selectQuizOption(btn.getAttribute('data-quiz-code')); });
+    });
   };
 
   window.selectQuizOption = function(code) {
