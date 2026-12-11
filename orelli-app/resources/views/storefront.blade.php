@@ -4968,6 +4968,11 @@ body {
       var priceHtml = showStrike
         ? '<span class="line-through opacity-65 text-[10px] mr-1 font-medium">' + inr(compareMrp) + '</span>' + inr(finalPrice)
         : inr(finalPrice);
+      // Inside the narrow "Add to Cart" pill the struck MRP sits above the price, so 4-digit
+      // prices (bundles, big packs) still fit the card.
+      var pillHtml = showStrike
+        ? '<span class="block line-through opacity-65 text-[9px] font-medium leading-none">' + inr(compareMrp) + '</span><span class="block leading-tight">' + inr(finalPrice) + '</span>'
+        : inr(finalPrice);
 
       if (variantQty > 0) {
         ctaWrap.innerHTML =
@@ -4981,9 +4986,9 @@ body {
           '</div>';
       } else {
         ctaWrap.innerHTML =
-          '<button type="button" onclick="window.addHomeCardToCart(\'' + variantKey + '\', ' + bIdx + ')" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">' +
+          '<button type="button" onclick="window.addHomeCardToCart(\'' + variantKey + '\', ' + bIdx + ')" class="w-full min-h-[44px] bg-brand text-brandink py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-1.5 shadow hover:opacity-95 transition">' +
             '<span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>' +
-            '<span id="homePrice-' + variantKey + '-' + bIdx + '" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">' + priceHtml + '</span>' +
+            '<span id="homePrice-' + variantKey + '-' + bIdx + '" class="bg-accent text-ink font-extrabold px-1.5 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0 text-right">' + pillHtml + '</span>' +
           '</button>';
       }
     }
@@ -5161,9 +5166,9 @@ body {
           <div class="mt-2.5 pt-2.5 border-t border-line shrink-0">
             <div id="homeCtaWrap-v3-${idx}">
               ${b.s ? `
-                <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full bg-brand text-brandink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 shadow hover:opacity-95 transition">
+                <button type="button" onclick="window.addHomeCardToCart('v3', ${idx})" class="w-full min-h-[44px] bg-brand text-brandink py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-1.5 shadow hover:opacity-95 transition">
                   <span class="flex items-center gap-1 whitespace-nowrap"><span>🛒</span> Add to Cart</span>
-                  <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-2 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0">
+                  <span id="homePrice-v3-${idx}" class="bg-accent text-ink font-extrabold px-1.5 py-0.5 rounded-md text-[11px] shadow-xs whitespace-nowrap shrink-0 text-right">
                     ${inr(b.p)}
                   </span>
                 </button>
