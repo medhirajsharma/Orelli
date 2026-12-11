@@ -69,6 +69,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('settings', [SiteSettingController::class, 'index'])->name('settings');
         Route::post('settings', [SiteSettingController::class, 'update'])->name('settings.update');
+        Route::post('settings/test-mail', [SiteSettingController::class, 'testMail'])
+            ->middleware('throttle:5,1')
+            ->name('settings.test-mail');
 
         Route::get('blends', [BlendController::class, 'index'])->name('blends');
         Route::post('blends', [BlendController::class, 'store'])->name('blends.store');

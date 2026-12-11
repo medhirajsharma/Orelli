@@ -279,6 +279,15 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'newsletter_title', 'value' => 'Join the Orelli Coffee Club', 'type' => 'text', 'group' => 'contact_social', 'label' => 'Newsletter Section Heading'],
             ['key' => 'newsletter_subtitle', 'value' => 'Unlock exclusive limited-edition micro-lot alerts and 10% off your first box (use code WELCOME10).', 'type' => 'textarea', 'group' => 'contact_social', 'label' => 'Newsletter Section Subtitle'],
             ['key' => 'newsletter_coupon_code', 'value' => 'WELCOME10', 'type' => 'text', 'group' => 'contact_social', 'label' => 'Newsletter Signup Coupon Code (must be an active coupon)'],
+            ['key' => 'mail_enabled', 'value' => '0', 'type' => 'boolean', 'group' => 'email', 'label' => 'Email Inquiries to the Team'],
+            ['key' => 'mail_notify_to', 'value' => '', 'type' => 'text', 'group' => 'email', 'label' => 'Send Inquiries To (comma-separated emails)'],
+            ['key' => 'mail_from_address', 'value' => '', 'type' => 'text', 'group' => 'email', 'label' => 'From Email Address'],
+            ['key' => 'mail_from_name', 'value' => 'Orelli Coffee', 'type' => 'text', 'group' => 'email', 'label' => 'From Name'],
+            ['key' => 'smtp_host', 'value' => '', 'type' => 'text', 'group' => 'email', 'label' => 'SMTP Host'],
+            ['key' => 'smtp_port', 'value' => '587', 'type' => 'number', 'group' => 'email', 'label' => 'SMTP Port'],
+            ['key' => 'smtp_encryption', 'value' => 'tls', 'type' => 'text', 'group' => 'email', 'label' => 'SMTP Encryption'],
+            ['key' => 'smtp_username', 'value' => '', 'type' => 'text', 'group' => 'email', 'label' => 'SMTP Username'],
+            ['key' => 'smtp_password', 'value' => '', 'type' => 'text', 'group' => 'email', 'label' => 'SMTP Password'],
 
             // Legal & Footer
             ['key' => 'legal_effective_date', 'value' => 'November 2026', 'type' => 'text', 'group' => 'legal', 'label' => 'Legal Effective Date'],

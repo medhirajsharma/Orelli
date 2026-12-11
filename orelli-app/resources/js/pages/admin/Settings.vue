@@ -25,7 +25,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { dashboard, home } from '@/routes';
 import { settings as settingsRoute } from '@/routes/admin';
-import { update as updateSettingsRoute } from '@/routes/admin/settings';
+import {
+    testMail as testMailRoute,
+    update as updateSettingsRoute,
+} from '@/routes/admin/settings';
 
 type SiteSettingRow = {
     id: number;
@@ -125,6 +128,7 @@ const groups = [
     { id: 'story', label: 'Brand Story' },
     { id: 'sustainability', label: 'Sustainability' },
     { id: 'contact_social', label: 'Contact, Social & B2B' },
+    { id: 'email', label: 'Email (SMTP)' },
     { id: 'legal', label: 'Legal, Terms & Privacy' },
 ];
 
@@ -515,7 +519,7 @@ function removeItem(key: string, idx: number): void {
     asArray<unknown>(key).splice(idx, 1);
 }
 
-function saveSettings(): void {
+function saveSettings(onSaved?: () => void): void {
     saving.value = true;
     // JSON list settings are sent as JSON strings: multipart (file upload) requests
     // would otherwise drop empty lists and turn numbers into strings.
@@ -582,10 +586,30 @@ function saveSettings(): void {
                 slideUploads.length,
                 ...heroSlides().map(() => emptySlideUpload()),
             );
+            onSaved?.();
         },
         onFinish: () => {
             saving.value = false;
         },
+    });
+}
+
+const sendingTest = ref(false);
+
+// Saves the form first so the test uses exactly what is on screen.
+function saveAndSendTestEmail(): void {
+    saveSettings(() => {
+        sendingTest.value = true;
+        router.post(
+            testMailRoute.url(),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    sendingTest.value = false;
+                },
+            },
+        );
     });
 }
 </script>
@@ -613,7 +637,7 @@ function saveSettings(): void {
                         Preview Site
                     </a>
                 </Button>
-                <Button size="sm" :disabled="saving" @click="saveSettings">
+                <Button size="sm" :disabled="saving" @click="saveSettings()">
                     <Save class="mr-1.5 size-3.5" />
                     {{ saving ? 'Saving...' : 'Save Changes' }}
                 </Button>
@@ -1901,6 +1925,34 @@ function saveSettings(): void {
                                 </div>
                             </div>
 
+                            <!-- SMTP encryption -->
+                            <div
+                                v-else-if="row.key === 'smtp_encryption'"
+                                class="space-y-2"
+                            >
+                                <Label class="text-sm font-semibold">{{
+                                    row.label
+                                }}</Label>
+                                <select
+                                    :value="String(formState[row.key] || 'tls')"
+                                    class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                                    @change="
+                                        formState[row.key] = (
+                                            $event.target as HTMLSelectElement
+                                        ).value
+                                    "
+                                >
+                                    <option value="tls">TLS (port 587)</option>
+                                    <option value="ssl">SSL (port 465)</option>
+                                </select>
+                                <p
+                                    v-if="row.description"
+                                    class="text-[11px] text-muted-foreground"
+                                >
+                                    {{ row.description }}
+                                </p>
+                            </div>
+
                             <!-- Standard Text / Number Input -->
                             <div v-else class="space-y-2">
                                 <div
@@ -1918,7 +1970,14 @@ function saveSettings(): void {
                                     :type="
                                         row.type === 'number'
                                             ? 'number'
-                                            : 'text'
+                                            : row.key === 'smtp_password'
+                                              ? 'password'
+                                              : 'text'
+                                    "
+                                    :autocomplete="
+                                        row.key === 'smtp_password'
+                                            ? 'new-password'
+                                            : undefined
                                     "
                                     :model-value="
                                         String(formState[row.key] ?? '')
@@ -1935,6 +1994,34 @@ function saveSettings(): void {
                                 </p>
                             </div>
                         </div>
+                    </CardContent>
+                </Card>
+
+                <Card v-if="activeGroup === 'email'">
+                    <CardContent
+                        class="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <div class="text-xs text-muted-foreground">
+                            <p class="text-sm font-semibold text-foreground">
+                                Check the setup
+                            </p>
+                            Saves these settings and sends a test email to the
+                            "Send Inquiries To" address. Inquiries are always
+                            kept in Admin &gt; Inquiries, even if email fails.
+                        </div>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            class="shrink-0"
+                            :disabled="saving || sendingTest"
+                            @click="saveAndSendTestEmail"
+                        >
+                            {{
+                                sendingTest
+                                    ? 'Sending...'
+                                    : 'Save & Send Test Email'
+                            }}
+                        </Button>
                     </CardContent>
                 </Card>
 
@@ -1995,7 +2082,7 @@ function saveSettings(): void {
         <FormErrors :errors="pageErrors" />
 
         <div class="flex justify-end">
-            <Button size="lg" :disabled="saving" @click="saveSettings">
+            <Button size="lg" :disabled="saving" @click="saveSettings()">
                 <Save class="mr-2 size-4" />
                 {{ saving ? 'Saving Changes...' : 'Save Website Settings' }}
             </Button>

@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
+use App\Services\InquiryMailer;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class SiteSettingController extends Controller
 {
@@ -99,6 +102,26 @@ class SiteSettingController extends Controller
         $this->storeHeroSlideImages($request);
 
         return back()->with('success', 'Website settings saved successfully!');
+    }
+
+    /**
+     * Sends a test email with the saved SMTP settings and reports the exact error if it fails.
+     */
+    public function testMail(): RedirectResponse
+    {
+        $mailer = new InquiryMailer;
+        $missing = $mailer->missingSettings();
+        if ($missing !== []) {
+            return back()->with('error', 'Please fill and save: '.implode(', ', $missing).'.');
+        }
+
+        try {
+            $mailer->sendTest();
+        } catch (Throwable $e) {
+            return back()->with('error', 'Test email failed: '.Str::limit($e->getMessage(), 300));
+        }
+
+        return back()->with('success', 'Test email sent to '.implode(', ', $mailer->recipients()).'. Check the inbox (and spam folder).');
     }
 
     private const MAX_HERO_SLIDES = 10;

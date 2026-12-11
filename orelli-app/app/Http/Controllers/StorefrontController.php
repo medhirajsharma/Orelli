@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Origin;
 use App\Models\QuizQuestion;
 use App\Models\SiteSetting;
+use App\Services\InquiryMailer;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -168,7 +169,7 @@ class StorefrontController extends Controller
 
         $ticketNo = 'ORL-'.random_int(2000, 9999);
 
-        Inquiry::query()->create([
+        $inquiry = Inquiry::query()->create([
             'type' => 'contact',
             'ticket_no' => $ticketNo,
             'name' => $validated['name'],
@@ -177,6 +178,7 @@ class StorefrontController extends Controller
             'message' => $validated['message'],
             'status' => 'New',
         ]);
+        InquiryMailer::sendAfterResponse($inquiry);
 
         return response()->json([
             'ok' => true,
@@ -193,7 +195,7 @@ class StorefrontController extends Controller
             'monthly_requirement' => ['nullable', 'string', 'max:160'],
         ]);
 
-        Inquiry::query()->create([
+        $inquiry = Inquiry::query()->create([
             'type' => 'corporate',
             'ticket_no' => 'B2B-'.random_int(1000, 9999),
             'company' => $validated['company'],
@@ -202,6 +204,7 @@ class StorefrontController extends Controller
             'monthly_requirement' => $validated['monthly_requirement'] ?? '300 - 1,000 capsules / month',
             'status' => 'New',
         ]);
+        InquiryMailer::sendAfterResponse($inquiry);
 
         return response()->json(['ok' => true]);
     }
