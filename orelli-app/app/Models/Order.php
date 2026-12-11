@@ -23,6 +23,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $razorpay_signature
  * @property int $subtotal
  * @property int $discount_amount
+ * @property int $beans_redeemed
+ * @property int $beans_earned
  * @property string|null $coupon_code
  * @property int $shipping_fee
  * @property int $total_amount
@@ -57,6 +59,7 @@ class Order extends Model
         'subtotal',
         'discount_amount',
         'beans_redeemed',
+        'beans_earned',
         'coupon_code',
         'shipping_fee',
         'total_amount',
@@ -75,6 +78,7 @@ class Order extends Model
             'subtotal' => 'integer',
             'discount_amount' => 'integer',
             'beans_redeemed' => 'integer',
+            'beans_earned' => 'integer',
             'shipping_fee' => 'integer',
             'total_amount' => 'integer',
             'items_json' => 'array',

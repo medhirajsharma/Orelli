@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property array<int, array<string, mixed>>|null $cart_json
  * @property string|null $otp_code
  * @property Carbon|null $otp_expires_at
+ * @property int $otp_attempts
  * @property Carbon|null $last_login_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -41,6 +42,7 @@ class Customer extends Model
         'cart_json',
         'otp_code',
         'otp_expires_at',
+        'otp_attempts',
         'last_login_at',
     ];
 
@@ -55,6 +57,7 @@ class Customer extends Model
     {
         return [
             'beans_balance' => 'integer',
+            'otp_attempts' => 'integer',
             'cart_json' => 'array',
             'addresses_json' => 'array',
             'subscriptions_json' => 'array',

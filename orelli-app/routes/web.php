@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\SiteSettingController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\CustomerAuthController;
 use App\Http\Controllers\StorefrontController;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 // Public Blade Storefront & Dynamic Storefront APIs
@@ -26,12 +27,22 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/corporate-quotes', [StorefrontController::class, 'submitCorporateQuote'])->name('corporate');
     Route::post('/newsletter', [StorefrontController::class, 'submitNewsletter'])->name('newsletter');
     Route::post('/notify-stock', [StorefrontController::class, 'submitNotifyStock'])->name('notify');
-    Route::post('/coupon/check', [StorefrontController::class, 'applyCoupon'])->name('coupon');
-    Route::post('/orders', [StorefrontController::class, 'placeOrder'])->name('orders');
+    Route::post('/coupon/check', [StorefrontController::class, 'applyCoupon'])
+        ->middleware('throttle:30,1,coupon-check')
+        ->name('coupon');
+    Route::post('/orders', [StorefrontController::class, 'placeOrder'])
+        ->middleware('throttle:20,1,orders-place')
+        ->name('orders');
     Route::post('/razorpay/verify', [StorefrontController::class, 'verifyRazorpayPayment'])->name('razorpay.verify');
-    Route::post('/auth/lookup', [StorefrontController::class, 'lookupOrdersByPhone'])->name('auth.lookup');
-    Route::post('/auth/send-otp', [CustomerAuthController::class, 'sendOtp'])->name('auth.send');
-    Route::post('/auth/verify-otp', [CustomerAuthController::class, 'verifyOtp'])->name('auth.verify');
+    Route::post('/auth/lookup', [StorefrontController::class, 'lookupOrdersByPhone'])
+        ->middleware('throttle:20,1,orders-lookup')
+        ->name('auth.lookup');
+    Route::post('/auth/send-otp', [CustomerAuthController::class, 'sendOtp'])
+        ->middleware('throttle:5,1,otp-send')
+        ->name('auth.send');
+    Route::post('/auth/verify-otp', [CustomerAuthController::class, 'verifyOtp'])
+        ->middleware('throttle:10,1,otp-verify')
+        ->name('auth.verify');
     Route::get('/auth/me', [CustomerAuthController::class, 'me'])->name('auth.me');
     Route::post('/auth/profile', [CustomerAuthController::class, 'updateProfile'])->name('auth.profile');
     Route::post('/auth/addresses', [CustomerAuthController::class, 'saveAddress'])->name('auth.addresses.save');
@@ -45,7 +56,7 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
 
 // Public Shiprocket Webhook (CSRF-exempt)
 Route::post('/webhooks/shiprocket', [OrderController::class, 'shiprocketWebhook'])
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->withoutMiddleware([ValidateCsrfToken::class])
     ->name('webhooks.shiprocket');
 
 // Vue 3 Admin Panel (Inertia)

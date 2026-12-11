@@ -210,9 +210,10 @@ class OrelliCmsTest extends TestCase
             'subtotal' => 998,
         ])
             ->assertOk()
-            ->assertJson(['valid' => true, 'discount_percent' => 10]);
+            ->assertJson(['ok' => true, 'valid' => true, 'discount_percent' => 10]);
 
-        // Place order
+        // Place order (guest, Cash on Delivery — online payment requires Razorpay keys)
+        SiteSetting::updateOrCreate(['key' => 'checkout_enable_cod'], ['value' => '1']);
         $orderResp = $this->postJson(route('storefront.orders'), [
             'customer_name' => 'Aarav Sharma',
             'customer_phone' => '9876543210',
@@ -220,7 +221,7 @@ class OrelliCmsTest extends TestCase
             'shipping_address' => '12 Bandra West',
             'city' => 'Mumbai',
             'pincode' => '400050',
-            'payment_method' => 'upi',
+            'payment_method' => 'COD',
             'coupon_code' => 'WELCOME10',
             'items' => [
                 [
@@ -236,10 +237,9 @@ class OrelliCmsTest extends TestCase
         $order = Order::query()->firstOrFail();
         $this->assertSame('Aarav Sharma', $order->customer_name);
 
-        // Phone lookup
+        // Phone lookup requires an OTP-authenticated session
         $this->postJson(route('storefront.auth.lookup'), ['phone' => '9876543210'])
-            ->assertOk()
-            ->assertJsonCount(1, 'orders');
+            ->assertUnauthorized();
 
         // Contact inquiry
         $this->postJson(route('storefront.inquiries'), [
@@ -559,7 +559,8 @@ class OrelliCmsTest extends TestCase
             'items' => [['title' => 'Lisboa Glaze', 'price' => 499, 'qty' => 1]],
         ])->assertStatus(422)->assertJson(['ok' => false]);
 
-        // Place an order containing a subscription item as an authenticated customer
+        // Place an order containing a subscription item as an authenticated customer (COD enabled)
+        SiteSetting::updateOrCreate(['key' => 'checkout_enable_cod'], ['value' => '1']);
         $orderResp = $this->postJson(route('storefront.orders'), [
             'customer_name' => 'Dhiraj Sharma',
             'customer_phone' => '9795164872',
@@ -567,7 +568,7 @@ class OrelliCmsTest extends TestCase
             'shipping_address' => 'Mugalpura Markinganj',
             'city' => 'Ghazipur',
             'pincode' => '233001',
-            'payment_method' => 'UPI',
+            'payment_method' => 'COD',
             'items' => [
                 [
                     'title' => 'Lisboa Glaze',
@@ -655,6 +656,7 @@ class OrelliCmsTest extends TestCase
         $otp = (string) $this->postJson(route('storefront.auth.send'), ['phone' => '9811122233'])->json('demo_otp');
         $this->postJson(route('storefront.auth.verify'), ['phone' => '9811122233', 'otp' => $otp])->assertOk();
 
+        SiteSetting::updateOrCreate(['key' => 'checkout_enable_cod'], ['value' => '1']);
         $this->postJson(route('storefront.orders'), [
             'customer_name' => 'Kabir Rao',
             'customer_phone' => '9811122233',
@@ -662,7 +664,7 @@ class OrelliCmsTest extends TestCase
             'shipping_address' => '22 Indiranagar',
             'city' => 'Bengaluru',
             'pincode' => '560038',
-            'payment_method' => 'UPI',
+            'payment_method' => 'COD',
             'items' => [
                 [
                     'title' => 'Torino Cacao',

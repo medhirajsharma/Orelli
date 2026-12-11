@@ -13,14 +13,21 @@ use App\Models\QuizQuestion;
 use App\Models\SiteSetting;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 class StorefrontController extends Controller
 {
+    /** Loyalty beans awarded for each confirmed (COD / paid) order placed by a signed-in customer. */
+    public const BEANS_PER_ORDER = 10;
+
     public function index(): View
     {
         OrelliDataSeeder::ensureSeeded();
@@ -193,7 +200,19 @@ class StorefrontController extends Controller
             ['status' => 'Subscribed', 'ticket_no' => 'NEWS-'.random_int(1000, 9999)]
         );
 
-        $promoCode = Coupon::query()->where('is_active', true)->value('code') ?? 'WELCOME10';
+        // Only hand out the admin-designated signup coupon, and only while it is actually redeemable.
+        $settings = SiteSetting::allMap();
+        $configured = strtoupper(trim((string) ($settings['newsletter_coupon_code'] ?? '')));
+        if ($configured === '') {
+            $configured = strtoupper(trim((string) ($settings['announcement_code'] ?? '')));
+        }
+        $promoCode = null;
+        if ($configured !== '') {
+            $coupon = Coupon::query()->whereRaw('UPPER(code) = ?', [$configured])->where('is_active', true)->first();
+            if ($coupon && $coupon->validationError(0) === null) {
+                $promoCode = $coupon->code;
+            }
+        }
 
         return response()->json([
             'ok' => true,
@@ -225,6 +244,7 @@ class StorefrontController extends Controller
 
         if ($code === '') {
             return response()->json([
+                'ok' => true,
                 'valid' => true,
                 'cleared' => true,
                 'code' => null,
@@ -238,6 +258,7 @@ class StorefrontController extends Controller
 
         if (! $coupon) {
             return response()->json([
+                'ok' => false,
                 'valid' => false,
                 'message' => '✕ Invalid or inactive coupon code.',
             ], 422);
@@ -245,6 +266,7 @@ class StorefrontController extends Controller
 
         if ($error = $coupon->validationError($subtotal)) {
             return response()->json([
+                'ok' => false,
                 'valid' => false,
                 'message' => $error,
             ], 422);
@@ -256,6 +278,7 @@ class StorefrontController extends Controller
             : $coupon->discount_percent.'% OFF'.($coupon->max_discount_amount ? ' up to ₹'.number_format($coupon->max_discount_amount) : '');
 
         return response()->json([
+            'ok' => true,
             'valid' => true,
             'cleared' => false,
             'code' => $coupon->code,
@@ -310,6 +333,7 @@ class StorefrontController extends Controller
         ];
         $blendsByName = Blend::query()->get()->keyBy(fn (Blend $b): string => mb_strtolower(trim($b->name)));
 
+        // ---- 1. Validation & pricing (no side effects) ----
         $subtotal = 0;
         foreach ($validated['items'] as $idx => $it) {
             $authPrice = $this->resolveAuthoritativeItemPrice(
@@ -332,69 +356,7 @@ class StorefrontController extends Controller
             $subtotal += $authPrice * ((int) $it['qty']);
         }
 
-        $discountAmount = 0;
-        $appliedCode = null;
-        if (! empty($validated['coupon_code'])) {
-            $coupon = Coupon::query()
-                ->whereRaw('UPPER(code) = ?', [strtoupper(trim($validated['coupon_code']))])
-                ->where('is_active', true)
-                ->first();
-            if ($coupon && $coupon->validationError($subtotal) === null) {
-                $appliedCode = $coupon->code;
-                $discountAmount = $coupon->calculateDiscount($subtotal);
-                $coupon->increment('used_count');
-            }
-        }
-
-        $shippingFee = ($subtotal - $discountAmount >= $freeShipMin || $subtotal === 0) ? 0 : $stdShipFee;
-        $totalAmount = max(0, $subtotal - $discountAmount + $shippingFee);
-
-        $orderNumber = 'ORL-'.random_int(1000, 9999);
-        while (Order::query()->where('order_number', $orderNumber)->exists()) {
-            $orderNumber = 'ORL-'.random_int(1000, 9999);
-        }
-
-        $cleanPhone = preg_replace('/[^0-9]/', '', (string) $validated['customer_phone']);
-        $phone10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-        $sessionCustomer = CustomerAuthController::currentCustomerFromSession($request);
-        $customer = $sessionCustomer ?? (strlen($phone10) === 10
-            ? Customer::query()->firstOrCreate(['phone' => $phone10], ['beans_balance' => 150])
-            : null);
-
-        if ($customer) {
-            $customer->update([
-                'name' => $validated['customer_name'],
-                'email' => $validated['customer_email'],
-                'shipping_address' => $validated['shipping_address'],
-                'city' => $validated['city'],
-                'pincode' => $validated['pincode'],
-            ]);
-            if (! is_array($customer->addresses_json) || $customer->addresses_json === []) {
-                $customer->update([
-                    'addresses_json' => [[
-                        'id' => 'primary-home',
-                        'label' => 'Home',
-                        'name' => $validated['customer_name'],
-                        'phone' => '+91 '.$phone10,
-                        'address_line' => $validated['shipping_address'],
-                        'landmark' => '',
-                        'city' => $validated['city'],
-                        'pincode' => $validated['pincode'],
-                        'is_default' => true,
-                    ]],
-                ]);
-            }
-        }
-
-        $payMethod = $validated['payment_method'] ?? 'UPI';
-
-        $beansRedeemed = 0;
-        $beansEnabled = ! array_key_exists('beans_enabled', $settings) || (bool) $settings['beans_enabled'];
-        if ($beansEnabled && ! empty($validated['use_beans']) && $customer && $customer->beans_balance > 0 && $totalAmount > 0) {
-            $beansRedeemed = min($totalAmount, (int) $customer->beans_balance);
-            $totalAmount -= $beansRedeemed;
-            $customer->decrement('beans_balance', $beansRedeemed);
-        }
+        $payMethod = trim((string) ($validated['payment_method'] ?? '')) ?: 'UPI';
         $isCod = strtoupper($payMethod) === 'COD';
         $codEnabled = array_key_exists('checkout_enable_cod', $settings) && (bool) $settings['checkout_enable_cod'];
 
@@ -405,9 +367,51 @@ class StorefrontController extends Controller
             ], 422);
         }
 
-        $rzpConfig = $this->resolveRazorpayConfig($settings);
-        $useRazorpay = ! $isCod && $rzpConfig['enabled'] && $rzpConfig['key_id'] !== '' && $rzpConfig['key_secret'] !== '' && $totalAmount > 0;
+        $coupon = null;
+        $discountAmount = 0;
+        $appliedCode = null;
+        if (! empty($validated['coupon_code'])) {
+            $candidate = Coupon::query()
+                ->whereRaw('UPPER(code) = ?', [strtoupper(trim($validated['coupon_code']))])
+                ->where('is_active', true)
+                ->first();
+            if ($candidate && $candidate->validationError($subtotal) === null) {
+                $coupon = $candidate;
+                $appliedCode = $candidate->code;
+                $discountAmount = $candidate->calculateDiscount($subtotal);
+            }
+        }
 
+        $shippingFee = ($subtotal - $discountAmount >= $freeShipMin || $subtotal === 0) ? 0 : $stdShipFee;
+        $totalAmount = max(0, $subtotal - $discountAmount + $shippingFee);
+
+        $phone10 = CustomerAuthController::phone10((string) $validated['customer_phone']);
+
+        // Only an OTP-authenticated customer may redeem / earn beans or have their profile updated.
+        // Guests never create, modify or draw from an account matched by phone number.
+        $customer = CustomerAuthController::currentCustomerFromSession($request);
+
+        $beansRedeemed = 0;
+        $beansEnabled = ! array_key_exists('beans_enabled', $settings) || (bool) $settings['beans_enabled'];
+        if ($beansEnabled && ! empty($validated['use_beans']) && $customer && $customer->beans_balance > 0 && $totalAmount > 0) {
+            $beansRedeemed = min($totalAmount, (int) $customer->beans_balance);
+            $totalAmount -= $beansRedeemed;
+        }
+
+        $rzpConfig = $this->resolveRazorpayConfig($settings);
+        $razorpayReady = $rzpConfig['enabled'] && $rzpConfig['key_id'] !== '' && $rzpConfig['key_secret'] !== '';
+        $useRazorpay = ! $isCod && $totalAmount > 0;
+
+        if ($useRazorpay && ! $razorpayReady) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Online payment is not available right now. Please try again later or contact support to complete your order.',
+            ], 422);
+        }
+
+        $orderNumber = $this->generateOrderNumber();
+
+        // ---- 2. External payment order (before any local side effects) ----
         $rzpOrderId = null;
         if ($useRazorpay) {
             try {
@@ -447,34 +451,93 @@ class StorefrontController extends Controller
             }
         }
 
-        $order = Order::query()->create([
-            'customer_id' => $customer?->id,
-            'order_number' => $orderNumber,
-            'customer_name' => $validated['customer_name'],
-            'customer_phone' => $validated['customer_phone'],
-            'customer_email' => $validated['customer_email'],
-            'shipping_address' => $validated['shipping_address'],
-            'city' => $validated['city'],
-            'pincode' => $validated['pincode'],
-            'payment_method' => $useRazorpay ? 'Razorpay ('.$payMethod.')' : $payMethod,
-            'payment_status' => $useRazorpay ? 'Awaiting Payment' : ($isCod ? 'COD' : 'Pending Verification'),
-            'razorpay_order_id' => $rzpOrderId,
-            'subtotal' => $subtotal,
-            'discount_amount' => $discountAmount,
-            'beans_redeemed' => $beansRedeemed,
-            'coupon_code' => $appliedCode,
-            'shipping_fee' => $shippingFee,
-            'total_amount' => $totalAmount,
-            'status' => $useRazorpay ? 'Awaiting Razorpay Payment' : 'Processing (Express 1-2 Days)',
-            'items_json' => $validated['items'],
-        ]);
+        // ---- 3. Persist atomically ----
+        // COD / fully-covered orders consume the coupon and beans now; Razorpay orders defer
+        // that until the payment signature is verified.
+        $applyNow = ! $useRazorpay;
+        $beansAward = ($applyNow && $customer) ? self::BEANS_PER_ORDER : 0;
 
-        if (! $useRazorpay && $customer) {
+        try {
+            $order = DB::transaction(function () use (
+                $validated, $customer, $coupon, $applyNow, $beansRedeemed, $beansAward, $phone10,
+                $orderNumber, $useRazorpay, $isCod, $payMethod, $rzpOrderId, $subtotal,
+                $discountAmount, $appliedCode, $shippingFee, $totalAmount
+            ): Order {
+                if ($applyNow && $coupon && ! $coupon->claimUsage()) {
+                    throw new HttpException(422, '✕ This coupon has reached its usage limit.');
+                }
+
+                if ($applyNow && $customer && $beansRedeemed > 0) {
+                    $deducted = Customer::query()
+                        ->whereKey($customer->id)
+                        ->where('beans_balance', '>=', $beansRedeemed)
+                        ->decrement('beans_balance', $beansRedeemed);
+                    if ($deducted === 0) {
+                        throw new HttpException(422, 'Your Orelli Beans balance changed. Please review your cart and try again.');
+                    }
+                }
+
+                if ($customer) {
+                    $profile = [
+                        'name' => $validated['customer_name'],
+                        'email' => $validated['customer_email'],
+                        'shipping_address' => $validated['shipping_address'],
+                        'city' => $validated['city'],
+                        'pincode' => $validated['pincode'],
+                    ];
+                    if (! is_array($customer->addresses_json) || $customer->addresses_json === []) {
+                        $profile['addresses_json'] = [[
+                            'id' => 'primary-home',
+                            'label' => 'Home',
+                            'name' => $validated['customer_name'],
+                            'phone' => '+91 '.($phone10 !== '' ? $phone10 : $customer->phone),
+                            'address_line' => $validated['shipping_address'],
+                            'landmark' => '',
+                            'city' => $validated['city'],
+                            'pincode' => $validated['pincode'],
+                            'is_default' => true,
+                        ]];
+                    }
+                    $customer->update($profile);
+                }
+
+                $order = $this->createOrderWithUniqueNumber($orderNumber, [
+                    'customer_id' => $customer?->id,
+                    'customer_name' => $validated['customer_name'],
+                    'customer_phone' => trim((string) $validated['customer_phone']),
+                    'customer_email' => $validated['customer_email'],
+                    'shipping_address' => $validated['shipping_address'],
+                    'city' => $validated['city'],
+                    'pincode' => $validated['pincode'],
+                    'payment_method' => $useRazorpay ? 'Razorpay ('.$payMethod.')' : $payMethod,
+                    'payment_status' => $useRazorpay ? 'Awaiting Payment' : ($isCod ? 'COD' : 'Paid'),
+                    'razorpay_order_id' => $rzpOrderId,
+                    'subtotal' => $subtotal,
+                    'discount_amount' => $discountAmount,
+                    'beans_redeemed' => $beansRedeemed,
+                    'beans_earned' => $beansAward,
+                    'coupon_code' => $appliedCode,
+                    'shipping_fee' => $shippingFee,
+                    'total_amount' => $totalAmount,
+                    'status' => $useRazorpay ? 'Awaiting Razorpay Payment' : 'Processing (Express 1-2 Days)',
+                    'items_json' => $validated['items'],
+                ]);
+
+                if ($applyNow && $customer) {
+                    Customer::query()->whereKey($customer->id)->update(['cart_json' => json_encode([])]);
+                    if ($beansAward > 0) {
+                        Customer::query()->whereKey($customer->id)->increment('beans_balance', $beansAward);
+                    }
+                }
+
+                return $order;
+            });
+        } catch (HttpException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        if ($applyNow && $customer) {
             CustomerAuthController::ensureSubscriptionsFromOrders($customer, $validated['items'], $order->order_number);
-            $customer->update([
-                'cart_json' => [],
-                'beans_balance' => $customer->beans_balance + 10,
-            ]);
         }
 
         $payload = [
@@ -542,19 +605,69 @@ class StorefrontController extends Controller
         );
 
         if (! hash_equals($expected, $validated['razorpay_signature'])) {
-            $order->update(['payment_status' => 'Signature Mismatch']);
-
+            // Do not mutate the order: a forged request must not be able to alter its state.
             return response()->json(['ok' => false, 'message' => 'Payment signature verification failed.'], 422);
         }
 
-        $order->update([
-            'payment_status' => 'Paid',
-            'razorpay_payment_id' => $validated['razorpay_payment_id'],
-            'razorpay_signature' => $validated['razorpay_signature'],
-            'status' => 'Processing (Express 1-2 Days)',
-        ]);
+        // Idempotent: a repeated verification of an already-paid order just returns success.
+        if ($order->payment_status === 'Paid') {
+            return $this->razorpayVerifiedResponse($order);
+        }
 
-        if ($order->customer_id) {
+        $result = DB::transaction(function () use ($order, $validated): string {
+            // Only transition from the awaiting-payment state; never re-open cancelled orders.
+            $affected = Order::query()
+                ->whereKey($order->id)
+                ->where('payment_status', 'Awaiting Payment')
+                ->where('status', '!=', 'Cancelled')
+                ->update([
+                    'payment_status' => 'Paid',
+                    'razorpay_payment_id' => $validated['razorpay_payment_id'],
+                    'razorpay_signature' => $validated['razorpay_signature'],
+                    'status' => 'Processing (Express 1-2 Days)',
+                ]);
+
+            if ($affected === 0) {
+                return Order::query()->whereKey($order->id)->value('payment_status') === 'Paid' ? 'already_paid' : 'invalid_state';
+            }
+
+            // Deferred side effects: consume coupon, deduct redeemed beans, award loyalty beans.
+            if ($order->coupon_code) {
+                // Payment is already captured, so the usage is recorded even if the limit was reached meanwhile.
+                Coupon::query()->whereRaw('UPPER(code) = ?', [strtoupper((string) $order->coupon_code)])->increment('used_count');
+            }
+
+            $customer = $order->customer_id ? Customer::query()->find($order->customer_id) : null;
+            if ($customer) {
+                $redeem = (int) $order->beans_redeemed;
+                if ($redeem > 0) {
+                    $deducted = Customer::query()
+                        ->whereKey($customer->id)
+                        ->where('beans_balance', '>=', $redeem)
+                        ->decrement('beans_balance', $redeem);
+                    if ($deducted === 0) {
+                        Customer::query()->whereKey($customer->id)->update(['beans_balance' => 0]);
+                    }
+                }
+
+                Customer::query()->whereKey($customer->id)->update(['cart_json' => json_encode([])]);
+                Customer::query()->whereKey($customer->id)->increment('beans_balance', self::BEANS_PER_ORDER);
+                Order::query()->whereKey($order->id)->update(['beans_earned' => self::BEANS_PER_ORDER]);
+            }
+
+            return 'paid';
+        });
+
+        $order->refresh();
+
+        if ($result === 'invalid_state') {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This order can no longer be paid online. If you were charged, please contact support with your payment ID.',
+            ], 409);
+        }
+
+        if ($result === 'paid' && $order->customer_id) {
             $customer = Customer::query()->find($order->customer_id);
             if ($customer) {
                 CustomerAuthController::ensureSubscriptionsFromOrders(
@@ -562,13 +675,57 @@ class StorefrontController extends Controller
                     $order->items_json,
                     $order->order_number
                 );
-                $customer->update([
-                    'cart_json' => [],
-                    'beans_balance' => $customer->beans_balance + 10,
-                ]);
             }
         }
 
+        return $this->razorpayVerifiedResponse($order);
+    }
+
+    public function lookupOrdersByPhone(Request $request): JsonResponse
+    {
+        $customer = CustomerAuthController::currentCustomerFromSession($request);
+        if (! $customer) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Please sign in with your mobile OTP to view your orders.',
+                'orders' => [],
+            ], 401);
+        }
+
+        $phone10 = CustomerAuthController::phone10((string) $customer->phone);
+
+        $orders = Order::query()
+            ->where(function ($q) use ($customer, $phone10) {
+                $q->where('customer_id', $customer->id);
+                if ($phone10 !== '') {
+                    $q->orWhere('customer_phone', 'like', '%'.$phone10);
+                }
+            })
+            ->latest()
+            ->limit(15)
+            ->get()
+            ->map(function (Order $ord) {
+                $itemsSummary = collect($ord->items_json)
+                    ->map(fn (array $it) => ($it['qty'] ?? 1).' × '.($it['title'] ?? 'Item'))
+                    ->implode(', ');
+
+                return [
+                    'id' => $ord->order_number,
+                    'date' => $ord->created_at?->format('d M Y') ?? 'Recent',
+                    'items' => $itemsSummary,
+                    'total' => '₹'.number_format($ord->total_amount),
+                    'status' => $ord->status,
+                ];
+            })->values()->all();
+
+        return response()->json([
+            'ok' => true,
+            'orders' => $orders,
+        ]);
+    }
+
+    private function razorpayVerifiedResponse(Order $order): JsonResponse
+    {
         return response()->json([
             'ok' => true,
             'order_number' => $order->order_number,
@@ -581,37 +738,33 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function lookupOrdersByPhone(Request $request): JsonResponse
+    private function generateOrderNumber(): string
     {
-        $raw = preg_replace('/[^0-9]/', '', (string) $request->input('phone', ''));
-        $last10 = strlen($raw) >= 10 ? substr($raw, -10) : $raw;
-
-        $orders = [];
-        if (strlen($last10) >= 6) {
-            $orders = Order::query()
-                ->where('customer_phone', 'like', '%'.$last10.'%')
-                ->latest()
-                ->limit(15)
-                ->get()
-                ->map(function (Order $ord) {
-                    $itemsSummary = collect($ord->items_json)
-                        ->map(fn (array $it) => ($it['qty'] ?? 1).' × '.($it['title'] ?? 'Item'))
-                        ->implode(', ');
-
-                    return [
-                        'id' => $ord->order_number,
-                        'date' => $ord->created_at?->format('d M Y') ?? 'Recent',
-                        'items' => $itemsSummary,
-                        'total' => '₹'.number_format($ord->total_amount),
-                        'status' => $ord->status,
-                    ];
-                })->values()->all();
+        for ($i = 0; $i < 10; $i++) {
+            $candidate = 'ORL-'.now('Asia/Kolkata')->format('ymd').'-'.strtoupper(Str::random(6));
+            if (! Order::query()->where('order_number', $candidate)->exists()) {
+                return $candidate;
+            }
         }
 
-        return response()->json([
-            'ok' => true,
-            'orders' => $orders,
-        ]);
+        return 'ORL-'.strtoupper(Str::random(16));
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createOrderWithUniqueNumber(string $orderNumber, array $attributes): Order
+    {
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                return Order::query()->create(['order_number' => $orderNumber, ...$attributes]);
+            } catch (UniqueConstraintViolationException $e) {
+                if ($attempt >= 3) {
+                    throw $e;
+                }
+                $orderNumber = $this->generateOrderNumber();
+            }
+        }
     }
 
     /**
@@ -635,10 +788,15 @@ class StorefrontController extends Controller
     ): ?int {
         $title = trim((string) ($item['title'] ?? ''));
         $variant = trim((string) ($item['variant'] ?? ''));
-        $isSub = ! empty($item['isSub']) && $subEnabled;
+        $wantsSub = ! empty($item['isSub']);
 
-        // 1. Custom Capsule Pack: "Custom 30-Capsule Pack"
-        if (preg_match('/^Custom\s+(\d+)-Capsule\s+Pack$/i', $title, $m)) {
+        // A subscription item is only accepted while subscriptions are enabled store-wide.
+        if ($wantsSub && ! $subEnabled) {
+            return null;
+        }
+
+        // 1. Custom Capsule Pack: "Custom 30-Capsule Pack" (also tolerates "Custom Pack 30 ...")
+        if (preg_match('/^Custom\s+(\d+)-Capsule\s+Pack$/i', $title, $m) || preg_match('/^Custom\s+Pack\s+(\d+)\b/i', $title, $m)) {
             $targetPods = (int) $m[1];
             $matchedSize = null;
             foreach ($builderSizes as $sz) {
@@ -651,8 +809,9 @@ class StorefrontController extends Controller
                 return null;
             }
 
-            // Breakdown appears before the first "(" e.g. "10× Torino Cacao, 20× Nordic Biscotti (One-time)"
-            $breakdownStr = preg_replace('/\s*\([^)]*\)\s*$/', '', $variant) ?? $variant;
+            // Strip the trailing purchase-mode suffix, which may itself contain parentheses, e.g.
+            // "5× Torino Cacao, 15× Nordic Biscotti (Every 4 weeks (Most Popular) • 10% Sub Off)" or "... (One-time)"
+            $breakdownStr = preg_replace('/\s*\((?:One-time|.*Sub Off)\)\s*$/iu', '', $variant) ?? $variant;
             $parts = array_filter(array_map('trim', explode(',', $breakdownStr)));
             if ($parts === []) {
                 return null;
@@ -661,17 +820,23 @@ class StorefrontController extends Controller
             $sumPods = 0;
             $subtotal = 0.0;
             foreach ($parts as $part) {
+                if (preg_match('/^\d+\s*(?:capsules|pods|pcs)$/iu', $part)) {
+                    continue; // size label, not a blend line
+                }
                 if (! preg_match('/^(\d+)\s*[×xX]\s*(.+)$/u', $part, $pm)) {
                     return null;
                 }
                 $podQty = (int) $pm[1];
                 $blendName = mb_strtolower(trim($pm[2]));
                 $blend = $blendsByName->get($blendName);
-                if (! $blend || $podQty <= 0) {
+                if (! $blend || $podQty <= 0 || ! $blend->is_active || ! $blend->in_stock || ! $blend->allow_in_builder) {
+                    return null;
+                }
+                if ($wantsSub && ! $blend->allow_subscription) {
                     return null;
                 }
                 $sumPods += $podQty;
-                $subtotal += $podQty * ($blend->price / 10);
+                $subtotal += $podQty * ($blend->price / max(1, (int) $blend->pieces_count));
             }
 
             if ($sumPods !== $targetPods) {
@@ -681,7 +846,7 @@ class StorefrontController extends Controller
             $packDiscount = (int) round($subtotal * (float) ($matchedSize['d'] ?? 0));
             $packPrice = (int) round($subtotal) - $packDiscount;
 
-            if ($isSub) {
+            if ($wantsSub) {
                 return max(1, $packPrice - (int) round($packPrice * ($subBuilderPct / 100)));
             }
 
@@ -690,7 +855,10 @@ class StorefrontController extends Controller
 
         // 2. Signature Blend or Bundle: title matches a Blend name
         $blend = $blendsByName->get(mb_strtolower($title));
-        if (! $blend) {
+        if (! $blend || ! $blend->is_active || ! $blend->in_stock) {
+            return null;
+        }
+        if ($wantsSub && ! $blend->allow_subscription) {
             return null;
         }
 
@@ -716,7 +884,7 @@ class StorefrontController extends Controller
             $basePrice = $blend->price * (float) ($matchedPack['m'] ?? 1.0);
         }
 
-        if ($isSub) {
+        if ($wantsSub) {
             $fallbackPct = $pods > $blendPieces ? $subGroupPct : $subSinglePct;
             $subPct = $blend->resolveSubDiscountPercent(
                 (string) ($item['subFreq'] ?? $variant),

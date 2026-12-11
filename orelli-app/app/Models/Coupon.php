@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
 class Coupon extends Model
 {
     use SoftDeletes;
+
     protected $fillable = [
         'code',
         'discount_type',
@@ -59,7 +60,7 @@ class Coupon extends Model
             return '✕ Invalid or inactive coupon code.';
         }
 
-        if ($this->expires_at && $this->expires_at->isPast()) {
+        if ($this->isExpired()) {
             return '✕ This coupon code has expired.';
         }
 
@@ -72,6 +73,52 @@ class Coupon extends Model
         }
 
         return null;
+    }
+
+    /**
+     * A coupon stays valid through the whole of its expiry date (end of day, app timezone).
+     */
+    public function isExpired(): bool
+    {
+        if (! $this->expires_at) {
+            return false;
+        }
+
+        return $this->expires_at->copy()
+            ->timezone((string) config('app.timezone', 'UTC'))
+            ->endOfDay()
+            ->isPast();
+    }
+
+    /**
+     * Atomically consume one use of this coupon. Returns false when the usage limit is exhausted.
+     */
+    public function claimUsage(): bool
+    {
+        $affected = self::query()
+            ->whereKey($this->getKey())
+            ->where(function ($q) {
+                $q->whereNull('usage_limit')->orWhereColumn('used_count', '<', 'usage_limit');
+            })
+            ->increment('used_count');
+
+        return $affected > 0;
+    }
+
+    /**
+     * Give back one use of a coupon (e.g. on cancellation), never dropping below zero.
+     */
+    public static function releaseUsage(?string $code): void
+    {
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return;
+        }
+
+        self::query()
+            ->whereRaw('UPPER(code) = ?', [$code])
+            ->where('used_count', '>', 0)
+            ->decrement('used_count');
     }
 
     public function calculateDiscount(int $subtotal): int

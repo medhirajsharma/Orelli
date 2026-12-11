@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Blend;
+use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SiteSetting;
@@ -10,13 +12,26 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Throwable;
 
 class CustomerAuthController extends Controller
 {
+    /** Wrong OTP entries allowed before the code is invalidated. */
+    public const OTP_MAX_ATTEMPTS = 5;
+
+    /** OTP sends allowed per phone number per 10 minutes. */
+    public const OTP_SENDS_PER_WINDOW = 5;
+
+    /** Payment statuses for which an order is considered genuinely placed. */
+    public const CONFIRMED_PAYMENT_STATUSES = ['Paid', 'COD'];
+
+    public const REFILL_PAYMENT_METHOD = 'Subscription Auto-Refill';
+
     public function sendOtp(Request $request): JsonResponse
     {
         $raw = preg_replace('/[^0-9]/', '', (string) $request->input('phone', ''));
@@ -29,6 +44,16 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
+        // Per-phone send limit (in addition to the per-IP route throttle)
+        $sendKey = 'otp-send:'.$phone;
+        if (RateLimiter::tooManyAttempts($sendKey, self::OTP_SENDS_PER_WINDOW)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Too many OTP requests for this number. Please try again in a few minutes.',
+            ], 429);
+        }
+        RateLimiter::hit($sendKey, 600);
+
         $otp = str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
 
         $customer = Customer::query()->firstOrCreate(
@@ -39,6 +64,7 @@ class CustomerAuthController extends Controller
         $customer->update([
             'otp_code' => Hash::make($otp),
             'otp_expires_at' => now()->addMinutes(10),
+            'otp_attempts' => 0,
         ]);
 
         $settings = SiteSetting::allMap();
@@ -55,9 +81,8 @@ class CustomerAuthController extends Controller
             }
         }
 
-        $testMode = array_key_exists('otp_test_mode', $settings)
-            ? (bool) $settings['otp_test_mode']
-            : true;
+        // Test mode must be explicitly enabled; a missing setting means OFF.
+        $testMode = array_key_exists('otp_test_mode', $settings) && (bool) $settings['otp_test_mode'];
 
         $payload = [
             'ok' => true,
@@ -65,7 +90,9 @@ class CustomerAuthController extends Controller
             'message' => 'OTP sent to +91 '.$phone,
         ];
 
-        if ($testMode || ! app()->isProduction()) {
+        // Never reveal the OTP in production. Outside production, show it when test mode
+        // is on or when no SMS gateway is configured (otherwise local login is impossible).
+        if (! app()->isProduction() && ($testMode || $webhookUrl === '')) {
             $payload['demo_otp'] = $otp;
         }
 
@@ -94,7 +121,28 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
+        if ((int) $customer->otp_attempts >= self::OTP_MAX_ATTEMPTS) {
+            $customer->update(['otp_code' => null, 'otp_expires_at' => null, 'otp_attempts' => 0]);
+
+            return response()->json([
+                'ok' => false,
+                'message' => 'Too many incorrect attempts. Please request a new OTP.',
+            ], 422);
+        }
+
         if (! Hash::check($otp, $customer->otp_code)) {
+            $customer->increment('otp_attempts');
+            $attempts = (int) $customer->fresh()?->otp_attempts;
+
+            if ($attempts >= self::OTP_MAX_ATTEMPTS) {
+                $customer->update(['otp_code' => null, 'otp_expires_at' => null, 'otp_attempts' => 0]);
+
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Too many incorrect attempts. Please request a new OTP.',
+                ], 422);
+            }
+
             return response()->json([
                 'ok' => false,
                 'message' => 'Incorrect OTP. Please try again.',
@@ -110,19 +158,20 @@ class CustomerAuthController extends Controller
         $customer->update([
             'otp_code' => null,
             'otp_expires_at' => null,
+            'otp_attempts' => 0,
             'last_login_at' => now(),
             'cart_json' => $mergedCart,
         ]);
 
         // Link any prior orders with this phone number to this customer account
-        Order::query()
-            ->whereNull('customer_id')
-            ->where('customer_phone', 'like', '%'.$phone.'%')
+        self::wherePhoneMatches(Order::query()->whereNull('customer_id'), $phone)
             ->update(['customer_id' => $customer->id]);
 
         self::ensureSubscriptionsFromOrders($customer);
         $customer->refresh();
 
+        // Prevent session fixation: issue a fresh session id on login
+        $request->session()->regenerate();
         $request->session()->put('orelli_customer_id', $customer->id);
 
         return response()->json([
@@ -130,6 +179,7 @@ class CustomerAuthController extends Controller
             'customer' => $customer->toAccountPayload(),
             'cart' => $mergedCart,
             'orders' => self::ordersForCustomerPayload($customer),
+            'csrf_token' => csrf_token(),
         ]);
     }
 
@@ -302,7 +352,7 @@ class CustomerAuthController extends Controller
             $addresses[0]['is_default'] = true;
         }
 
-        $defaultAddr = $addresses[0] ?? null;
+        $defaultAddr = collect($addresses)->firstWhere('is_default', true) ?? ($addresses[0] ?? null);
         $customer->update([
             'addresses_json' => $addresses,
             'shipping_address' => $defaultAddr ? (string) ($defaultAddr['address_line'] ?? '') : null,
@@ -341,6 +391,29 @@ class CustomerAuthController extends Controller
             return response()->json(['ok' => false, 'message' => 'Subscription not found.'], 404);
         }
 
+        if ($sub->status === 'Cancelled') {
+            $wantsChange = ($validated['action'] ?? null) === 'skip'
+                || ! empty($validated['frequency'])
+                || (! empty($validated['status']) && $validated['status'] !== 'Cancelled');
+            if ($wantsChange) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'This subscription has been cancelled and can no longer be changed. Please place a new subscription order.',
+                ], 422);
+            }
+        }
+
+        $newFrequency = null;
+        if (! empty($validated['frequency'])) {
+            $newFrequency = $this->matchAllowedFrequency($sub, (string) $validated['frequency']);
+            if ($newFrequency === null) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Please choose one of the available delivery frequencies.',
+                ], 422);
+            }
+        }
+
         $updates = [];
         if (($validated['action'] ?? null) === 'skip' && $sub->status !== 'Cancelled') {
             $updates['next_dispatch_date'] = $sub->next_dispatch_date->copy()->addDays(max(1, $sub->interval_days))->format('Y-m-d');
@@ -349,10 +422,14 @@ class CustomerAuthController extends Controller
         if (! empty($validated['status'])) {
             $updates['status'] = $validated['status'];
         }
-        if (! empty($validated['frequency'])) {
-            $days = Subscription::parseIntervalDays($validated['frequency']);
-            $updates['frequency'] = $validated['frequency'];
+        if ($newFrequency !== null) {
+            $days = Subscription::parseIntervalDays($newFrequency);
+            $updates['frequency'] = $newFrequency;
             $updates['interval_days'] = $days;
+            $newUnitPrice = $this->repriceForFrequency($sub, $newFrequency);
+            if ($newUnitPrice !== null) {
+                $updates['unit_price'] = $newUnitPrice;
+            }
             $baseDate = $sub->last_dispatched_at ?? $sub->started_at;
             $nextCandidate = $baseDate->copy()->addDays($days);
             $today = Carbon::today('Asia/Kolkata');
@@ -388,21 +465,55 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
-        $reason = trim((string) $request->input('reason', ''));
+        $reason = mb_substr(trim((string) $request->input('reason', '')), 0, 300);
         $note = 'Cancelled by customer on '.now()->timezone('Asia/Kolkata')->format('d M Y, h:i A').' IST'.($reason !== '' ? ' — '.$reason : '');
 
-        $order->update([
-            'status' => 'Cancelled',
-            'notes' => trim(($order->notes ? $order->notes."\n" : '').$note),
-        ]);
+        $cancelled = DB::transaction(function () use ($order, $customer, $note): bool {
+            // Atomic transition so a double-submit can't refund twice
+            $affected = Order::query()
+                ->whereKey($order->id)
+                ->where('status', 'Processing (Express 1-2 Days)')
+                ->update([
+                    'status' => 'Cancelled',
+                    'notes' => trim(($order->notes ? $order->notes."\n" : '').$note),
+                ]);
+            if ($affected === 0) {
+                return false;
+            }
 
-        if ((int) $order->beans_redeemed > 0) {
-            $customer->increment('beans_balance', (int) $order->beans_redeemed);
+            // Beans were deducted from / awarded to the account that placed the order
+            $beansOwner = $order->customer_id ? Customer::query()->find($order->customer_id) : $customer;
+            if ($beansOwner) {
+                if ((int) $order->beans_redeemed > 0) {
+                    $beansOwner->increment('beans_balance', (int) $order->beans_redeemed);
+                }
+                $earned = (int) ($order->beans_earned ?? 0);
+                if ($earned > 0) {
+                    $balance = (int) Customer::query()->whereKey($beansOwner->id)->value('beans_balance');
+                    Customer::query()->whereKey($beansOwner->id)->update([
+                        'beans_balance' => max(0, $balance - $earned),
+                    ]);
+                    Order::query()->whereKey($order->id)->update(['beans_earned' => 0]);
+                }
+            }
+
+            if ($order->coupon_code) {
+                Coupon::releaseUsage($order->coupon_code);
+            }
+
+            Subscription::query()
+                ->where('source_order_id', $order->id)
+                ->update(['status' => 'Cancelled']);
+
+            return true;
+        });
+
+        if (! $cancelled) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Only orders currently in Processing can be cancelled online. Contact support for dispatched orders.',
+            ], 422);
         }
-
-        Subscription::query()
-            ->where('source_order_id', $order->id)
-            ->update(['status' => 'Cancelled']);
 
         return response()->json([
             'ok' => true,
@@ -456,9 +567,16 @@ class CustomerAuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
+        // Only drop the customer identity; a full invalidate() would also log out
+        // an admin signed in on the same browser.
         $request->session()->forget('orelli_customer_id');
+        $request->session()->migrate(true);
+        $request->session()->regenerateToken();
 
-        return response()->json(['ok' => true]);
+        return response()->json([
+            'ok' => true,
+            'csrf_token' => csrf_token(),
+        ]);
     }
 
     public static function currentCustomerFromSession(Request $request): ?Customer
@@ -516,8 +634,10 @@ class CustomerAuthController extends Controller
     {
         return Order::query()
             ->where(function ($q) use ($customer) {
-                $q->where('customer_id', $customer->id)
-                    ->orWhere('customer_phone', 'like', '%'.$customer->phone.'%');
+                $q->where('customer_id', $customer->id);
+                if (strlen((string) $customer->phone) === 10) {
+                    $q->orWhere('customer_phone', 'like', '%'.$customer->phone);
+                }
             })
             ->latest()
             ->limit(50)
@@ -548,6 +668,9 @@ class CustomerAuthController extends Controller
             $ord = $sourceOrderNumber
                 ? Order::query()->where('order_number', $sourceOrderNumber)->first()
                 : null;
+            if ($ord instanceof Order && ! self::orderQualifiesForSubscription($ord)) {
+                return;
+            }
             if ($ord instanceof Order) {
                 $ordersToScan[] = [
                     'order_id' => $ord->id,
@@ -578,10 +701,14 @@ class CustomerAuthController extends Controller
         } else {
             $recentOrders = Order::query()
                 ->where(function ($q) use ($customer) {
-                    $q->where('customer_id', $customer->id)
-                        ->orWhere('customer_phone', 'like', '%'.$customer->phone.'%');
+                    $q->where('customer_id', $customer->id);
+                    if (strlen((string) $customer->phone) === 10) {
+                        $q->orWhere('customer_phone', 'like', '%'.$customer->phone);
+                    }
                 })
                 ->where('status', '!=', 'Cancelled')
+                ->whereIn('payment_status', self::CONFIRMED_PAYMENT_STATUSES)
+                ->where('payment_method', '!=', self::REFILL_PAYMENT_METHOD)
                 ->latest()
                 ->limit(30)
                 ->get();
@@ -660,6 +787,8 @@ class CustomerAuthController extends Controller
     {
         $orders = Order::query()
             ->where('status', '!=', 'Cancelled')
+            ->whereIn('payment_status', self::CONFIRMED_PAYMENT_STATUSES)
+            ->where('payment_method', '!=', self::REFILL_PAYMENT_METHOD)
             ->whereNotNull('customer_id')
             ->latest()
             ->limit(250)
@@ -680,13 +809,102 @@ class CustomerAuthController extends Controller
         }
     }
 
+    public static function orderQualifiesForSubscription(Order $order): bool
+    {
+        return $order->status !== 'Cancelled'
+            && in_array((string) $order->payment_status, self::CONFIRMED_PAYMENT_STATUSES, true)
+            && (string) $order->payment_method !== self::REFILL_PAYMENT_METHOD;
+    }
+
+    /**
+     * Normalise a phone number to its last 10 digits ('' when fewer than 10 digits).
+     */
+    public static function phone10(string $raw): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', $raw) ?? '';
+
+        return strlen($digits) >= 10 ? substr($digits, -10) : '';
+    }
+
+    /**
+     * Restrict an order query to rows whose customer_phone ends with the given 10-digit number.
+     *
+     * @template TQuery of \Illuminate\Database\Eloquent\Builder<Order>
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    public static function wherePhoneMatches($query, string $phone10)
+    {
+        if (strlen($phone10) !== 10) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('customer_phone', 'like', '%'.$phone10);
+    }
+
+    /**
+     * Resolve a requested frequency to a configured label (admin cadences or the blend's own plans).
+     */
+    private function matchAllowedFrequency(Subscription $sub, string $requested): ?string
+    {
+        $needle = mb_strtolower(trim($requested));
+        if ($needle === '') {
+            return null;
+        }
+
+        $candidates = Subscription::configuredFrequencyLabels();
+        $blend = Blend::query()->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($sub->title))])->first();
+        if ($blend && is_array($blend->sub_plans)) {
+            foreach ($blend->sub_plans as $plan) {
+                if (($plan['active'] ?? true) && ! empty($plan['label'])) {
+                    $candidates[] = trim((string) $plan['label']);
+                }
+            }
+        }
+
+        foreach ($candidates as $label) {
+            if (mb_strtolower($label) === $needle) {
+                return $label;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Recalculate a subscription's unit price when its frequency changes and the blend
+     * defines per-frequency discounts. Returns null when the price should stay as-is.
+     */
+    private function repriceForFrequency(Subscription $sub, string $newFrequency): ?int
+    {
+        $blend = Blend::query()->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($sub->title))])->first();
+        if (! $blend || ! is_array($blend->sub_plans) || $blend->sub_plans === []) {
+            return null;
+        }
+
+        $settings = SiteSetting::allMap();
+        $fallbackPct = (int) ($settings['subscription_discount_percent'] ?? 10);
+        $oldPct = $blend->resolveSubDiscountPercent($sub->frequency, $fallbackPct);
+        $newPct = $blend->resolveSubDiscountPercent($newFrequency, $fallbackPct);
+        if ($oldPct === $newPct || $oldPct >= 100) {
+            return null;
+        }
+
+        $basePrice = $sub->unit_price / (1 - ($oldPct / 100));
+
+        return max(1, (int) round($basePrice * (1 - ($newPct / 100))));
+    }
+
     private function findCustomerOrder(Customer $customer, string $orderNumber): ?Order
     {
         return Order::query()
             ->where('order_number', $orderNumber)
             ->where(function ($q) use ($customer) {
-                $q->where('customer_id', $customer->id)
-                    ->orWhere('customer_phone', 'like', '%'.$customer->phone.'%');
+                $q->where('customer_id', $customer->id);
+                if (strlen((string) $customer->phone) === 10) {
+                    $q->orWhere('customer_phone', 'like', '%'.$customer->phone);
+                }
             })
             ->first();
     }
@@ -733,7 +951,7 @@ class CustomerAuthController extends Controller
             $clean[] = [
                 'id' => substr((string) $raw['id'], 0, 120),
                 'title' => substr((string) $raw['title'], 0, 160),
-                'variant' => substr((string) ($raw['variant'] ?? ''), 0, 200),
+                'variant' => substr((string) ($raw['variant'] ?? ''), 0, 500),
                 'price' => max(1, (int) ($raw['price'] ?? 0)),
                 'qty' => max(1, min(100, (int) ($raw['qty'] ?? 1))),
                 'color' => substr((string) ($raw['color'] ?? '#154734'), 0, 30),

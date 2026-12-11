@@ -96,26 +96,65 @@ class Subscription extends Model
         return $this->belongsTo(Order::class, 'source_order_id');
     }
 
+    /**
+     * Admin-configured delivery cadences, normalised from either plain strings
+     * ("Every 4 weeks") or objects ({label, days}).
+     *
+     * @return array<int, array{label: string, days: int|null}>
+     */
+    public static function configuredFrequencies(): array
+    {
+        $raw = SiteSetting::query()->where('key', 'subscription_frequencies_json')->value('value');
+        $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        if (! is_array($decoded) || $decoded === []) {
+            $decoded = ['Every 2 weeks', 'Every 4 weeks (Most Popular)', 'Every 8 weeks'];
+        }
+
+        $out = [];
+        foreach ($decoded as $entry) {
+            $label = '';
+            $days = null;
+            if (is_array($entry)) {
+                foreach (['label', 'text', 'value'] as $key) {
+                    if (isset($entry[$key]) && is_scalar($entry[$key]) && trim((string) $entry[$key]) !== '') {
+                        $label = trim((string) $entry[$key]);
+                        break;
+                    }
+                }
+                if (isset($entry['days']) && is_numeric($entry['days']) && (int) $entry['days'] > 0) {
+                    $days = (int) $entry['days'];
+                }
+            } elseif (is_scalar($entry)) {
+                $label = trim((string) $entry);
+            }
+            if ($label !== '') {
+                $out[] = ['label' => $label, 'days' => $days];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function configuredFrequencyLabels(): array
+    {
+        return array_map(fn (array $f): string => $f['label'], self::configuredFrequencies());
+    }
+
     public static function parseIntervalDays(string $frequency): int
     {
         $trimmed = trim($frequency);
-        $lower = strtolower($trimmed);
+        $lower = mb_strtolower($trimmed);
         if ($lower === '') {
             return 28;
         }
 
         // Check explicit Admin cadence {label, days} entries first
-        $rawFreqs = SiteSetting::query()->where('key', 'subscription_frequencies_json')->value('value');
-        if (is_string($rawFreqs) && $rawFreqs !== '') {
-            $decoded = json_decode($rawFreqs, true);
-            if (is_array($decoded)) {
-                foreach ($decoded as $entry) {
-                    if (is_array($entry) && isset($entry['label'], $entry['days'])) {
-                        if (strtolower(trim((string) $entry['label'])) === $lower) {
-                            return max(1, (int) $entry['days']);
-                        }
-                    }
-                }
+        foreach (self::configuredFrequencies() as $entry) {
+            if ($entry['days'] !== null && mb_strtolower($entry['label']) === $lower) {
+                return $entry['days'];
             }
         }
 

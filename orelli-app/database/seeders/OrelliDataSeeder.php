@@ -174,7 +174,7 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'razorpay_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Enable Razorpay Online Checkout (UPI / Cards / Wallets)'],
             ['key' => 'razorpay_key_id', 'value' => '', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Razorpay Key ID (rzp_test_... or rzp_live_...)'],
             ['key' => 'razorpay_key_secret', 'value' => '', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Razorpay Key Secret (Server-Side Signature Verification)'],
-            ['key' => 'otp_test_mode', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Customer OTP Test Mode (Shows OTP in Toast when SMS Webhook unset)'],
+            ['key' => 'otp_test_mode', 'value' => '0', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Customer OTP Test Mode (Shows OTP in Toast when SMS Webhook unset)'],
             ['key' => 'otp_sms_webhook_url', 'value' => '', 'type' => 'text', 'group' => 'cart_policies', 'label' => 'Customer OTP SMS Webhook URL (Optional Production Gateway)'],
             ['key' => 'checkout_tax_note', 'value' => 'Includes all taxes and Pan-India Express shipping (1-2 days).', 'type' => 'textarea', 'group' => 'cart_policies', 'label' => 'Checkout Summary Tax & Shipping Note'],
             ['key' => 'quiz_duo_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'cart_policies', 'label' => 'Enable Quiz Duo Bundle Offer'],
@@ -276,6 +276,7 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'b2b_subtitle', 'value' => 'Special wholesale pricing, weekly automated refills, and curated tasting boxes for modern workspaces and boutique hotels.', 'type' => 'textarea', 'group' => 'contact_social', 'label' => 'B2B Banner Subtitle'],
             ['key' => 'newsletter_title', 'value' => 'Join the Orelli Coffee Club', 'type' => 'text', 'group' => 'contact_social', 'label' => 'Newsletter Section Heading'],
             ['key' => 'newsletter_subtitle', 'value' => 'Unlock exclusive limited-edition micro-lot alerts and 10% off your first box (use code WELCOME10).', 'type' => 'textarea', 'group' => 'contact_social', 'label' => 'Newsletter Section Subtitle'],
+            ['key' => 'newsletter_coupon_code', 'value' => 'WELCOME10', 'type' => 'text', 'group' => 'contact_social', 'label' => 'Newsletter Signup Coupon Code (must be an active coupon)'],
 
             // Legal & Footer
             ['key' => 'legal_effective_date', 'value' => 'November 2026', 'type' => 'text', 'group' => 'legal', 'label' => 'Legal Effective Date'],
