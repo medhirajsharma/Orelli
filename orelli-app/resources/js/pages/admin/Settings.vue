@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import { ExternalLink, Plus, Save, Trash2, Upload } from '@lucide/vue';
+import {
+    ArrowDown,
+    ArrowUp,
+    ExternalLink,
+    Plus,
+    Save,
+    Trash2,
+    Upload,
+} from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import FormErrors from '@/components/admin/FormErrors.vue';
 import { Button } from '@/components/ui/button';
@@ -61,6 +69,29 @@ type SustainCard = {
     title: string;
     body: string;
     footer: string;
+};
+
+type HeroSlide = {
+    desktop_image: string;
+    mobile_image: string;
+    title: string;
+    title_italic: string;
+    subtitle: string;
+    button_label: string;
+    button_link: string;
+    alt: string;
+    text_position: 'left' | 'center' | 'right';
+    text_theme: 'light' | 'dark';
+    active: boolean;
+};
+
+type SlideImageField = 'desktop_image' | 'mobile_image';
+
+type SlideUpload = {
+    desktop_image: File | null;
+    mobile_image: File | null;
+    desktop_image_preview: string | null;
+    mobile_image_preview: string | null;
 };
 
 type PolicySection = {
@@ -232,6 +263,103 @@ function clearMediaSetting(settingKey: string): void {
 function asArray<T>(key: string): T[] {
     const val = formState[key];
     return Array.isArray(val) ? (val as T[]) : [];
+}
+
+// ---- Hero banner slider ----
+const MAX_HERO_SLIDES = 10;
+
+function emptySlideUpload(): SlideUpload {
+    return {
+        desktop_image: null,
+        mobile_image: null,
+        desktop_image_preview: null,
+        mobile_image_preview: null,
+    };
+}
+
+// Selected (not yet saved) images, kept index-aligned with the slides list.
+const slideUploads = reactive<SlideUpload[]>(
+    asArray<HeroSlide>('hero_slides_json').map(() => emptySlideUpload()),
+);
+
+function heroSlides(): HeroSlide[] {
+    if (!Array.isArray(formState.hero_slides_json)) {
+        formState.hero_slides_json = [];
+    }
+    return formState.hero_slides_json as HeroSlide[];
+}
+
+function addHeroSlide(): void {
+    const slides = heroSlides();
+    if (slides.length >= MAX_HERO_SLIDES) {
+        toast.error(`You can add up to ${MAX_HERO_SLIDES} slides.`);
+        return;
+    }
+    slides.push({
+        desktop_image: '',
+        mobile_image: '',
+        title: '',
+        title_italic: '',
+        subtitle: '',
+        button_label: '',
+        button_link: '',
+        alt: '',
+        text_position: 'left',
+        text_theme: 'light',
+        active: true,
+    });
+    slideUploads.push(emptySlideUpload());
+}
+
+function removeHeroSlide(idx: number): void {
+    heroSlides().splice(idx, 1);
+    slideUploads.splice(idx, 1);
+}
+
+function moveHeroSlide(idx: number, dir: -1 | 1): void {
+    const slides = heroSlides();
+    const to = idx + dir;
+    if (to < 0 || to >= slides.length) {
+        return;
+    }
+    [slides[idx], slides[to]] = [slides[to], slides[idx]];
+    [slideUploads[idx], slideUploads[to]] = [
+        slideUploads[to],
+        slideUploads[idx],
+    ];
+}
+
+function onSlideImageSelected(
+    idx: number,
+    field: SlideImageField,
+    event: Event,
+): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!slideUploads[idx]) {
+        slideUploads[idx] = emptySlideUpload();
+    }
+    slideUploads[idx][field] = file;
+    slideUploads[idx][`${field}_preview`] = file
+        ? URL.createObjectURL(file)
+        : null;
+}
+
+function clearSlideImage(idx: number, field: SlideImageField): void {
+    heroSlides()[idx][field] = '';
+    if (slideUploads[idx]) {
+        slideUploads[idx][field] = null;
+        slideUploads[idx][`${field}_preview`] = null;
+    }
+}
+
+function slideImageSrc(idx: number, field: SlideImageField): string {
+    return (
+        slideUploads[idx]?.[`${field}_preview`] ||
+        heroSlides()[idx]?.[field] ||
+        ''
+    );
 }
 
 function addTrustPillar(): void {
@@ -411,6 +539,24 @@ function saveSettings(): void {
             hasFiles = true;
         }
     }
+    const desktopFiles: Record<number, File> = {};
+    const mobileFiles: Record<number, File> = {};
+    slideUploads.forEach((up, idx) => {
+        if (up?.desktop_image) {
+            desktopFiles[idx] = up.desktop_image;
+        }
+        if (up?.mobile_image) {
+            mobileFiles[idx] = up.mobile_image;
+        }
+    });
+    if (Object.keys(desktopFiles).length > 0) {
+        payload.hero_slide_desktop = desktopFiles;
+        hasFiles = true;
+    }
+    if (Object.keys(mobileFiles).length > 0) {
+        payload.hero_slide_mobile = mobileFiles;
+        hasFiles = true;
+    }
 
     router.post(updateSettingsRoute.url(), payload as Record<string, never>, {
         forceFormData: hasFiles,
@@ -419,11 +565,26 @@ function saveSettings(): void {
             const first = Object.values(errors)[0];
             toast.error(first || 'Could not save settings. Please check the form.');
         },
-        onFinish: () => {
-            saving.value = false;
+        onSuccess: () => {
+            // Uploaded images get their final URL on the server: copy those values
+            // back so the next save does not overwrite them with the old ones.
+            for (const row of props.settings) {
+                if (mediaUploadMap[row.key] || row.key === 'hero_slides_json') {
+                    formState[row.key] = parseSettingValue(row);
+                }
+            }
             for (const key of Object.keys(mediaFiles)) {
                 mediaFiles[key] = null;
+                mediaPreviews[key] = null;
             }
+            slideUploads.splice(
+                0,
+                slideUploads.length,
+                ...heroSlides().map(() => emptySlideUpload()),
+            );
+        },
+        onFinish: () => {
+            saving.value = false;
         },
     });
 }
@@ -709,6 +870,282 @@ function saveSettings(): void {
                                                 (formState[row.key] = String(v))
                                         "
                                     />
+                                </div>
+                            </div>
+
+                            <!-- Hero Banner Slider -->
+                            <div
+                                v-else-if="row.key === 'hero_slides_json'"
+                                class="space-y-3"
+                            >
+                                <div
+                                    class="flex items-start justify-between gap-2"
+                                >
+                                    <div>
+                                        <Label class="text-sm font-semibold">{{
+                                            row.label
+                                        }}</Label>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Full-width banner on the home page.
+                                            Desktop image: 1920 × 700 px. Mobile
+                                            image: 1080 × 1350 px (portrait).
+                                            Text is optional: leave it empty if
+                                            the text is already in the image.
+                                            With no active slide, the classic
+                                            hero below is shown.
+                                        </p>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        class="shrink-0"
+                                        @click="addHeroSlide"
+                                    >
+                                        <Plus class="mr-1 size-3.5" /> Add Slide
+                                    </Button>
+                                </div>
+                                <p
+                                    v-if="heroSlides().length === 0"
+                                    class="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground"
+                                >
+                                    No slides yet. Click "Add Slide" to start.
+                                </p>
+                                <div
+                                    v-for="(slide, idx) in heroSlides()"
+                                    :key="idx"
+                                    class="space-y-3 rounded-md border bg-muted/20 p-3"
+                                >
+                                    <div
+                                        class="flex flex-wrap items-center justify-between gap-2"
+                                    >
+                                        <span class="text-sm font-semibold"
+                                            >Slide {{ idx + 1 }}</span
+                                        >
+                                        <div class="flex items-center gap-1">
+                                            <label
+                                                class="mr-2 flex items-center gap-1.5 text-xs"
+                                            >
+                                                <input
+                                                    v-model="slide.active"
+                                                    type="checkbox"
+                                                />
+                                                Show on website
+                                            </label>
+                                            <Button
+                                                size="icon-sm"
+                                                variant="ghost"
+                                                :disabled="idx === 0"
+                                                aria-label="Move slide up"
+                                                @click="moveHeroSlide(idx, -1)"
+                                            >
+                                                <ArrowUp class="size-4" />
+                                            </Button>
+                                            <Button
+                                                size="icon-sm"
+                                                variant="ghost"
+                                                :disabled="
+                                                    idx ===
+                                                    heroSlides().length - 1
+                                                "
+                                                aria-label="Move slide down"
+                                                @click="moveHeroSlide(idx, 1)"
+                                            >
+                                                <ArrowDown class="size-4" />
+                                            </Button>
+                                            <Button
+                                                size="icon-sm"
+                                                variant="ghost"
+                                                aria-label="Delete slide"
+                                                @click="removeHeroSlide(idx)"
+                                            >
+                                                <Trash2
+                                                    class="size-4 text-destructive"
+                                                />
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid gap-3 md:grid-cols-3">
+                                        <div
+                                            v-for="img in [
+                                                {
+                                                    field: 'desktop_image' as const,
+                                                    label: 'Desktop Image (required)',
+                                                    box: 'aspect-[1920/700]',
+                                                    span: 'md:col-span-2',
+                                                },
+                                                {
+                                                    field: 'mobile_image' as const,
+                                                    label: 'Mobile Image',
+                                                    box: 'aspect-[4/5] max-h-48',
+                                                    span: '',
+                                                },
+                                            ]"
+                                            :key="img.field"
+                                            :class="['space-y-1.5', img.span]"
+                                        >
+                                            <Label
+                                                class="text-xs font-semibold"
+                                                >{{ img.label }}</Label
+                                            >
+                                            <div
+                                                :class="[
+                                                    'relative overflow-hidden rounded-md border bg-background',
+                                                    img.box,
+                                                ]"
+                                            >
+                                                <img
+                                                    v-if="
+                                                        slideImageSrc(
+                                                            idx,
+                                                            img.field,
+                                                        )
+                                                    "
+                                                    :src="
+                                                        slideImageSrc(
+                                                            idx,
+                                                            img.field,
+                                                        )
+                                                    "
+                                                    :alt="img.label"
+                                                    class="size-full object-cover"
+                                                />
+                                                <span
+                                                    v-else
+                                                    class="absolute inset-0 flex items-center justify-center p-2 text-center text-[11px] text-muted-foreground"
+                                                >
+                                                    {{
+                                                        img.field ===
+                                                        'mobile_image'
+                                                            ? 'Empty: desktop image is used on phones'
+                                                            : 'No image yet'
+                                                    }}
+                                                </span>
+                                            </div>
+                                            <div
+                                                class="flex items-center gap-2"
+                                            >
+                                                <label
+                                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-secondary px-2.5 py-1.5 text-xs font-medium hover:bg-secondary/80"
+                                                >
+                                                    <Upload class="size-3.5" />
+                                                    Upload
+                                                    <input
+                                                        type="file"
+                                                        accept="image/png,image/jpeg,image/webp"
+                                                        class="hidden"
+                                                        @change="
+                                                            onSlideImageSelected(
+                                                                idx,
+                                                                img.field,
+                                                                $event,
+                                                            )
+                                                        "
+                                                    />
+                                                </label>
+                                                <Button
+                                                    v-if="
+                                                        slideImageSrc(
+                                                            idx,
+                                                            img.field,
+                                                        )
+                                                    "
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    class="h-7 text-xs"
+                                                    @click="
+                                                        clearSlideImage(
+                                                            idx,
+                                                            img.field,
+                                                        )
+                                                    "
+                                                >
+                                                    Remove
+                                                </Button>
+                                                <span
+                                                    v-if="
+                                                        slideUploads[idx]?.[
+                                                            img.field
+                                                        ]
+                                                    "
+                                                    class="text-[11px] text-amber-600"
+                                                    >Click Save to upload</span
+                                                >
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid gap-2 md:grid-cols-2">
+                                        <Input
+                                            v-model="slide.title"
+                                            placeholder="Heading (e.g. Your 11 AM café break,)"
+                                        />
+                                        <Input
+                                            v-model="slide.title_italic"
+                                            placeholder="Highlighted italic words (e.g. at home.)"
+                                        />
+                                        <textarea
+                                            v-model="slide.subtitle"
+                                            rows="2"
+                                            placeholder="Short description (optional)"
+                                            class="w-full rounded-md border bg-background px-3 py-2 text-sm md:col-span-2"
+                                        />
+                                        <Input
+                                            v-model="slide.button_label"
+                                            placeholder="Button text (e.g. Shop Now)"
+                                        />
+                                        <Input
+                                            v-model="slide.button_link"
+                                            placeholder="Button link (e.g. /blends, /custom-pack, /product/torino-cacao)"
+                                        />
+                                        <Input
+                                            v-model="slide.alt"
+                                            placeholder="Image description for Google / screen readers"
+                                            class="md:col-span-2"
+                                        />
+                                    </div>
+                                    <div
+                                        class="flex flex-wrap items-center gap-4 text-xs"
+                                    >
+                                        <label class="flex items-center gap-2">
+                                            Text position
+                                            <select
+                                                v-model="slide.text_position"
+                                                class="rounded-md border bg-background px-2 py-1 text-xs"
+                                            >
+                                                <option value="left">
+                                                    Left
+                                                </option>
+                                                <option value="center">
+                                                    Center
+                                                </option>
+                                                <option value="right">
+                                                    Right
+                                                </option>
+                                            </select>
+                                        </label>
+                                        <label class="flex items-center gap-2">
+                                            Text colour
+                                            <select
+                                                v-model="slide.text_theme"
+                                                class="rounded-md border bg-background px-2 py-1 text-xs"
+                                            >
+                                                <option value="light">
+                                                    White (for dark images)
+                                                </option>
+                                                <option value="dark">
+                                                    Dark (for light images)
+                                                </option>
+                                            </select>
+                                        </label>
+                                        <span class="text-muted-foreground"
+                                            >Link with no text at all: the whole
+                                            banner becomes clickable.</span
+                                        >
+                                    </div>
                                 </div>
                             </div>
 

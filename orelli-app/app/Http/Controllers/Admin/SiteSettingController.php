@@ -7,6 +7,7 @@ use App\Models\SiteSetting;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,6 +36,15 @@ class SiteSettingController extends Controller
             'logo_light_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
             'logo_dark_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
             'favicon_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg,ico', 'max:1024'],
+            'hero_slide_desktop' => ['nullable', 'array', 'max:'.self::MAX_HERO_SLIDES],
+            'hero_slide_desktop.*' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'hero_slide_mobile' => ['nullable', 'array', 'max:'.self::MAX_HERO_SLIDES],
+            'hero_slide_mobile.*' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+        ], [
+            'hero_slide_desktop.*.mimes' => 'Slider desktop images must be JPG, PNG or WEBP.',
+            'hero_slide_desktop.*.max' => 'Each slider desktop image must be 5 MB or smaller.',
+            'hero_slide_mobile.*.mimes' => 'Slider mobile images must be JPG, PNG or WEBP.',
+            'hero_slide_mobile.*.max' => 'Each slider mobile image must be 5 MB or smaller.',
         ]);
 
         foreach ($validated['settings'] as $key => $val) {
@@ -54,6 +64,9 @@ class SiteSettingController extends Controller
                         continue; // Invalid JSON: keep the previously stored value.
                     }
                     $val = $decoded;
+                }
+                if ($key === 'hero_slides_json') {
+                    $val = $this->normalizeHeroSlides(is_array($val) ? $val : []);
                 }
                 $encoded = json_encode(is_array($val) ? $val : [], JSON_UNESCAPED_UNICODE);
                 $setting->update(['value' => $encoded !== false ? $encoded : '[]']);
@@ -83,7 +96,91 @@ class SiteSettingController extends Controller
             }
         }
 
+        $this->storeHeroSlideImages($request);
+
         return back()->with('success', 'Website settings saved successfully!');
+    }
+
+    private const MAX_HERO_SLIDES = 10;
+
+    /**
+     * Keeps only the known slide fields, with safe values, so the storefront can trust them.
+     *
+     * @param  array<int|string, mixed>  $slides
+     * @return list<array<string, mixed>>
+     */
+    private function normalizeHeroSlides(array $slides): array
+    {
+        $clean = [];
+        foreach (array_values($slides) as $slide) {
+            if (! is_array($slide)) {
+                continue;
+            }
+            $str = fn (string $k, int $max): string => mb_substr(trim((string) ($slide[$k] ?? '')), 0, $max);
+            $position = $str('text_position', 10);
+            $theme = $str('text_theme', 10);
+            $clean[] = [
+                'desktop_image' => $str('desktop_image', 500),
+                'mobile_image' => $str('mobile_image', 500),
+                'title' => $str('title', 160),
+                'title_italic' => $str('title_italic', 160),
+                'subtitle' => $str('subtitle', 400),
+                'button_label' => $str('button_label', 60),
+                'button_link' => $str('button_link', 300),
+                'alt' => $str('alt', 160),
+                'text_position' => in_array($position, ['left', 'center', 'right'], true) ? $position : 'left',
+                'text_theme' => in_array($theme, ['light', 'dark'], true) ? $theme : 'light',
+                'active' => filter_var($slide['active'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ];
+            if (count($clean) >= self::MAX_HERO_SLIDES) {
+                break;
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Saves uploaded slide images and writes their URLs into the matching slide
+     * (hero_slide_desktop[i] / hero_slide_mobile[i] belong to slide i).
+     */
+    private function storeHeroSlideImages(Request $request): void
+    {
+        $uploads = [
+            'desktop_image' => $request->file('hero_slide_desktop'),
+            'mobile_image' => $request->file('hero_slide_mobile'),
+        ];
+        if (! is_array($uploads['desktop_image']) && ! is_array($uploads['mobile_image'])) {
+            return;
+        }
+
+        $setting = SiteSetting::query()->where('key', 'hero_slides_json')->first();
+        if (! $setting) {
+            return;
+        }
+        $slides = json_decode((string) $setting->value, true);
+        $slides = is_array($slides) ? array_values($slides) : [];
+
+        $changed = false;
+        foreach ($uploads as $field => $files) {
+            if (! is_array($files)) {
+                continue;
+            }
+            foreach ($files as $idx => $file) {
+                if (! is_numeric($idx) || ! isset($slides[(int) $idx]) || ! $file instanceof UploadedFile) {
+                    continue;
+                }
+                $path = $file->store('hero', 'public');
+                if (is_string($path)) {
+                    $slides[(int) $idx][$field] = Storage::url($path);
+                    $changed = true;
+                }
+            }
+        }
+
+        if ($changed) {
+            $setting->update(['value' => json_encode($slides, JSON_UNESCAPED_UNICODE) ?: '[]']);
+        }
     }
 
     private function ensureShiprocketSettings(): void

@@ -63,6 +63,8 @@ class OrelliDataSeeder extends Seeder
             ['key' => 'announcement_code', 'value' => 'WELCOME10', 'type' => 'text', 'group' => 'announcement', 'label' => 'Announcement Promo Code Badge'],
 
             // Hero & Trust Strip
+            ['key' => 'hero_slides_json', 'value' => '[]', 'type' => 'json', 'group' => 'hero', 'label' => 'Hero Banner Slider (Full Width)'],
+            ['key' => 'hero_slide_interval', 'value' => '5', 'type' => 'number', 'group' => 'hero', 'label' => 'Slider Auto-Play Speed (seconds)'],
             ['key' => 'hero_badge_1', 'value' => 'Nespresso® Compatible', 'type' => 'text', 'group' => 'hero', 'label' => 'Hero Badge 1'],
             ['key' => 'hero_badge_2', 'value' => 'Vegetarian', 'type' => 'text', 'group' => 'hero', 'label' => 'Hero Badge 2'],
             ['key' => 'hero_badge_3', 'value' => '⚡ 1-2 Day Express Delivery', 'type' => 'text', 'group' => 'hero', 'label' => 'Hero Badge 3'],

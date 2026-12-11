@@ -61,6 +61,17 @@
   $logoLight = $s('site_logo_light_url');
   $logoDark = $s('site_logo_dark_url');
   $logoHeight = max(20, min(80, $sNum('site_logo_height', 34)));
+  // Only http(s), site-relative and #section links are allowed in admin-entered slide links.
+  $safeLink = function ($url): string {
+    $url = trim((string) $url);
+    if ($url === '') return '';
+    if (preg_match('#^(https?://|/(?!/)|\#)#i', $url) === 1) return $url;
+    return '';
+  };
+  $heroSlides = array_values(array_filter($sArr('hero_slides_json'), function ($sl) {
+    return is_array($sl) && trim((string) ($sl['desktop_image'] ?? '')) !== '' && filter_var($sl['active'] ?? true, FILTER_VALIDATE_BOOLEAN);
+  }));
+  $heroInterval = max(2, min(20, $sNum('hero_slide_interval', 5)));
   $faviconUrl = $s('site_favicon_url');
   $defaultTheme = in_array($s('default_theme', 'light'), ['light', 'dark', 'system'], true) ? $s('default_theme', 'light') : 'light';
   $themeToggleEnabled = $sBool('theme_toggle_enabled', true);
@@ -342,6 +353,12 @@ body {
   background: var(--mute);
 }
 
+/* Hero banner slider */
+.hero-track { transition: transform .7s cubic-bezier(.22,.61,.36,1); }
+@media (prefers-reduced-motion: reduce) { .hero-track { transition: none; } }
+.hero-dot { width: 8px; height: 8px; border-radius: 9999px; background: rgba(255,255,255,.6); box-shadow: 0 0 0 1px rgba(0,0,0,.18); transition: width .3s, background .3s; }
+.hero-dot[aria-current="true"] { width: 24px; background: #fff; }
+
 /* Official SVG illustrations */
 .img-hero, .img-box1, .img-box2, .img-box3, .img-box4, .img-box5 {
   background-size: cover;
@@ -493,6 +510,78 @@ body {
 <!-- 1. HOME VIEW                              -->
 <!-- ========================================== -->
 <main id="homeView" class="flex-1">
+  @if(count($heroSlides) > 0)
+  <!-- Hero Banner Slider (full width, separate desktop / mobile images) -->
+  @if(trim((string) ($heroSlides[0]['title'] ?? '')) === '')
+  <h1 class="sr-only">{{ $s('hero_title_line', 'Your 11 AM café break,') }} {{ $s('hero_title_italic', 'at home.') }}</h1>
+  @endif
+  <section id="heroSlider" class="relative w-full overflow-hidden bg-[#0D1913]" aria-roledescription="carousel" aria-label="Featured offers" data-interval="{{ $heroInterval }}">
+    <div class="hero-track flex" data-hero-track>
+      @foreach($heroSlides as $hIdx => $slide)
+      @php
+        $hTitle = trim((string) ($slide['title'] ?? ''));
+        $hItalic = trim((string) ($slide['title_italic'] ?? ''));
+        $hSub = trim((string) ($slide['subtitle'] ?? ''));
+        $hBtn = trim((string) ($slide['button_label'] ?? ''));
+        $hLink = $safeLink($slide['button_link'] ?? '');
+        $hMobile = trim((string) ($slide['mobile_image'] ?? ''));
+        $hAlt = trim((string) ($slide['alt'] ?? '')) ?: ($hTitle !== '' ? trim($hTitle.' '.$hItalic) : $s('brand_full_name', 'Orelli Coffee'));
+        $hPos = (string) ($slide['text_position'] ?? 'left');
+        if (! in_array($hPos, ['left', 'center', 'right'], true)) $hPos = 'left';
+        $hLight = ($slide['text_theme'] ?? 'light') !== 'dark';
+        $hHasText = $hTitle !== '' || $hItalic !== '' || $hSub !== '' || ($hBtn !== '' && $hLink !== '');
+        $hTag = $hIdx === 0 ? 'h1' : 'h2';
+        $hShade = $hLight
+          ? ($hPos === 'center' ? 'bg-black/35' : ($hPos === 'right' ? 'bg-gradient-to-t md:bg-gradient-to-l from-black/70 via-black/30 to-transparent' : 'bg-gradient-to-t md:bg-gradient-to-r from-black/70 via-black/30 to-transparent'))
+          : ($hPos === 'center' ? 'bg-white/35' : ($hPos === 'right' ? 'bg-gradient-to-t md:bg-gradient-to-l from-white/75 via-white/30 to-transparent' : 'bg-gradient-to-t md:bg-gradient-to-r from-white/75 via-white/30 to-transparent'));
+      @endphp
+      <div class="hero-slide relative w-full shrink-0 aspect-[4/5] md:aspect-[1920/700]" role="group" aria-roledescription="slide" aria-label="{{ $hIdx + 1 }} of {{ count($heroSlides) }}" data-hero-slide>
+        <picture>
+          @if($hMobile !== '')
+          <source media="(max-width: 767px)" srcset="{{ $hMobile }}">
+          @endif
+          <img src="{{ $slide['desktop_image'] }}" alt="{{ $hAlt }}" class="absolute inset-0 w-full h-full object-cover" @if($hIdx === 0) fetchpriority="high" @else loading="lazy" @endif>
+        </picture>
+        @if($hHasText)
+        <div class="absolute inset-0 {{ $hShade }}" aria-hidden="true"></div>
+        <div class="absolute inset-0 flex items-end md:items-center">
+          <div class="max-w-6xl mx-auto w-full px-5 sm:px-8 pb-14 md:pb-0 flex {{ $hPos === 'center' ? 'justify-center' : ($hPos === 'right' ? 'md:justify-end' : 'justify-start') }}">
+            <div class="max-w-xl {{ $hPos === 'center' ? 'text-center' : ($hPos === 'right' ? 'md:text-right' : '') }} {{ $hLight ? 'text-white' : 'text-[#11221A]' }}">
+              @if($hTitle !== '' || $hItalic !== '')
+              <{{ $hTag }} class="font-display font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.08] tracking-tight drop-shadow-sm">
+                {{ $hTitle }} @if($hItalic !== '')<span class="italic font-normal {{ $hLight ? 'text-accent' : 'text-[#154734]' }}">{{ $hItalic }}</span>@endif
+              </{{ $hTag }}>
+              @endif
+              @if($hSub !== '')
+              <p class="mt-3 sm:mt-5 text-sm sm:text-lg leading-relaxed {{ $hLight ? 'text-white/90' : 'text-[#11221A]/85' }}">{{ $hSub }}</p>
+              @endif
+              @if($hBtn !== '' && $hLink !== '')
+              <a href="{{ $hLink }}" class="inline-block mt-5 sm:mt-8 bg-brand text-brandink font-bold rounded-full px-7 py-3.5 shadow-sm hover:opacity-95 transition">{{ $hBtn }}</a>
+              @endif
+            </div>
+          </div>
+        </div>
+        @elseif($hLink !== '')
+        <a href="{{ $hLink }}" class="absolute inset-0" aria-label="{{ $hAlt }}"></a>
+        @endif
+      </div>
+      @endforeach
+    </div>
+    @if(count($heroSlides) > 1)
+    <button type="button" data-hero-prev aria-label="Previous slide" class="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 items-center justify-center rounded-full bg-white/80 text-[#11221A] shadow hover:bg-white transition">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+    </button>
+    <button type="button" data-hero-next aria-label="Next slide" class="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 items-center justify-center rounded-full bg-white/80 text-[#11221A] shadow hover:bg-white transition">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <div class="absolute bottom-4 left-0 right-0 flex justify-center gap-2">
+      @foreach($heroSlides as $hIdx => $slide)
+      <button type="button" class="hero-dot" data-hero-dot="{{ $hIdx }}" aria-label="Go to slide {{ $hIdx + 1 }}" @if($hIdx === 0) aria-current="true" @endif></button>
+      @endforeach
+    </div>
+    @endif
+  </section>
+  @else
   <!-- Hero Section -->
   <section class="max-w-6xl mx-auto px-5 pt-12 pb-16 grid md:grid-cols-2 gap-10 items-center">
     <div>
@@ -535,6 +624,7 @@ body {
       </div>
     </div>
   </section>
+  @endif
 
   <!-- Core Value Propositions: 5 Pillars Trust Strip -->
   <section class="border-y border-line bg-surface">
@@ -6545,5 +6635,71 @@ body {
   });
 })();
 </script>
+@if(count($heroSlides) > 1)
+<script>
+(function () {
+  var root = document.getElementById('heroSlider');
+  if (!root) return;
+  var track = root.querySelector('[data-hero-track]');
+  var slides = root.querySelectorAll('[data-hero-slide]');
+  var dots = root.querySelectorAll('[data-hero-dot]');
+  var count = slides.length;
+  var index = 0;
+  var delay = Math.max(2, parseInt(root.getAttribute('data-interval'), 10) || 5) * 1000;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var timer = null;
+  var paused = false;
+
+  function go(i) {
+    index = (i + count) % count;
+    track.style.transform = 'translateX(' + (index === 0 ? 0 : -index * 100) + '%)';
+    slides.forEach(function (sl, n) {
+      var hidden = n !== index;
+      sl.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+      if (hidden) { sl.setAttribute('inert', ''); } else { sl.removeAttribute('inert'); }
+    });
+    dots.forEach(function (d, n) {
+      if (n === index) { d.setAttribute('aria-current', 'true'); } else { d.removeAttribute('aria-current'); }
+    });
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  function start() {
+    stop();
+    if (reduceMotion || paused || document.hidden) return;
+    timer = setInterval(function () { go(index + 1); }, delay);
+  }
+
+  var prev = root.querySelector('[data-hero-prev]');
+  var next = root.querySelector('[data-hero-next]');
+  if (prev) prev.addEventListener('click', function () { go(index - 1); start(); });
+  if (next) next.addEventListener('click', function () { go(index + 1); start(); });
+  dots.forEach(function (d) {
+    d.addEventListener('click', function () { go(parseInt(d.getAttribute('data-hero-dot'), 10) || 0); start(); });
+  });
+
+  root.addEventListener('mouseenter', function () { paused = true; stop(); });
+  root.addEventListener('mouseleave', function () { paused = false; start(); });
+  root.addEventListener('focusin', function () { paused = true; stop(); });
+  root.addEventListener('focusout', function () { paused = false; start(); });
+  document.addEventListener('visibilitychange', start);
+
+  var touchX = null, touchY = null;
+  root.addEventListener('touchstart', function (e) {
+    touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; stop();
+  }, { passive: true });
+  root.addEventListener('touchend', function (e) {
+    if (touchX === null) return;
+    var dx = e.changedTouches[0].clientX - touchX;
+    var dy = e.changedTouches[0].clientY - touchY;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { go(index + (dx < 0 ? 1 : -1)); }
+    touchX = null; touchY = null;
+    start();
+  }, { passive: true });
+
+  go(0);
+  start();
+})();
+</script>
+@endif
 </body>
 </html>
