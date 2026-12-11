@@ -688,31 +688,40 @@ class StorefrontController extends Controller
             return max(1, $packPrice);
         }
 
-        // 2. Signature Blend Pack: title matches a Blend name, variant starts with "<N> pods"
+        // 2. Signature Blend or Bundle: title matches a Blend name
         $blend = $blendsByName->get(mb_strtolower($title));
         if (! $blend) {
             return null;
         }
 
-        $pods = 10;
-        if (preg_match('/^(\d+)\s+pods/i', $variant, $vm)) {
+        $blendPieces = max(1, (int) ($blend->pieces_count ?: 10));
+        $pods = $blendPieces;
+        if (preg_match('/^(\d+)\s+(?:pods|capsules|pcs)/i', $variant, $vm)) {
             $pods = (int) $vm[1];
         }
 
-        $matchedPack = null;
-        foreach ($packOptions as $pk) {
-            if ((int) ($pk['n'] ?? 0) === $pods) {
-                $matchedPack = $pk;
-                break;
+        if ($blend->product_type === 'bundle' || $pods === $blendPieces) {
+            $basePrice = (float) $blend->price;
+        } else {
+            $matchedPack = null;
+            foreach ($packOptions as $pk) {
+                if ((int) ($pk['n'] ?? 0) === $pods) {
+                    $matchedPack = $pk;
+                    break;
+                }
             }
-        }
-        if (! $matchedPack) {
-            return null;
+            if (! $matchedPack) {
+                return null;
+            }
+            $basePrice = $blend->price * (float) ($matchedPack['m'] ?? 1.0);
         }
 
-        $basePrice = $blend->price * (float) ($matchedPack['m'] ?? 1.0);
         if ($isSub) {
-            $subPct = $pods > 10 ? $subGroupPct : $subSinglePct;
+            $fallbackPct = $pods > $blendPieces ? $subGroupPct : $subSinglePct;
+            $subPct = $blend->resolveSubDiscountPercent(
+                (string) ($item['subFreq'] ?? $variant),
+                $fallbackPct
+            );
 
             return max(1, (int) round($basePrice * (1 - ($subPct / 100))));
         }

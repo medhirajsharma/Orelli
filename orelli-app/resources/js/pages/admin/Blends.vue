@@ -28,12 +28,36 @@ import { dashboard } from '@/routes';
 import { blends as blendsIndexRoute } from '@/routes/admin';
 import { destroy, store, update } from '@/routes/admin/blends';
 
+type BundleItemRow = {
+    blend_id: number;
+    name: string;
+    qty: number;
+};
+
+type SubPlanRow = {
+    label: string;
+    discount_percent: number;
+    active: boolean;
+};
+
+type SingleBlendOption = {
+    id: number;
+    name: string;
+    price: number;
+    pieces_count: number;
+};
+
 type BlendRow = {
     id: number;
     slug: string;
+    product_type?: 'single' | 'bundle';
     name: string;
     color: string;
     price: number;
+    pieces_count?: number;
+    mrp?: number | null;
+    bundle_items?: BundleItemRow[] | null;
+    sub_plans?: SubPlanRow[] | null;
     intensity: number;
     roast: string;
     tasting_notes: string;
@@ -66,6 +90,7 @@ type BlendFilters = {
 
 const props = defineProps<{
     blends: PaginatedResponse<BlendRow>;
+    singleBlends: SingleBlendOption[];
     roasts: string[];
     stats: {
         total: number;
@@ -144,11 +169,20 @@ const previewUrl = ref<string | null>(null);
 const galleryPreviews = ref<string[]>([]);
 const newGalleryUrl = ref('');
 
+const defaultSubPlans = (): SubPlanRow[] => [
+    { label: 'Every 2 weeks', discount_percent: 15, active: true },
+    { label: 'Every 4 weeks', discount_percent: 10, active: true },
+    { label: 'Every 8 weeks', discount_percent: 5, active: true },
+];
+
 const form = useForm<{
     slug: string;
+    product_type: 'single' | 'bundle';
     name: string;
     color: string;
     price: number;
+    pieces_count: number;
+    mrp: number | null;
     intensity: number;
     roast: string;
     tasting_notes: string;
@@ -157,6 +191,8 @@ const form = useForm<{
     is_active: boolean;
     allow_in_builder: boolean;
     allow_subscription: boolean;
+    bundle_items: BundleItemRow[];
+    sub_plans: SubPlanRow[];
     tag: string;
     bg_class: string;
     image_url: string;
@@ -172,9 +208,12 @@ const form = useForm<{
     image: File | null;
 }>({
     slug: '',
+    product_type: 'single',
     name: '',
     color: '#202B24',
     price: 499,
+    pieces_count: 10,
+    mrp: 599,
     intensity: 8,
     roast: 'Medium Dark Roast',
     tasting_notes: '',
@@ -183,6 +222,8 @@ const form = useForm<{
     is_active: true,
     allow_in_builder: true,
     allow_subscription: true,
+    bundle_items: [],
+    sub_plans: defaultSubPlans(),
     tag: 'Signature',
     bg_class: 'img-box1',
     image_url: '',
@@ -204,6 +245,11 @@ function openCreate(): void {
     galleryPreviews.value = [];
     newGalleryUrl.value = '';
     form.reset();
+    form.product_type = 'single';
+    form.pieces_count = 10;
+    form.mrp = 599;
+    form.bundle_items = [];
+    form.sub_plans = defaultSubPlans();
     form.clearErrors();
     modalOpen.value = true;
 }
@@ -215,9 +261,12 @@ function openEdit(blend: BlendRow): void {
     newGalleryUrl.value = '';
     form.clearErrors();
     form.slug = blend.slug;
+    form.product_type = blend.product_type ?? 'single';
     form.name = blend.name;
     form.color = blend.color;
     form.price = blend.price;
+    form.pieces_count = blend.pieces_count ?? 10;
+    form.mrp = blend.mrp ?? null;
     form.intensity = blend.intensity;
     form.roast = blend.roast;
     form.tasting_notes = blend.tasting_notes;
@@ -226,6 +275,11 @@ function openEdit(blend: BlendRow): void {
     form.is_active = blend.is_active;
     form.allow_in_builder = blend.allow_in_builder ?? true;
     form.allow_subscription = blend.allow_subscription ?? true;
+    form.bundle_items = (blend.bundle_items ?? []).map((bi) => ({ ...bi }));
+    form.sub_plans =
+        blend.sub_plans && blend.sub_plans.length > 0
+            ? blend.sub_plans.map((sp) => ({ ...sp }))
+            : defaultSubPlans();
     form.tag = blend.tag;
     form.bg_class = blend.bg_class;
     form.image_url = blend.image_url ?? '';
@@ -240,6 +294,46 @@ function openEdit(blend: BlendRow): void {
     form.sort_order = blend.sort_order;
     form.image = null;
     modalOpen.value = true;
+}
+
+function addSubPlan(): void {
+    form.sub_plans.push({ label: 'Every 6 weeks', discount_percent: 8, active: true });
+}
+
+function removeSubPlan(idx: number): void {
+    form.sub_plans.splice(idx, 1);
+}
+
+function toggleBundleBlend(sb: SingleBlendOption): void {
+    const idx = form.bundle_items.findIndex((bi) => bi.blend_id === sb.id);
+    if (idx !== -1) {
+        form.bundle_items.splice(idx, 1);
+    } else {
+        form.bundle_items.push({
+            blend_id: sb.id,
+            name: sb.name,
+            qty: sb.pieces_count || 10,
+        });
+    }
+    syncBundlePieces();
+}
+
+function syncBundlePieces(): void {
+    if (form.product_type === 'bundle' && form.bundle_items.length > 0) {
+        form.pieces_count = form.bundle_items.reduce(
+            (sum, bi) => sum + Math.max(1, Number(bi.qty) || 0),
+            0,
+        );
+    }
+}
+
+function liveDiscountPercent(): number {
+    const mrp = Number(form.mrp) || 0;
+    const sale = Number(form.price) || 0;
+    if (mrp <= 0 || sale <= 0 || sale >= mrp) {
+        return 0;
+    }
+    return Math.round(((mrp - sale) / mrp) * 100);
 }
 
 function toggleServe(icon: string, label: string, checked: boolean): void {
@@ -510,6 +604,11 @@ function deleteBlend(blend: BlendRow): void {
                                         <p class="font-semibold">
                                             {{ blend.name }}
                                             <Badge
+                                                v-if="blend.product_type === 'bundle'"
+                                                class="ml-1.5 text-[10px]"
+                                                >Bundle</Badge
+                                            >
+                                            <Badge
                                                 variant="secondary"
                                                 class="ml-1.5 text-[10px]"
                                                 >{{ blend.tag }}</Badge
@@ -539,7 +638,16 @@ function deleteBlend(blend: BlendRow): void {
                                 </div>
                             </td>
                             <td class="px-3 py-3 font-semibold">
-                                ₹{{ blend.price }}
+                                <span>₹{{ blend.price }}</span>
+                                <span
+                                    v-if="blend.mrp && blend.mrp > blend.price"
+                                    class="ml-1.5 text-xs font-normal text-muted-foreground line-through"
+                                >
+                                    ₹{{ blend.mrp }}
+                                </span>
+                                <span class="block text-[11px] font-normal text-muted-foreground">
+                                    {{ blend.pieces_count ?? 10 }} pcs
+                                </span>
                             </td>
                             <td class="px-3 py-3">
                                 {{ blend.intensity }} / 13
@@ -637,8 +745,72 @@ function deleteBlend(blend: BlendRow): void {
                 </DialogHeader>
 
                 <div class="grid gap-4 py-2 sm:grid-cols-2">
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <Label>Product Type</Label>
+                        <div class="flex gap-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                :variant="form.product_type === 'single' ? 'default' : 'outline'"
+                                @click="form.product_type = 'single'"
+                            >
+                                Single Product (5 Blends)
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                :variant="form.product_type === 'bundle' ? 'default' : 'outline'"
+                                @click="form.product_type = 'bundle'"
+                            >
+                                Bundle Pack (From 5 Blends)
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div
+                        v-if="form.product_type === 'bundle'"
+                        class="space-y-2 rounded-lg border bg-muted/20 p-3 sm:col-span-2"
+                    >
+                        <Label class="text-xs font-semibold">Bundle Items (Select from Single Products)</Label>
+                        <div class="flex flex-wrap gap-2">
+                            <Button
+                                v-for="sb in singleBlends"
+                                :key="sb.id"
+                                type="button"
+                                size="sm"
+                                :variant="form.bundle_items.some((bi) => bi.blend_id === sb.id) ? 'default' : 'outline'"
+                                class="h-7 text-xs"
+                                @click="toggleBundleBlend(sb)"
+                            >
+                                {{ form.bundle_items.some((bi) => bi.blend_id === sb.id) ? '✓ ' : '+ ' }}{{ sb.name }}
+                            </Button>
+                        </div>
+                        <div
+                            v-if="form.bundle_items.length > 0"
+                            class="mt-2 space-y-1.5"
+                        >
+                            <div
+                                v-for="bi in form.bundle_items"
+                                :key="bi.blend_id"
+                                class="flex items-center justify-between gap-2 rounded border bg-background px-2.5 py-1.5 text-xs"
+                            >
+                                <span class="font-medium">{{ bi.name }}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-muted-foreground">Pieces:</span>
+                                    <Input
+                                        v-model.number="bi.qty"
+                                        type="number"
+                                        min="1"
+                                        class="h-7 w-20 text-xs"
+                                        @input="syncBundlePieces"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="space-y-1.5">
-                        <Label>Blend Name</Label>
+                        <Label>Product Name</Label>
                         <Input v-model="form.name" placeholder="Torino Cacao" />
                         <p
                             v-if="form.errors.name"
@@ -655,9 +827,36 @@ function deleteBlend(blend: BlendRow): void {
                         />
                     </div>
 
-                    <div class="space-y-1.5">
-                        <Label>10-Pod Price (INR)</Label>
-                        <Input v-model.number="form.price" type="number" />
+                    <div class="grid grid-cols-3 gap-2 sm:col-span-2">
+                        <div class="space-y-1.5">
+                            <Label>Pieces (Capsules)</Label>
+                            <Input v-model.number="form.pieces_count" type="number" min="1" />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label>MRP / Price (₹)</Label>
+                            <Input
+                                :model-value="form.mrp ?? ''"
+                                type="number"
+                                min="0"
+                                placeholder="599"
+                                @update:model-value="
+                                    (v) =>
+                                        (form.mrp =
+                                            v === '' || v === null
+                                                ? null
+                                                : Number(v))
+                                "
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label>
+                                Sale Price (₹)
+                                <span v-if="liveDiscountPercent() > 0" class="ml-1 text-xs font-bold text-emerald-600">
+                                    ({{ liveDiscountPercent() }}% OFF)
+                                </span>
+                            </Label>
+                            <Input v-model.number="form.price" type="number" min="1" />
+                        </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div class="space-y-1.5">
@@ -964,6 +1163,61 @@ function deleteBlend(blend: BlendRow): void {
                             />
                             Allow Subscribe &amp; Save
                         </label>
+                    </div>
+
+                    <div
+                        v-if="form.allow_subscription"
+                        class="space-y-2 rounded-lg border bg-muted/20 p-3 sm:col-span-2"
+                    >
+                        <div class="flex items-center justify-between">
+                            <Label class="text-xs font-semibold">
+                                Delivery Frequencies &amp; Per-Frequency Discount (%)
+                            </Label>
+                            <Button type="button" size="sm" variant="outline" class="h-7 text-xs" @click="addSubPlan">
+                                + Add Frequency
+                            </Button>
+                        </div>
+                        <div class="space-y-2">
+                            <div
+                                v-for="(sp, idx) in form.sub_plans"
+                                :key="idx"
+                                class="flex flex-wrap items-center gap-2 rounded border bg-background p-2"
+                            >
+                                <Input
+                                    v-model="sp.label"
+                                    placeholder="e.g. Every 2 weeks"
+                                    class="h-8 flex-1 text-xs"
+                                />
+                                <div class="flex items-center gap-1">
+                                    <Input
+                                        v-model.number="sp.discount_percent"
+                                        type="number"
+                                        min="0"
+                                        max="90"
+                                        class="h-8 w-16 text-xs"
+                                    />
+                                    <span class="text-xs text-muted-foreground">% OFF</span>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    class="h-7 rounded-full px-2.5 text-[11px] font-bold"
+                                    :variant="sp.active ? 'default' : 'outline'"
+                                    @click="sp.active = !sp.active"
+                                >
+                                    {{ sp.active ? 'ON' : 'OFF' }}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    class="h-7 px-2 text-xs text-destructive"
+                                    @click="removeSubPlan(idx)"
+                                >
+                                    ✕
+                                </Button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 

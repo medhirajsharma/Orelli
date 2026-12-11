@@ -491,7 +491,7 @@ function saveSettings(): void {
                                 <div class="flex items-center justify-between">
                                     <div>
                                         <Label class="text-sm font-semibold">{{ row.label }}</Label>
-                                        <p class="text-xs text-muted-foreground">{{ row.hint }}</p>
+                                        <p class="text-xs text-muted-foreground">Edit labels, links, ON/OFF status, and order of top navbar items.</p>
                                     </div>
                                     <Button
                                         type="button"
@@ -566,13 +566,14 @@ function saveSettings(): void {
                                                 size="sm"
                                                 variant="ghost"
                                                 class="h-7 px-2 text-xs"
-                                                :disabled="idx === 0"
+                                                :disabled="Number(idx) === 0"
                                                 @click="
                                                     (() => {
+                                                        const i = Number(idx);
                                                         const raw = formState.header_menu_json;
                                                         const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
-                                                        if (idx > 0) {
-                                                            [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
+                                                        if (i > 0) {
+                                                            [items[i - 1], items[i]] = [items[i], items[i - 1]];
                                                             formState.header_menu_json = items;
                                                         }
                                                     })()
@@ -585,13 +586,14 @@ function saveSettings(): void {
                                                 size="sm"
                                                 variant="ghost"
                                                 class="h-7 px-2 text-xs"
-                                                :disabled="idx === (Array.isArray(formState.header_menu_json) ? formState.header_menu_json : JSON.parse(String(formState.header_menu_json || '[]'))).length - 1"
+                                                :disabled="Number(idx) === (Array.isArray(formState.header_menu_json) ? formState.header_menu_json : JSON.parse(String(formState.header_menu_json || '[]'))).length - 1"
                                                 @click="
                                                     (() => {
+                                                        const i = Number(idx);
                                                         const raw = formState.header_menu_json;
                                                         const items = Array.isArray(raw) ? [...raw] : JSON.parse(String(raw || '[]'));
-                                                        if (idx < items.length - 1) {
-                                                            [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
+                                                        if (i < items.length - 1) {
+                                                            [items[i + 1], items[i]] = [items[i], items[i + 1]];
                                                             formState.header_menu_json = items;
                                                         }
                                                     })()

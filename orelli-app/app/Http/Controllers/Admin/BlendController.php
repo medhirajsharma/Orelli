@@ -65,6 +65,11 @@ class BlendController extends Controller
 
         return Inertia::render('admin/Blends', [
             'blends' => $query->paginate($perPage)->withQueryString(),
+            'singleBlends' => Blend::query()
+                ->where('product_type', 'single')
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get(['id', 'name', 'price', 'pieces_count']),
             'roasts' => $roasts,
             'stats' => [
                 'total' => Blend::query()->count(),
@@ -140,9 +145,12 @@ class BlendController extends Controller
 
         $data = $request->validate([
             'slug' => ['nullable', 'string', 'max:100', $slugRule],
+            'product_type' => ['sometimes', 'string', 'in:single,bundle'],
             'name' => ['required', 'string', 'max:120'],
             'color' => ['required', 'string', 'max:30'],
-            'price' => ['required', 'integer', 'min:50', 'max:10000'],
+            'price' => ['required', 'integer', 'min:50', 'max:100000'],
+            'pieces_count' => ['sometimes', 'integer', 'min:1', 'max:500'],
+            'mrp' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'intensity' => ['required', 'integer', 'min:1', 'max:13'],
             'roast' => ['required', 'string', 'max:80'],
             'tasting_notes' => ['required', 'string', 'max:255'],
@@ -151,6 +159,14 @@ class BlendController extends Controller
             'is_active' => ['required', 'boolean'],
             'allow_in_builder' => ['sometimes', 'boolean'],
             'allow_subscription' => ['sometimes', 'boolean'],
+            'bundle_items' => ['nullable', 'array'],
+            'bundle_items.*.blend_id' => ['required_with:bundle_items', 'integer'],
+            'bundle_items.*.name' => ['required_with:bundle_items', 'string', 'max:120'],
+            'bundle_items.*.qty' => ['required_with:bundle_items', 'integer', 'min:1', 'max:500'],
+            'sub_plans' => ['nullable', 'array'],
+            'sub_plans.*.label' => ['required_with:sub_plans', 'string', 'max:80'],
+            'sub_plans.*.discount_percent' => ['required_with:sub_plans', 'integer', 'min:0', 'max:90'],
+            'sub_plans.*.active' => ['required_with:sub_plans', 'boolean'],
             'tag' => ['required', 'string', 'max:80'],
             'bg_class' => ['required', 'string', 'max:40'],
             'image_url' => ['nullable', 'string', 'max:500'],
@@ -167,6 +183,13 @@ class BlendController extends Controller
             'sort_order' => ['required', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:4096'],
         ]);
+
+        $data['product_type'] = $data['product_type'] ?? 'single';
+        $data['pieces_count'] = $data['pieces_count'] ?? 10;
+
+        if ($data['product_type'] !== 'bundle') {
+            $data['bundle_items'] = null;
+        }
 
         unset($data['image'], $data['gallery_files']);
 

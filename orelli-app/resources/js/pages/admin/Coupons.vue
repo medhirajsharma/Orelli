@@ -424,19 +424,33 @@ function confirmDeleteCoupon(): void {
                         >
                             <Label>Max Discount Cap (₹)</Label>
                             <Input
-                                v-model.number="form.max_discount_amount"
+                                :model-value="form.max_discount_amount ?? ''"
                                 type="number"
                                 min="0"
                                 placeholder="Optional (e.g. 200)"
+                                @update:model-value="
+                                    (v) =>
+                                        (form.max_discount_amount =
+                                            v === '' || v === null
+                                                ? null
+                                                : Number(v))
+                                "
                             />
                         </div>
                         <div class="space-y-1.5">
                             <Label>Usage Limit</Label>
                             <Input
-                                v-model.number="form.usage_limit"
+                                :model-value="form.usage_limit ?? ''"
                                 type="number"
                                 min="1"
                                 placeholder="Unlimited"
+                                @update:model-value="
+                                    (v) =>
+                                        (form.usage_limit =
+                                            v === '' || v === null
+                                                ? null
+                                                : Number(v))
+                                "
                             />
                         </div>
                     </div>

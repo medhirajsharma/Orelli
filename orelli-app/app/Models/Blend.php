@@ -9,9 +9,12 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $slug
+ * @property string $product_type
  * @property string $name
  * @property string $color
  * @property int $price
+ * @property int $pieces_count
+ * @property int|null $mrp
  * @property int $intensity
  * @property string $roast
  * @property string $tasting_notes
@@ -31,6 +34,8 @@ use Illuminate\Support\Carbon;
  * @property bool $is_active
  * @property bool $allow_in_builder
  * @property bool $allow_subscription
+ * @property array<int, array<string, mixed>>|null $bundle_items
+ * @property array<int, array<string, mixed>>|null $sub_plans
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -39,9 +44,12 @@ class Blend extends Model
     use SoftDeletes;
     protected $fillable = [
         'slug',
+        'product_type',
         'name',
         'color',
         'price',
+        'pieces_count',
+        'mrp',
         'intensity',
         'roast',
         'tasting_notes',
@@ -61,6 +69,8 @@ class Blend extends Model
         'is_active',
         'allow_in_builder',
         'allow_subscription',
+        'bundle_items',
+        'sub_plans',
     ];
 
     /**
@@ -70,6 +80,8 @@ class Blend extends Model
     {
         return [
             'price' => 'integer',
+            'pieces_count' => 'integer',
+            'mrp' => 'integer',
             'intensity' => 'integer',
             'in_stock' => 'boolean',
             'is_active' => 'boolean',
@@ -79,7 +91,42 @@ class Blend extends Model
             'serve_labels' => 'array',
             'serve_icons' => 'array',
             'gallery_images' => 'array',
+            'bundle_items' => 'array',
+            'sub_plans' => 'array',
         ];
+    }
+
+    /**
+     * @return array<int, array{label: string, discount_percent: int, active: bool}>
+     */
+    public static function defaultSubPlans(): array
+    {
+        return [
+            ['label' => 'Every 2 weeks', 'discount_percent' => 15, 'active' => true],
+            ['label' => 'Every 4 weeks', 'discount_percent' => 10, 'active' => true],
+            ['label' => 'Every 8 weeks', 'discount_percent' => 5, 'active' => true],
+        ];
+    }
+
+    public function resolveSubDiscountPercent(?string $freq, int $fallbackPct): int
+    {
+        $plans = $this->sub_plans;
+        if (! is_array($plans) || $plans === []) {
+            return $fallbackPct;
+        }
+
+        $needle = mb_strtolower(trim((string) $freq));
+        foreach ($plans as $plan) {
+            if (! ($plan['active'] ?? true)) {
+                continue;
+            }
+            $label = mb_strtolower(trim((string) ($plan['label'] ?? '')));
+            if ($needle !== '' && $label !== '' && str_contains($needle, $label)) {
+                return max(0, min(90, (int) ($plan['discount_percent'] ?? $fallbackPct)));
+            }
+        }
+
+        return $fallbackPct;
     }
 
     /**
@@ -92,9 +139,14 @@ class Blend extends Model
         return [
             'db_id' => $this->id,
             'id' => $this->slug,
+            'productType' => $this->product_type ?: 'single',
             'n' => $this->name,
             'c' => $this->color,
             'p' => $this->price,
+            'pieces' => $this->pieces_count ?: 10,
+            'mrp' => $this->mrp,
+            'bundleItems' => $this->bundle_items ?? [],
+            'subPlans' => is_array($this->sub_plans) && $this->sub_plans !== [] ? $this->sub_plans : [],
             'i' => $this->intensity,
             'r' => $this->roast,
             't' => $this->tasting_notes,

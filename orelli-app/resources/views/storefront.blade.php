@@ -4332,11 +4332,34 @@ body {
     }, 0);
   }
 
-  function getBlendSubPct(packPods) {
+  function getProductSubPlans(b) {
+    if (b && Array.isArray(b.subPlans) && b.subPlans.length > 0) {
+      var activePlans = b.subPlans.filter(function(sp) { return sp && sp.active !== false && sp.label; });
+      if (activePlans.length > 0) return activePlans;
+    }
+    return getAvailableSubFreqs().map(function(lbl) {
+      return { label: lbl, discount_percent: getBlendSubPct(b && b.pieces ? b.pieces : 10), active: true };
+    });
+  }
+
+  function getBlendSubPct(packPods, b, freq) {
+    if (b) {
+      var plans = getProductSubPlans(b);
+      var needle = String(freq || '').trim().toLowerCase();
+      if (needle) {
+        var matched = plans.find(function(sp) { return String(sp.label || '').trim().toLowerCase() === needle; });
+        if (matched && matched.discount_percent !== undefined) {
+          return Number(matched.discount_percent);
+        }
+      }
+      if (plans[0] && plans[0].discount_percent !== undefined) {
+        return Number(plans[0].discount_percent);
+      }
+    }
     return Number(packPods) > 10 ? Number(ORELLI_CONFIG.subGroupPct) : Number(ORELLI_CONFIG.subDiscountPct);
   }
-  function getBlendSubRate(packPods) {
-    return getBlendSubPct(packPods) / 100;
+  function getBlendSubRate(packPods, b, freq) {
+    return getBlendSubPct(packPods, b, freq) / 100;
   }
 
   function renderHomeCardFooter(variantKey, bIdx) {
@@ -4350,25 +4373,29 @@ body {
     var isSub = subCheckbox ? subCheckbox.checked : !!st.sub;
     st.sub = isSub;
 
+    var plans = getProductSubPlans(b);
     var freqWrap = $('homeFreqWrap-' + variantKey + '-' + bIdx);
     var freqSelect = $('homeFreq-' + variantKey + '-' + bIdx);
     if (freqSelect && freqSelect.value) {
       st.freq = freqSelect.value;
-    } else if (!st.freq) {
-      st.freq = ORELLI_CONFIG.defaultFreq;
+    } else if (!st.freq || !plans.some(function(sp) { return sp.label === st.freq; })) {
+      st.freq = (plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq;
     }
     if (freqWrap) {
       freqWrap.classList.toggle('hidden', !isSub);
     }
 
-    var pk = PACKS[st.pk] || PACKS[0];
-    var modeSubPct = getBlendSubPct(pk.n);
-    var modeSubRate = getBlendSubRate(pk.n);
+    var isBundle = b.productType === 'bundle';
+    var blendPieces = Number(b.pieces) || 10;
+    var pk = isBundle ? { n: blendPieces, m: 1 } : (PACKS[st.pk] || PACKS[0]);
+    var modeSubPct = getBlendSubPct(pk.n, b, st.freq);
+    var modeSubRate = modeSubPct / 100;
     var subBadgeEl = $('homeSubBadge-' + variantKey + '-' + bIdx);
     if (subBadgeEl) {
       subBadgeEl.textContent = modeSubPct + '% OFF';
     }
-    var basePrice = b.p * pk.m;
+    var basePrice = isBundle ? b.p : (b.p * pk.m);
+    var compareMrp = (Number(b.mrp) > b.p && (isBundle || pk.n === blendPieces)) ? Number(b.mrp) : basePrice;
     var finalPrice = isSub ? Math.round(basePrice * (1 - modeSubRate)) : basePrice;
     var itemId = getHomeCardItemId(b, pk, isSub, st.freq);
     var variantQty = getCartQtyForItemId(itemId);
@@ -4412,8 +4439,9 @@ body {
 
     var ctaWrap = $('homeCtaWrap-' + variantKey + '-' + bIdx);
     if (ctaWrap && b.s) {
-      var priceHtml = isSub
-        ? '<span class="line-through opacity-65 text-[10px] mr-1 font-medium">' + inr(basePrice) + '</span>' + inr(finalPrice)
+      var showStrike = compareMrp > finalPrice;
+      var priceHtml = showStrike
+        ? '<span class="line-through opacity-65 text-[10px] mr-1 font-medium">' + inr(compareMrp) + '</span>' + inr(finalPrice)
         : inr(finalPrice);
 
       if (variantQty > 0) {
@@ -4483,16 +4511,22 @@ body {
 
     var b = BLENDS[bIdx];
     if (!b) return;
-    var pk = PACKS[st.pk] || PACKS[0];
-    var modeSubPct = getBlendSubPct(pk.n);
-    var modeSubRate = getBlendSubRate(pk.n);
-    var basePrice = b.p * pk.m;
+    var plans = getProductSubPlans(b);
+    var isBundle = b.productType === 'bundle';
+    var blendPieces = Number(b.pieces) || 10;
+    var pk = isBundle ? { n: blendPieces, m: 1 } : (PACKS[st.pk] || PACKS[0]);
+    if (!freq || !plans.some(function(sp) { return sp.label === freq; })) {
+      freq = (plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq;
+    }
+    var modeSubPct = getBlendSubPct(pk.n, b, freq);
+    var modeSubRate = modeSubPct / 100;
+    var basePrice = isBundle ? b.p : (b.p * pk.m);
     var finalPrice = st.sub ? Math.round(basePrice * (1 - modeSubRate)) : basePrice;
 
     var item = {
       id: getHomeCardItemId(b, pk, st.sub, freq),
       title: b.n,
-      variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (st.sub ? ' (' + freq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
+      variant: pk.n + (isBundle ? ' capsules' : ' pods') + ' (' + b.i + '/13 Intensity)' + (st.sub ? ' (' + freq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
       price: finalPrice,
       qty: 1,
       color: b.c,
@@ -4570,18 +4604,25 @@ body {
               </div>
             </div>
 
-            <!-- Segmented Pack Controller -->
+            <!-- Segmented Pack Controller / Bundle Info -->
             <div class="mt-2.5">
-              <div class="bg-bg border border-line p-0.5 rounded-xl flex items-center justify-between text-xs" id="homePacks-v3-${idx}">
-                ${PACKS.map(function(p, pkIdx) {
-                  return `
-                    <button type="button" class="flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition ${pkIdx === 0 ? 'bg-brand text-brandink shadow-xs' : 'text-mute hover:text-ink'}"
-                      onclick="window.updateHomeCardPack(event, 'v3', ${idx}, ${pkIdx})">
-                      ${p.n} pods
-                    </button>
-                  `;
-                }).join('')}
-              </div>
+              ${b.productType === 'bundle' ? `
+                <div class="bg-bg border border-line rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-ink flex items-center justify-between">
+                  <span>🎁 Bundle • ${b.pieces || 10} capsules</span>
+                  ${Number(b.mrp) > b.p ? `<span class="text-[10px] font-bold text-brand">${Math.round(((Number(b.mrp) - b.p) / Number(b.mrp)) * 100)}% OFF</span>` : ''}
+                </div>
+              ` : `
+                <div class="bg-bg border border-line p-0.5 rounded-xl flex items-center justify-between text-xs" id="homePacks-v3-${idx}">
+                  ${PACKS.map(function(p, pkIdx) {
+                    return `
+                      <button type="button" class="flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition ${pkIdx === 0 ? 'bg-brand text-brandink shadow-xs' : 'text-mute hover:text-ink'}"
+                        onclick="window.updateHomeCardPack(event, 'v3', ${idx}, ${pkIdx})">
+                        ${p.n} pods
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `}
             </div>
 
             ${ORELLI_CONFIG.subEnabled && b.allowSub !== false ? `
@@ -4590,15 +4631,15 @@ body {
                   <input type="checkbox" id="homeSub-v3-${idx}" class="accent-brand rounded cursor-pointer" onchange="window.updateHomeCardPrice('v3', ${idx})">
                   <span>${ORELLI_CONFIG.subTitle}</span>
                 </span>
-                <span id="homeSubBadge-v3-${idx}" class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
+                <span id="homeSubBadge-v3-${idx}" class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded shadow-2xs">${getBlendSubPct(b.pieces || 10, b)}% OFF</span>
               </label>
               <div id="homeFreqWrap-v3-${idx}" class="hidden mt-1.5 flex items-center justify-between gap-1.5 bg-bg border border-brand/40 rounded-lg px-2 py-1">
                 <span class="text-[10px] font-bold text-mute shrink-0">Deliver:</span>
                 <select id="homeFreq-v3-${idx}" onchange="window.updateHomeCardFreq('v3', ${idx})" class="flex-1 min-w-0 bg-transparent text-[10px] font-bold text-ink focus:outline-none cursor-pointer truncate" aria-label="Subscription delivery frequency">
-                  ${getAvailableSubFreqs().map(function(freqLabel) {
-                    var safeFreq = String(freqLabel).replace(/"/g, '&quot;');
-                    var isSel = (freqLabel === ORELLI_CONFIG.defaultFreq);
-                    return '<option value="' + safeFreq + '"' + (isSel ? ' selected' : '') + '>' + safeFreq + '</option>';
+                  ${getProductSubPlans(b).map(function(sp, spIdx) {
+                    var safeFreq = String(sp.label).replace(/"/g, '&quot;');
+                    var isSel = (spIdx === 0);
+                    return '<option value="' + safeFreq + '"' + (isSel ? ' selected' : '') + '>' + safeFreq + ' (' + sp.discount_percent + '% OFF)</option>';
                   }).join('')}
                 </select>
               </div>
@@ -4710,15 +4751,32 @@ body {
       badge.className = 'absolute top-4 left-4 bg-brandred text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full';
     }
 
-    var full = b.p * pk.m;
-    var base10 = (b.p * pk.n) / 10;
-    var modeSubPct = getBlendSubPct(pk.n);
-    var modeSubRate = getBlendSubRate(pk.n);
+    var isBundle = b.productType === 'bundle';
+    var blendPieces = Number(b.pieces) || 10;
+    var activePk = isBundle ? { n: blendPieces, m: 1 } : pk;
+
+    // Populate per-product dynamic delivery frequencies in #pFreq
+    var plans = getProductSubPlans(b);
+    var pFreqEl = $('pFreq');
+    if (pFreqEl) {
+      var prevVal = pFreqEl.value;
+      var hasPrev = plans.some(function(sp) { return sp.label === prevVal; });
+      pFreqEl.innerHTML = plans.map(function(sp, spIdx) {
+        var sel = hasPrev ? (sp.label === prevVal) : (spIdx === 0);
+        return '<option value="' + String(sp.label).replace(/"/g, '&quot;') + '"' + (sel ? ' selected' : '') + '>' + sp.label + ' (Save ' + sp.discount_percent + '%)</option>';
+      }).join('');
+    }
+    var selectedFreq = pFreqEl ? pFreqEl.value : ((plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq);
+
+    var full = isBundle ? b.p : (b.p * activePk.m);
+    var mrpUnit = (Number(b.mrp) > b.p && (isBundle || activePk.n === blendPieces)) ? Number(b.mrp) : ((b.p * activePk.n) / 10);
+    var modeSubPct = getBlendSubPct(activePk.n, b, selectedFreq);
+    var modeSubRate = modeSubPct / 100;
     if ($('pSubTitle')) $('pSubTitle').textContent = ORELLI_CONFIG.subTitle + ' ' + modeSubPct + '%';
     if ($('pSubBadge')) $('pSubBadge').textContent = 'Save ' + modeSubPct + '%';
     var pricePerPack = state.product.buy === 'sub' ? full * (1 - modeSubRate) : full;
     var totalPrice = pricePerPack * state.product.q;
-    var wasPrice = base10 * state.product.q;
+    var wasPrice = mrpUnit * state.product.q;
 
     $('pPrice').textContent = inr(totalPrice);
     if (Math.round(wasPrice) > Math.round(totalPrice)) {
@@ -4727,7 +4785,7 @@ body {
     } else {
       $('pWas').classList.add('hidden');
     }
-    $('pPer').textContent = inr(pricePerPack / pk.n) + ' per capsule';
+    $('pPer').textContent = inr(pricePerPack / activePk.n) + ' per capsule';
 
     $('pBlends').innerHTML = BLENDS.map(function(x, j) {
       return `
@@ -4745,16 +4803,31 @@ body {
       `;
     }).join('');
 
-    $('pPacks').innerHTML = PACKS.map(function(x, j) {
-      var cost = b.p * x.m;
-      return `
-        <button type="button" class="opt text-xs" data-k="${j}" aria-pressed="${j === state.product.k}">
-          <span class="font-bold block">${x.n} pods</span>
-          <span class="text-[11px] text-mute block mt-0.5">${inr(cost)}</span>
-          <span class="text-[10px] text-brand font-bold block mt-0.5">${x.disc}</span>
-        </button>
+    if (isBundle) {
+      var bundleDesc = (Array.isArray(b.bundleItems) && b.bundleItems.length > 0)
+        ? b.bundleItems.map(function(bi) { return bi.qty + '× ' + bi.name; }).join(', ')
+        : (blendPieces + ' capsules combo');
+      $('pPacks').innerHTML = `
+        <div class="col-span-3 rounded-xl border border-brand bg-brand/5 p-3 text-xs">
+          <div class="flex items-center justify-between font-bold text-ink">
+            <span>🎁 Bundle Pack • ${blendPieces} capsules</span>
+            <span>${inr(b.p)}</span>
+          </div>
+          <p class="mt-1 text-[11px] text-mute">Includes: ${bundleDesc}</p>
+        </div>
       `;
-    }).join('');
+    } else {
+      $('pPacks').innerHTML = PACKS.map(function(x, j) {
+        var cost = b.p * x.m;
+        return `
+          <button type="button" class="opt text-xs" data-k="${j}" aria-pressed="${j === state.product.k}">
+            <span class="font-bold block">${x.n} pods</span>
+            <span class="text-[11px] text-mute block mt-0.5">${inr(cost)}</span>
+            <span class="text-[10px] text-brand font-bold block mt-0.5">${x.disc}</span>
+          </button>
+        `;
+      }).join('');
+    }
 
     if (b.allowSub === false && state.product.buy === 'sub') {
       state.product.buy = 'once';
@@ -4771,7 +4844,7 @@ body {
 
     var cta = $('pCta');
     var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
-    var pdpItemId = getHomeCardItemId(b, pk, state.product.buy === 'sub', pdpFreq);
+    var pdpItemId = getHomeCardItemId(b, activePk, state.product.buy === 'sub', pdpFreq);
     var inCartQty = getCartQtyForItemId(pdpItemId);
     if (b.s) {
       cta.textContent = inCartQty > 0
@@ -4862,17 +4935,20 @@ body {
         window.notifySoldOut(b.n);
         return;
       }
-      var pk = PACKS[state.product.k];
+      var isBundle = b.productType === 'bundle';
+      var blendPieces = Number(b.pieces) || 10;
+      var pk = isBundle ? { n: blendPieces, m: 1 } : PACKS[state.product.k];
       var isSub = state.product.buy === 'sub';
       var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
-      var modeSubPct = getBlendSubPct(pk.n);
-      var modeSubRate = getBlendSubRate(pk.n);
-      var unitPrice = Math.round(isSub ? (b.p * pk.m * (1 - modeSubRate)) : (b.p * pk.m));
+      var modeSubPct = getBlendSubPct(pk.n, b, pdpFreq);
+      var modeSubRate = modeSubPct / 100;
+      var basePackPrice = isBundle ? b.p : (b.p * pk.m);
+      var unitPrice = Math.round(isSub ? (basePackPrice * (1 - modeSubRate)) : basePackPrice);
 
       var item = {
         id: getHomeCardItemId(b, pk, isSub, pdpFreq),
         title: b.n,
-        variant: pk.n + ' pods (' + b.i + '/13 Intensity)' + (isSub ? ' (' + pdpFreq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
+        variant: pk.n + (isBundle ? ' capsules' : ' pods') + ' (' + b.i + '/13 Intensity)' + (isSub ? ' (' + pdpFreq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
         price: unitPrice,
         qty: state.product.q,
         color: b.c,
@@ -4906,7 +4982,7 @@ body {
     }).join('');
 
     $('bList').innerHTML = BLENDS.map(function(b, i) {
-      if (b.allowBuilder === false) return '';
+      if (b.allowBuilder === false || b.productType === 'bundle') return '';
       return `
         <div class="flex items-center gap-4 py-4">
           <div class="w-14 h-14 rounded-2xl ${b.bgClass} shrink-0 border border-line bg-cover bg-center" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
