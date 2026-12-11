@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { toast } from 'vue-sonner';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Edit, Plus, RotateCcw, Search, Trash2, Upload } from '@lucide/vue';
 import { reactive, ref, watch } from 'vue';
 import PaginationBar from '@/components/admin/PaginationBar.vue';
+import FormErrors from '@/components/admin/FormErrors.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -394,6 +396,7 @@ function submitForm(): void {
     form.post(url, {
         forceFormData: true,
         preserveScroll: true,
+        onError: toastFirstError,
         onSuccess: () => {
             modalOpen.value = false;
         },
@@ -404,10 +407,10 @@ function quickToggle(blend: BlendRow, field: 'in_stock' | 'is_active'): void {
     router.post(
         update.url(blend.id),
         {
-            ...blend,
+            _toggle: field,
             [field]: !blend[field],
         },
-        { preserveScroll: true },
+        { preserveScroll: true, onError: toastFirstError },
     );
 }
 
@@ -416,6 +419,10 @@ function deleteBlend(blend: BlendRow): void {
         return;
     }
     router.delete(destroy.url(blend.id), { preserveScroll: true });
+}
+function toastFirstError(errors: Record<string, string>): void {
+    const first = Object.values(errors)[0];
+    toast.error(first || 'Please fix the highlighted errors and try again.');
 }
 </script>
 
@@ -855,7 +862,7 @@ function deleteBlend(blend: BlendRow): void {
                                     ({{ liveDiscountPercent() }}% OFF)
                                 </span>
                             </Label>
-                            <Input v-model.number="form.price" type="number" min="1" />
+                            <Input v-model.number="form.price" type="number" min="50" />
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
@@ -1221,6 +1228,7 @@ function deleteBlend(blend: BlendRow): void {
                     </div>
                 </div>
 
+                <FormErrors :errors="form.errors" class="mb-2" />
                 <DialogFooter>
                     <Button variant="outline" @click="modalOpen = false">
                         Cancel

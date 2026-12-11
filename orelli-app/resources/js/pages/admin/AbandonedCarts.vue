@@ -12,6 +12,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import PaginationBar from '@/components/admin/PaginationBar.vue';
+import type { PaginatedResponse } from '@/lib/adminTable';
+import { visitAdminTable } from '@/lib/adminTable';
 import { abandonedCarts as abandonedCartsRoute } from '@/routes/admin';
 
 interface CartItem {
@@ -37,12 +40,14 @@ interface ActiveCartRow {
 interface CouponRow {
     id: number;
     code: string;
+    discount_type: 'percent' | 'fixed' | string | null;
     discount_percent: number;
+    max_discount_amount: number | null;
     min_order_amount: number;
 }
 
 const props = defineProps<{
-    carts: ActiveCartRow[];
+    carts: PaginatedResponse<ActiveCartRow>;
     stats: {
         active_carts: number;
         total_value: number;
@@ -51,11 +56,12 @@ const props = defineProps<{
     coupons: CouponRow[];
     filters: {
         search: string;
+        per_page?: number;
     };
 }>();
 
 const searchInput = ref(props.filters.search ?? '');
-const selectedCouponCode = ref(props.coupons[0]?.code ?? 'WELCOME10');
+const selectedCouponCode = ref(props.coupons[0]?.code ?? '');
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 watch(searchInput, (val) => {
@@ -68,6 +74,32 @@ watch(searchInput, (val) => {
         );
     }, 300);
 });
+
+function goToPage(page: number): void {
+    visitAdminTable(abandonedCartsRoute().url, {
+        search: searchInput.value,
+        per_page: props.filters.per_page,
+        page,
+    });
+}
+
+function changePerPage(perPage: number): void {
+    visitAdminTable(abandonedCartsRoute().url, {
+        search: searchInput.value,
+        per_page: perPage,
+    });
+}
+
+function couponOfferLabel(c: CouponRow): string {
+    if (c.discount_type === 'fixed') {
+        return `${formatInr(c.discount_percent)} OFF`;
+    }
+    const cap =
+        c.max_discount_amount && c.max_discount_amount > 0
+            ? ` (up to ${formatInr(c.max_discount_amount)})`
+            : '';
+    return `${c.discount_percent}% OFF${cap}`;
+}
 
 function resetSearch(): void {
     searchInput.value = '';
@@ -97,7 +129,7 @@ function buildWhatsAppUrl(cart: ActiveCartRow): string {
         .map((it) => `${it.qty ?? 1}x ${it.title ?? 'Orelli Blend'}`)
         .join(', ');
     const offerText = coupon
-        ? `Use code *${coupon.code}* for *${coupon.discount_percent}% OFF* on your order!`
+        ? `Use code *${coupon.code}* for *${couponOfferLabel(coupon)}* on your order!`
         : `Complete your checkout now!`;
 
     const msg = `Hi ${cart.name}, your Orelli Coffee capsules (${itemsText} - ${formatInr(cart.total_amount)}) are waiting in your cart. ${offerText} Shop here: https://orellicoffee.com`;
@@ -144,7 +176,7 @@ defineOptions({
                             :key="c.id"
                             :value="c.code"
                         >
-                            {{ c.code }} ({{ c.discount_percent }}% OFF)
+                            {{ c.code }} ({{ couponOfferLabel(c) }})
                         </option>
                     </select>
                 </div>
@@ -214,7 +246,7 @@ defineOptions({
                             </tr>
                         </thead>
                         <tbody class="divide-y">
-                            <tr v-if="carts.length === 0">
+                            <tr v-if="carts.data.length === 0">
                                 <td
                                     colspan="5"
                                     class="py-8 text-center text-sm text-muted-foreground"
@@ -223,7 +255,7 @@ defineOptions({
                                 </td>
                             </tr>
                             <tr
-                                v-for="cart in carts"
+                                v-for="cart in carts.data"
                                 :key="cart.id"
                                 class="hover:bg-muted/20"
                             >
@@ -269,12 +301,20 @@ defineOptions({
                                         <MessageCircle
                                             class="mr-1.5 size-3.5 text-emerald-600"
                                         />
-                                        Send {{ selectedCouponCode }}
+                                        Send {{ selectedCouponCode || 'Reminder' }}
                                     </Button>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
+                    <PaginationBar
+                        v-if="carts.total > 0"
+                        :meta="carts"
+                        label="carts"
+                        class="mt-3"
+                        @page="goToPage"
+                        @per-page="changePerPage"
+                    />
                 </CardContent>
             </Card>
     </div>

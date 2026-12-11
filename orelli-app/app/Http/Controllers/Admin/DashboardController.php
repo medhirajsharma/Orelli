@@ -22,7 +22,7 @@ class DashboardController extends Controller
             'stats' => [
                 'totalRevenue' => (int) Order::query()
                     ->where('status', '!=', 'Cancelled')
-                    ->whereNotIn('payment_status', ['Payment Pending', 'Payment Failed'])
+                    ->whereIn('payment_status', ['Paid', 'COD'])
                     ->sum('total_amount'),
                 'totalOrders' => Order::query()->count(),
                 'activeBlends' => Blend::query()->where('is_active', true)->count(),

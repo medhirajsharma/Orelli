@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toast } from 'vue-sonner';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import {
     Edit,
@@ -11,6 +12,7 @@ import {
 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import PaginationBar from '@/components/admin/PaginationBar.vue';
+import FormErrors from '@/components/admin/FormErrors.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -79,6 +81,7 @@ type QuizFilters = {
 const props = defineProps<{
     questions: PaginatedResponse<QuizQuestionRow>;
     blends: BlendMappingRow[];
+    questionKeys?: string[];
     filters: QuizFilters;
 }>();
 
@@ -181,6 +184,7 @@ function saveBlendMapping(blendId: number): void {
         },
         {
             preserveScroll: true,
+            onError: toastFirstError,
             onFinish: () => {
                 entry.saving = false;
             },
@@ -215,9 +219,25 @@ function buildDefaultScores(): Record<string, number> {
     );
 }
 
+function nextQuestionKey(): string {
+    const keys = [
+        ...(props.questionKeys ?? []),
+        ...props.questions.data.map((q) => q.question_key),
+    ];
+    let max = 0;
+    for (const key of keys) {
+        const m = /(\d+)$/.exec(String(key ?? ''));
+        if (m) {
+            max = Math.max(max, Number(m[1]));
+        }
+    }
+    return `q${max + 1}`;
+}
+
 function openCreate(): void {
     editingId.value = null;
-    form.question_key = `q${props.questions.total + 1}`;
+    form.clearErrors();
+    form.question_key = nextQuestionKey();
     form.topic = 'Taste Preference';
     form.category_label = 'Flavor Note • Step';
     form.question_text = 'New question?';
@@ -242,6 +262,7 @@ function openCreate(): void {
 
 function openEdit(q: QuizQuestionRow): void {
     editingId.value = q.id;
+    form.clearErrors();
     form.question_key = q.question_key;
     form.topic = q.topic;
     form.category_label = q.category_label;
@@ -282,6 +303,7 @@ function submitForm(): void {
     if (editingId.value) {
         form.put(update.url(editingId.value), {
             preserveScroll: true,
+            onError: toastFirstError,
             onSuccess: () => {
                 modalOpen.value = false;
             },
@@ -289,6 +311,7 @@ function submitForm(): void {
     } else {
         form.post(store.url(), {
             preserveScroll: true,
+            onError: toastFirstError,
             onSuccess: () => {
                 modalOpen.value = false;
             },
@@ -301,6 +324,10 @@ function removeQuestion(q: QuizQuestionRow): void {
         return;
     }
     router.delete(destroy.url(q.id), { preserveScroll: true });
+}
+function toastFirstError(errors: Record<string, string>): void {
+    const first = Object.values(errors)[0];
+    toast.error(first || 'Please fix the highlighted errors and try again.');
 }
 </script>
 
@@ -691,6 +718,7 @@ function removeQuestion(q: QuizQuestionRow): void {
                     </div>
                 </div>
 
+                <FormErrors :errors="form.errors" class="mb-2" />
                 <DialogFooter>
                     <Button variant="outline" @click="modalOpen = false">
                         Cancel

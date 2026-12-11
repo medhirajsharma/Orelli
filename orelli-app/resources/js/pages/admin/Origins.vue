@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { toast } from 'vue-sonner';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Edit, MapPin, Plus, RotateCcw, Search, Trash2 } from '@lucide/vue';
 import { reactive, ref, watch } from 'vue';
 import PaginationBar from '@/components/admin/PaginationBar.vue';
+import FormErrors from '@/components/admin/FormErrors.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -117,12 +119,14 @@ const form = useForm({
 });
 
 function openCreate(): void {
+    form.clearErrors();
     editingId.value = null;
     form.reset();
     modalOpen.value = true;
 }
 
 function openEdit(origin: OriginRow): void {
+    form.clearErrors();
     editingId.value = origin.id;
     form.country = origin.country;
     form.flag = origin.flag;
@@ -144,6 +148,7 @@ function submitForm(): void {
     if (editingId.value) {
         form.put(update.url(editingId.value), {
             preserveScroll: true,
+            onError: toastFirstError,
             onSuccess: () => {
                 modalOpen.value = false;
             },
@@ -151,6 +156,7 @@ function submitForm(): void {
     } else {
         form.post(store.url(), {
             preserveScroll: true,
+            onError: toastFirstError,
             onSuccess: () => {
                 modalOpen.value = false;
             },
@@ -163,6 +169,10 @@ function removeOrigin(origin: OriginRow): void {
         return;
     }
     router.delete(destroy.url(origin.id), { preserveScroll: true });
+}
+function toastFirstError(errors: Record<string, string>): void {
+    const first = Object.values(errors)[0];
+    toast.error(first || 'Please fix the highlighted errors and try again.');
 }
 </script>
 
@@ -427,6 +437,7 @@ function removeOrigin(origin: OriginRow): void {
                     </div>
                 </div>
 
+                <FormErrors :errors="form.errors" class="mb-2" />
                 <DialogFooter>
                     <Button variant="outline" @click="modalOpen = false">
                         Cancel

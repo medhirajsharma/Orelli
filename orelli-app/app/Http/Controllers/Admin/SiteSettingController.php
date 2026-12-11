@@ -44,7 +44,18 @@ class SiteSettingController extends Controller
             }
 
             if ($setting->type === 'json') {
-                $encoded = is_array($val) ? json_encode($val, JSON_UNESCAPED_UNICODE) : (string) $val;
+                if (is_string($val)) {
+                    // Multipart requests send JSON lists as JSON strings so that empty
+                    // lists and numeric types survive FormData serialisation.
+                    $decoded = json_decode($val, true);
+                    if (trim($val) === '') {
+                        $decoded = [];
+                    } elseif (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
+                        continue; // Invalid JSON: keep the previously stored value.
+                    }
+                    $val = $decoded;
+                }
+                $encoded = json_encode(is_array($val) ? $val : [], JSON_UNESCAPED_UNICODE);
                 $setting->update(['value' => $encoded !== false ? $encoded : '[]']);
             } elseif ($setting->type === 'boolean') {
                 $boolVal = filter_var($val, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
@@ -87,6 +98,8 @@ class SiteSettingController extends Controller
             ['key' => 'shiprocket_length', 'label' => 'Default Length (cm)', 'type' => 'number', 'value' => '15', 'hint' => 'Package length in cm.', 'sort_order' => 906],
             ['key' => 'shiprocket_breadth', 'label' => 'Default Breadth (cm)', 'type' => 'number', 'value' => '12', 'hint' => 'Package breadth in cm.', 'sort_order' => 907],
             ['key' => 'shiprocket_height', 'label' => 'Default Height (cm)', 'type' => 'number', 'value' => '8', 'hint' => 'Package height in cm.', 'sort_order' => 908],
+            ['key' => 'shiprocket_default_state', 'label' => 'Default Billing State', 'type' => 'text', 'value' => '', 'hint' => 'State sent to Shiprocket when the order has no state (e.g. Maharashtra). Leave empty to fall back to the order city.', 'sort_order' => 909],
+            ['key' => 'shiprocket_webhook_token', 'label' => 'Shiprocket Webhook Token', 'type' => 'text', 'value' => '', 'hint' => 'Required. Paste the same secret into Shiprocket Settings -> Webhooks (sent as the x-api-key header). Webhook calls are rejected while this is empty.', 'sort_order' => 910],
         ];
 
         $defaultMenu = json_encode([
@@ -107,7 +120,7 @@ class SiteSettingController extends Controller
                 'label' => 'Header Navigation Menu',
                 'type' => 'json',
                 'value' => $defaultMenu,
-                'hint' => 'Edit labels, links, visibility, and order of top navbar items.',
+                'description' => 'Edit labels, links, visibility, and order of top navbar items.',
                 'sort_order' => 95,
             ]
         );
@@ -120,7 +133,7 @@ class SiteSettingController extends Controller
                     'label' => $def['label'],
                     'type' => $def['type'],
                     'value' => $def['value'],
-                    'hint' => $def['hint'],
+                    'description' => $def['hint'],
                     'sort_order' => $def['sort_order'],
                 ]
             );

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
+import { toast } from 'vue-sonner';
 import { Download, Eye, FileText, RotateCcw, Search } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import PaginationBar from '@/components/admin/PaginationBar.vue';
@@ -35,8 +36,10 @@ import {
     bulkStatus as bulkStatusRoute,
     exportMethod as exportOrdersRoute,
     invoice as invoiceRoute,
+    shiprocket as shiprocketRoute,
     status as updateOrderStatusRoute,
 } from '@/routes/admin/orders';
+import { sync as syncShiprocketRoute } from '@/routes/admin/orders/shiprocket';
 
 type OrderItem = {
     title: string;
@@ -112,14 +115,47 @@ defineOptions({
 });
 
 const statusOptions = [
+    'Awaiting Razorpay Payment',
     'Processing (Express 1-2 Days)',
     'Dispatched',
+    'Shipped',
     'Out for Delivery',
     'Delivered',
+    'Returned (RTO)',
     'Cancelled',
 ];
 
-const paymentStatusOptions = ['Paid', 'Pending', 'COD', 'Refunded'];
+// Values written by the storefront checkout / Razorpay verification and admin.
+const paymentStatusOptions = [
+    'Paid',
+    'COD',
+    'Pending',
+    'Awaiting Payment',
+    'Pending Verification',
+    'Signature Mismatch',
+    'Refunded',
+];
+
+// Filter values are matched case-insensitively as substrings server-side, e.g.
+// "UPI" matches both "UPI" and "Razorpay (UPI)".
+const paymentMethodOptions = [
+    { value: 'Razorpay', label: 'Razorpay (all)' },
+    { value: 'UPI', label: 'UPI' },
+    { value: 'Card', label: 'Card / NetBanking' },
+    { value: 'COD', label: 'Cash on Delivery' },
+    { value: 'Subscription Auto-Refill', label: 'Subscription Auto-Refill' },
+];
+
+function statusOptionsFor(current: string | null | undefined): string[] {
+    return current && !statusOptions.includes(current)
+        ? [current, ...statusOptions]
+        : statusOptions;
+}
+
+function toastFirstError(errors: Record<string, string>): void {
+    const first = Object.values(errors)[0];
+    toast.error(first || 'Something went wrong. Please try again.');
+}
 
 const filterForm = reactive<OrderFilters>({
     search: props.filters.search ?? '',
@@ -135,6 +171,8 @@ const filterForm = reactive<OrderFilters>({
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 function applyFilters(page = 1): void {
+    // Selection only makes sense for the rows currently shown.
+    selectedIds.value = [];
     visitAdminTable(ordersRoute.url(), { ...filterForm, page });
 }
 
@@ -224,7 +262,7 @@ function updateStatus(orderId: number, newStatus: string): void {
     router.patch(
         updateOrderStatusRoute.url(orderId),
         { status: newStatus },
-        { preserveScroll: true },
+        { preserveScroll: true, onError: toastFirstError },
     );
 }
 
@@ -256,11 +294,52 @@ function saveOrderDetails(): void {
         },
         {
             preserveScroll: true,
+            onError: toastFirstError,
             onSuccess: () => {
                 detailOpen.value = false;
             },
         },
     );
+}
+
+// Shiprocket actions: after the redirect the page props hold the fresh order;
+// re-point the open dialog at it instead of blanking it.
+const shiprocketBusy = ref(false);
+
+function refreshActiveOrder(orderId: number): void {
+    const fresh = props.orders.data.find((o) => o.id === orderId);
+    if (fresh) {
+        activeOrder.value = fresh;
+        modalStatus.value = fresh.status;
+        modalPaymentStatus.value = fresh.payment_status || 'Pending';
+    } else {
+        detailOpen.value = false;
+        activeOrder.value = null;
+    }
+}
+
+function runShiprocketAction(url: string, orderId: number): void {
+    shiprocketBusy.value = true;
+    router.post(
+        url,
+        {},
+        {
+            preserveScroll: true,
+            onError: toastFirstError,
+            onSuccess: () => refreshActiveOrder(orderId),
+            onFinish: () => {
+                shiprocketBusy.value = false;
+            },
+        },
+    );
+}
+
+function pushShiprocket(orderId: number): void {
+    runShiprocketAction(shiprocketRoute.url(orderId), orderId);
+}
+
+function syncShiprocket(orderId: number): void {
+    runShiprocketAction(syncShiprocketRoute.url(orderId), orderId);
 }
 
 function itemSummary(items: OrderItem[]): string {
@@ -398,10 +477,13 @@ function hasSubscription(items: OrderItem[]): boolean {
                         @change="applyFilters(1)"
                     >
                         <option value="all">All Payment Methods</option>
-                        <option value="razorpay">Razorpay</option>
-                        <option value="upi">UPI</option>
-                        <option value="card">Card / NetBanking</option>
-                        <option value="cod">Cash on Delivery</option>
+                        <option
+                            v-for="pm in paymentMethodOptions"
+                            :key="pm.value"
+                            :value="pm.value"
+                        >
+                            {{ pm.label }}
+                        </option>
                     </select>
                     <select
                         v-model="filterForm.payment_status"
@@ -642,7 +724,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                                         "
                                     >
                                         <option
-                                            v-for="st in statusOptions"
+                                            v-for="st in statusOptionsFor(order.status)"
                                             :key="st"
                                             :value="st"
                                         >
@@ -772,13 +854,8 @@ function hasSubscription(items: OrderItem[]): boolean {
                                     size="sm"
                                     variant="outline"
                                     class="mt-1.5 h-6 text-[11px]"
-                                    @click="
-                                        router.post(
-                                            `/admin/orders/${activeOrder.id}/shiprocket/sync`,
-                                            {},
-                                            { preserveScroll: true, onSuccess: () => (activeOrder = null) },
-                                        )
-                                    "
+                                    :disabled="shiprocketBusy"
+                                    @click="syncShiprocket(activeOrder.id)"
                                 >
                                     Sync Tracking
                                 </Button>
@@ -788,13 +865,8 @@ function hasSubscription(items: OrderItem[]): boolean {
                                 size="sm"
                                 variant="outline"
                                 class="mt-2 h-7 text-xs"
-                                @click="
-                                    router.post(
-                                        `/admin/orders/${activeOrder.id}/shiprocket`,
-                                        {},
-                                        { preserveScroll: true, onSuccess: () => (activeOrder = null) },
-                                    )
-                                "
+                                :disabled="shiprocketBusy"
+                                @click="pushShiprocket(activeOrder.id)"
                             >
                                 Ship with Shiprocket
                             </Button>
@@ -889,7 +961,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                                 class="h-9 w-full rounded-md border bg-background px-3 text-xs font-medium"
                             >
                                 <option
-                                    v-for="st in statusOptions"
+                                    v-for="st in statusOptionsFor(modalStatus)"
                                     :key="st"
                                     :value="st"
                                 >

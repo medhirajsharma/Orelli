@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\HandlesAdminListing;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Services\ShiprocketService;
 use App\Models\SiteSetting;
+use App\Services\ShiprocketService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -18,6 +20,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class OrderController extends Controller
 {
     use HandlesAdminListing;
+
+    /** Order status used when Shiprocket reports a Return-To-Origin. */
+    public const RTO_STATUS = 'Returned (RTO)';
+
+    /** @var list<string> */
+    private const SHIPPABLE_PAYMENT_STATUSES = ['Paid', 'COD'];
 
     public function index(Request $request): Response
     {
@@ -109,6 +117,10 @@ class OrderController extends Controller
 
     public function pushToShiprocket(Order $order, ShiprocketService $shiprocket): RedirectResponse
     {
+        if (! in_array($order->payment_status, self::SHIPPABLE_PAYMENT_STATUSES, true)) {
+            return back()->with('error', 'Order #'.$order->order_number.' cannot be shipped: payment status is "'.$order->payment_status.'". Only Paid or COD orders can be pushed to Shiprocket.');
+        }
+
         if ($order->shiprocket_order_id) {
             return back()->with('error', 'Order #'.$order->order_number.' is already pushed to Shiprocket ('.$order->shiprocket_order_id.').');
         }
@@ -149,16 +161,33 @@ class OrderController extends Controller
         }
     }
 
-    public function shiprocketWebhook(Request $request): \Illuminate\Http\JsonResponse
+    public function shiprocketWebhook(Request $request): JsonResponse
     {
-        $orderNumber = (string) $request->input('order_id', '');
-        $shipmentId = (string) $request->input('shipment_id', '');
-        $srStatus = (string) $request->input('current_status', $request->input('shipment_status', ''));
+        $expectedToken = trim((string) SiteSetting::query()->where('key', 'shiprocket_webhook_token')->value('value'));
+        if ($expectedToken === '') {
+            Log::warning('Shiprocket webhook rejected: no shiprocket_webhook_token configured in Admin Settings.');
 
-        $order = Order::query()
-            ->when($orderNumber !== '', fn ($q) => $q->where('order_number', $orderNumber))
-            ->when($orderNumber === '' && $shipmentId !== '', fn ($q) => $q->where('shiprocket_shipment_id', $shipmentId))
-            ->first();
+            return response()->json(['ok' => false, 'message' => 'Webhook token not configured'], 401);
+        }
+
+        $providedToken = (string) $request->header('x-api-key', '');
+        if ($providedToken === '' || ! hash_equals($expectedToken, $providedToken)) {
+            Log::warning('Shiprocket webhook rejected: invalid x-api-key token.', ['ip' => $request->ip()]);
+
+            return response()->json(['ok' => false, 'message' => 'Unauthorized'], 401);
+        }
+
+        $orderNumber = trim((string) $request->input('order_id', ''));
+        $shipmentId = trim((string) $request->input('shipment_id', ''));
+        $srStatus = trim((string) $request->input('current_status', $request->input('shipment_status', '')));
+
+        if ($orderNumber === '' && $shipmentId === '') {
+            return response()->json(['ok' => false, 'message' => 'order_id or shipment_id is required'], 400);
+        }
+
+        $order = $orderNumber !== ''
+            ? Order::query()->where('order_number', $orderNumber)->first()
+            : Order::query()->where('shiprocket_shipment_id', $shipmentId)->first();
 
         if (! $order) {
             return response()->json(['ok' => false, 'message' => 'Order not found'], 404);
@@ -176,19 +205,37 @@ class OrderController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    private function mapShiprocketOrderStatus(string $srStatus, string $current): string
+    public static function mapShiprocketOrderStatus(string $srStatus, string $current): string
     {
-        $upper = strtoupper(trim($srStatus));
+        // Normalise "RTO_IN_TRANSIT", "rto-delivered", etc. to "RTO IN TRANSIT".
+        $upper = trim((string) preg_replace('/[\s_\-]+/', ' ', strtoupper($srStatus)));
 
-        if (str_contains($upper, 'DELIVERED')) {
-            return 'Delivered';
+        if ($upper === '') {
+            return $current;
+        }
+
+        // Negative / return states must be checked first: they often contain
+        // words like "DELIVERED" or "TRANSIT" too.
+        if (preg_match('/^RTO\b/', $upper) || str_contains($upper, 'RETURN')) {
+            return self::RTO_STATUS;
         }
 
         if (str_contains($upper, 'CANCEL')) {
             return 'Cancelled';
         }
 
-        if (str_contains($upper, 'TRANSIT') || str_contains($upper, 'PICKED') || str_contains($upper, 'SHIPPED') || str_contains($upper, 'OUT FOR DELIVERY')) {
+        if (str_contains($upper, 'UNDELIVERED') || str_contains($upper, 'LOST') || str_contains($upper, 'DAMAGED') || str_contains($upper, 'NDR')) {
+            // Delivery problem: keep the current status so admin can follow up manually.
+            return $current;
+        }
+
+        if ($upper === 'DELIVERED') {
+            return 'Delivered';
+        }
+
+        if (in_array($upper, ['IN TRANSIT', 'PICKED UP', 'SHIPPED', 'OUT FOR DELIVERY', 'OUT FOR PICKUP', 'REACHED AT DESTINATION HUB', 'REACHED DESTINATION HUB'], true)
+            || str_contains($upper, 'IN TRANSIT')
+            || str_contains($upper, 'OUT FOR DELIVERY')) {
             return 'Shipped';
         }
 
@@ -284,9 +331,12 @@ class OrderController extends Controller
             $query->where('status', $status);
         }
 
-        $paymentMethod = (string) $request->string('payment_method', 'all');
+        $paymentMethod = trim((string) $request->string('payment_method', 'all'));
         if ($paymentMethod !== '' && $paymentMethod !== 'all') {
-            $query->where('payment_method', $paymentMethod);
+            // Stored values vary ("UPI", "Razorpay (UPI)", "COD", "Subscription Auto-Refill"),
+            // so match case-insensitively on a substring.
+            $needle = '%'.mb_strtolower($paymentMethod).'%';
+            $query->whereRaw('LOWER(payment_method) LIKE ?', [$needle]);
         }
 
         $paymentStatus = (string) $request->string('payment_status', 'all');

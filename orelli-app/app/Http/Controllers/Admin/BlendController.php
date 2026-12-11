@@ -10,12 +10,24 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class BlendController extends Controller
 {
     use HandlesAdminListing;
+
+    /** @var list<string> */
+    private const TOGGLEABLE_FIELDS = ['in_stock', 'is_active', 'allow_in_builder', 'allow_subscription'];
+
+    /**
+     * List fields the admin form always submits. Multipart (forceFormData) requests
+     * drop empty arrays entirely, so a missing key means "the list was emptied".
+     *
+     * @var list<string>
+     */
+    private const FORM_LIST_FIELDS = ['sub_plans', 'bundle_items', 'gallery_images'];
 
     public function index(Request $request): Response
     {
@@ -111,6 +123,10 @@ class BlendController extends Controller
 
     public function update(Request $request, Blend $blend): RedirectResponse
     {
+        if ($request->filled('_toggle')) {
+            return $this->toggleField($request, $blend);
+        }
+
         $validated = $this->validateBlend($request, $blend->id);
 
         if ($request->hasFile('image')) {
@@ -125,6 +141,26 @@ class BlendController extends Controller
         $blend->update($validated);
 
         return back()->with('success', 'Coffee blend updated successfully!');
+    }
+
+    /**
+     * Partial update used by the list's quick toggles: only flips one boolean column
+     * instead of re-posting (and re-validating) the whole row.
+     */
+    private function toggleField(Request $request, Blend $blend): RedirectResponse
+    {
+        $validated = $request->validate([
+            '_toggle' => ['required', 'string', Rule::in(self::TOGGLEABLE_FIELDS)],
+        ]);
+        $field = $validated['_toggle'];
+
+        $value = $request->validate([
+            $field => ['required', 'boolean'],
+        ])[$field];
+
+        $blend->update([$field => (bool) $value]);
+
+        return back()->with('success', $blend->name.' updated.');
     }
 
     public function destroy(Blend $blend): RedirectResponse
@@ -143,6 +179,21 @@ class BlendController extends Controller
             ? 'unique:blends,slug,'.$ignoreId
             : 'unique:blends,slug';
 
+        $merge = [];
+        foreach (self::FORM_LIST_FIELDS as $listField) {
+            if (! $request->has($listField)) {
+                $merge[$listField] = [];
+            }
+        }
+        $quizKey = trim((string) $request->input('quiz_key', ''));
+        $merge['quiz_key'] = $quizKey !== '' ? strtolower($quizKey) : null;
+        $request->merge($merge);
+
+        $quizKeyRule = Rule::unique('blends', 'quiz_key')->whereNull('deleted_at');
+        if ($ignoreId) {
+            $quizKeyRule = $quizKeyRule->ignore($ignoreId);
+        }
+
         $data = $request->validate([
             'slug' => ['nullable', 'string', 'max:100', $slugRule],
             'product_type' => ['sometimes', 'string', 'in:single,bundle'],
@@ -150,7 +201,7 @@ class BlendController extends Controller
             'color' => ['required', 'string', 'max:30'],
             'price' => ['required', 'integer', 'min:50', 'max:100000'],
             'pieces_count' => ['sometimes', 'integer', 'min:1', 'max:500'],
-            'mrp' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'mrp' => ['nullable', 'integer', 'min:0', 'max:100000', 'gte:price'],
             'intensity' => ['required', 'integer', 'min:1', 'max:13'],
             'roast' => ['required', 'string', 'max:80'],
             'tasting_notes' => ['required', 'string', 'max:255'],
@@ -176,7 +227,7 @@ class BlendController extends Controller
             'gallery_files.*' => ['nullable', 'image', 'max:4096'],
             'serve_labels' => ['required', 'array', 'min:1'],
             'serve_icons' => ['required', 'array', 'min:1'],
-            'quiz_key' => ['nullable', 'string', 'max:40'],
+            'quiz_key' => ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9_-]*$/', $quizKeyRule],
             'quiz_badge' => ['nullable', 'string', 'max:80'],
             'quiz_notes' => ['nullable', 'string', 'max:255'],
             'quiz_desc' => ['nullable', 'string', 'max:1000'],

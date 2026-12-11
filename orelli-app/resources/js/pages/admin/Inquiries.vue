@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
+import { toast } from 'vue-sonner';
 import { Download, Eye, RotateCcw, Search, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import PaginationBar from '@/components/admin/PaginationBar.vue';
@@ -89,6 +90,8 @@ const filterForm = reactive<InquiryFilters>({
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 function applyFilters(page = 1): void {
+    // Selection only makes sense for the rows currently shown.
+    selectedIds.value = [];
     visitAdminTable(inquiriesRoute.url(), { ...filterForm, page });
 }
 
@@ -128,6 +131,26 @@ const exportUrl = computed(() =>
 const selectedIds = ref<number[]>([]);
 const bulkStatusVal = ref('Resolved');
 
+// 'Waiting Stock' (notify-me) and 'Subscribed' (newsletter) are written by the storefront.
+const statusOptions = [
+    'New',
+    'In Progress',
+    'Resolved',
+    'Waiting Stock',
+    'Subscribed',
+];
+
+function statusOptionsFor(current: string): string[] {
+    return current && !statusOptions.includes(current)
+        ? [current, ...statusOptions]
+        : statusOptions;
+}
+
+function toastFirstError(errors: Record<string, string>): void {
+    const first = Object.values(errors)[0];
+    toast.error(first || 'Could not update the record. Please try again.');
+}
+
 const allOnPageSelected = computed(
     () =>
         props.inquiries.data.length > 0 &&
@@ -160,6 +183,7 @@ function applyBulkStatus(): void {
         },
         {
             preserveScroll: true,
+            onError: toastFirstError,
             onSuccess: () => {
                 selectedIds.value = [];
             },
@@ -171,7 +195,7 @@ function updateStatus(id: number, status: string): void {
     router.patch(
         updateInquiryStatusRoute.url(id),
         { status },
-        { preserveScroll: true },
+        { preserveScroll: true, onError: toastFirstError },
     );
 }
 
@@ -277,9 +301,13 @@ function openDetails(inq: InquiryRow): void {
                         @change="applyFilters(1)"
                     >
                         <option value="all">All Statuses</option>
-                        <option value="New">New</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Resolved">Resolved</option>
+                        <option
+                            v-for="opt in statusOptions"
+                            :key="opt"
+                            :value="opt"
+                        >
+                            {{ opt }}
+                        </option>
                     </select>
                     <Button size="sm" variant="ghost" @click="resetFilters">
                         <RotateCcw class="mr-1.5 size-3.5" /> Reset
@@ -297,9 +325,13 @@ function openDetails(inq: InquiryRow): void {
                         v-model="bulkStatusVal"
                         class="h-7 rounded border bg-background px-2 text-xs font-medium"
                     >
-                        <option value="New">New</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Resolved">Resolved</option>
+                        <option
+                            v-for="opt in statusOptions"
+                            :key="opt"
+                            :value="opt"
+                        >
+                            {{ opt }}
+                        </option>
                     </select>
                     <Button size="sm" class="h-7" @click="applyBulkStatus">
                         Apply
@@ -441,12 +473,12 @@ function openDetails(inq: InquiryRow): void {
                                             )
                                         "
                                     >
-                                        <option value="New">New</option>
-                                        <option value="In Progress">
-                                            In Progress
-                                        </option>
-                                        <option value="Resolved">
-                                            Resolved
+                                        <option
+                                            v-for="opt in statusOptionsFor(inq.status)"
+                                            :key="opt"
+                                            :value="opt"
+                                        >
+                                            {{ opt }}
                                         </option>
                                     </select>
                                 </td>

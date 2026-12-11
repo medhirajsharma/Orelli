@@ -130,7 +130,7 @@ function formatDate(iso: string): string {
                     {{ formatInr(stats.totalRevenue) }}
                 </p>
                 <p class="text-[11px] text-muted-foreground">
-                    {{ stats.totalOrders }} order(s)
+                    Paid &amp; COD only · {{ stats.totalOrders }} order(s) total
                 </p>
             </Card>
 

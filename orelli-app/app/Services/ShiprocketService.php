@@ -93,6 +93,21 @@ class ShiprocketService
 
         $isCod = strtoupper((string) $order->payment_method) === 'COD';
 
+        // Orders don't store a state; prefer an explicit attribute if one is ever added,
+        // then the admin-configured default, finally the city (Shiprocket requires a value).
+        $state = trim((string) ($order->getAttribute('state') ?? ''));
+        if ($state === '') {
+            $state = trim($s['shiprocket_default_state'] ?? '');
+        }
+        if ($state === '') {
+            $state = (string) $order->city;
+        }
+
+        $itemsSubtotal = (int) ($order->subtotal ?: array_sum(array_map(
+            fn (array $it): int => (int) $it['selling_price'] * (int) $it['units'],
+            $items
+        )));
+
         $response = Http::withToken($token)
             ->acceptJson()
             ->timeout(20)
@@ -105,14 +120,16 @@ class ShiprocketService
                 'billing_address' => $order->shipping_address,
                 'billing_city' => $order->city,
                 'billing_pincode' => $order->pincode,
-                'billing_state' => $order->city,
+                'billing_state' => $state,
                 'billing_country' => 'India',
                 'billing_email' => $order->customer_email ?: 'orders@orelli.co',
                 'billing_phone' => preg_replace('/\D+/', '', (string) $order->customer_phone),
                 'shipping_is_billing' => true,
                 'order_items' => $items,
                 'payment_method' => $isCod ? 'COD' : 'Prepaid',
-                'sub_total' => max(1, (int) $order->total_amount),
+                'sub_total' => max(1, $itemsSubtotal),
+                'total_discount' => max(0, (int) $order->discount_amount),
+                'shipping_charges' => max(0, (int) $order->shipping_fee),
                 'length' => $length,
                 'breadth' => $breadth,
                 'height' => $height,

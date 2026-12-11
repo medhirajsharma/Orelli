@@ -52,9 +52,9 @@ class SubscriptionController extends Controller
         $configuredFreqs = is_array($rawFreqs) ? $rawFreqs : json_decode((string) $rawFreqs, true);
         $dbFreqs = Subscription::query()->select('frequency')->distinct()->pluck('frequency')->toArray();
         $frequencies = array_values(array_unique(array_filter(array_merge(
-            is_array($configuredFreqs) ? $configuredFreqs : [],
-            $dbFreqs
-        ))));
+            self::frequencyLabels(is_array($configuredFreqs) ? $configuredFreqs : []),
+            array_map(fn ($f): string => trim((string) $f), $dbFreqs)
+        ), fn (string $f): bool => $f !== '')));
 
         $paginator = $query->paginate($perPage)->withQueryString();
         $paginator->getCollection()->transform(function (Subscription $sub): array {
@@ -106,6 +106,32 @@ class SubscriptionController extends Controller
         ]);
     }
 
+    /**
+     * Settings store frequencies either as plain strings ("Every 2 Weeks") or as
+     * {label, days} objects. Normalise both to a list of label strings.
+     *
+     * @param  array<int|string, mixed>  $configured
+     * @return list<string>
+     */
+    public static function frequencyLabels(array $configured): array
+    {
+        $labels = [];
+        foreach ($configured as $entry) {
+            if (is_array($entry)) {
+                $label = trim((string) ($entry['label'] ?? ''));
+            } elseif (is_scalar($entry)) {
+                $label = trim((string) $entry);
+            } else {
+                $label = '';
+            }
+            if ($label !== '') {
+                $labels[] = $label;
+            }
+        }
+
+        return $labels;
+    }
+
     public function update(Request $request, Subscription $subscription): RedirectResponse
     {
         $validated = $request->validate([
@@ -136,10 +162,7 @@ class SubscriptionController extends Controller
         $subtotal = $subscription->qty * $subscription->unit_price;
         $shipping = ($subtotal >= $freeMin || $subtotal === 0) ? 0 : $stdShip;
 
-        $orderNumber = 'ORL-S'.random_int(1000, 9999);
-        while (Order::query()->where('order_number', $orderNumber)->exists()) {
-            $orderNumber = 'ORL-S'.random_int(1000, 9999);
-        }
+        $orderNumber = self::generateRefillOrderNumber();
 
         $cycleNo = $subscription->total_dispatches + 1;
         Order::query()->create([
@@ -175,14 +198,31 @@ class SubscriptionController extends Controller
         $base = $subscription->next_dispatch_date->lt($today) ? $today : $subscription->next_dispatch_date->copy();
         $nextDate = $base->addDays(max(1, $subscription->interval_days));
 
+        // Keep the current status (a manual dispatch of a Paused plan should not silently re-activate it).
         $subscription->update([
-            'status' => 'Active',
             'last_dispatched_at' => $today->format('Y-m-d'),
             'next_dispatch_date' => $nextDate->format('Y-m-d'),
             'total_dispatches' => $cycleNo,
         ]);
 
         return back()->with('success', 'Created Refill Order #'.$orderNumber.' and scheduled next dispatch for '.$nextDate->format('d M Y').'.');
+    }
+
+    private static function generateRefillOrderNumber(): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $suffix = '';
+            for ($i = 0; $i < 8; $i++) {
+                $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+            $candidate = 'ORL-S'.$suffix;
+            if (! Order::query()->where('order_number', $candidate)->exists()) {
+                return $candidate;
+            }
+        }
+
+        return 'ORL-S'.strtoupper(bin2hex(random_bytes(6)));
     }
 
     public function skipCycle(Subscription $subscription): RedirectResponse

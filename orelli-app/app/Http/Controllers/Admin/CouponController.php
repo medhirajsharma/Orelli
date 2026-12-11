@@ -8,6 +8,8 @@ use App\Models\Coupon;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,7 +53,7 @@ class CouponController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validateCoupon($request);
-        $data['code'] = strtoupper(trim($data['code']));
+        $this->purgeTrashedDuplicate($data['code']);
         Coupon::query()->create($data);
 
         return back()->with('success', 'Coupon created!');
@@ -60,7 +62,7 @@ class CouponController extends Controller
     public function update(Request $request, Coupon $coupon): RedirectResponse
     {
         $data = $this->validateCoupon($request, $coupon->id);
-        $data['code'] = strtoupper(trim($data['code']));
+        $this->purgeTrashedDuplicate($data['code'], $coupon->id);
         $coupon->update($data);
 
         return back()->with('success', 'Coupon updated!');
@@ -74,13 +76,30 @@ class CouponController extends Controller
     }
 
     /**
+     * The DB unique index on coupons.code also covers soft-deleted rows, so remove a
+     * trashed coupon with the same code before reusing it (avoids a 500 on insert).
+     */
+    private function purgeTrashedDuplicate(string $code, ?int $ignoreId = null): void
+    {
+        Coupon::onlyTrashed()
+            ->where('code', $code)
+            ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
+            ->get()
+            ->each(fn (Coupon $c) => $c->forceDelete());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validateCoupon(Request $request, ?int $ignoreId = null): array
     {
-        $codeRule = $ignoreId
-            ? 'unique:coupons,code,'.$ignoreId
-            : 'unique:coupons,code';
+        // Normalise before validating so "save10" collides with an existing "SAVE10".
+        $request->merge(['code' => strtoupper(trim((string) $request->input('code', '')))]);
+
+        $codeRule = Rule::unique('coupons', 'code')->whereNull('deleted_at');
+        if ($ignoreId) {
+            $codeRule = $codeRule->ignore($ignoreId);
+        }
 
         $discountType = $request->input('discount_type', 'percent');
         $discountMax = $discountType === 'fixed' ? 50000 : 90;
@@ -98,6 +117,11 @@ class CouponController extends Controller
         ]);
 
         $validated['discount_type'] = $validated['discount_type'] ?? 'percent';
+
+        if (! empty($validated['expires_at'])) {
+            // A date-only expiry should remain valid for the whole day.
+            $validated['expires_at'] = Carbon::parse($validated['expires_at'])->endOfDay();
+        }
 
         return $validated;
     }

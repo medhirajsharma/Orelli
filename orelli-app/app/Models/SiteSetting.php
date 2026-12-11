@@ -44,7 +44,7 @@ class SiteSetting extends Model
             } elseif ($row->type === 'boolean') {
                 $map[$row->key] = filter_var($val, FILTER_VALIDATE_BOOLEAN);
             } elseif ($row->type === 'number') {
-                $map[$row->key] = is_numeric($val) ? (int) $val : 0;
+                $map[$row->key] = is_numeric($val) ? $val + 0 : 0;
             } else {
                 $map[$row->key] = $val ?? '';
             }

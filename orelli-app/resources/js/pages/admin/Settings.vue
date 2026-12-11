@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { toast } from 'vue-sonner';
 import { ExternalLink, Plus, Save, Trash2, Upload } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
+import FormErrors from '@/components/admin/FormErrors.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -24,6 +26,7 @@ type SiteSettingRow = {
     type: string;
     group: string;
     label: string;
+    description?: string | null;
     sort_order: number;
 };
 
@@ -167,6 +170,11 @@ const formState = reactive<Record<string, unknown>>(
 );
 
 const showAdvancedText = ref(false);
+
+const page = usePage();
+const pageErrors = computed(
+    () => (page.props.errors ?? {}) as Record<string, string>,
+);
 
 const activeSettings = computed(() => {
     const items = props.settings.filter((s) => s.group === activeGroup.value);
@@ -381,8 +389,19 @@ function removeItem(key: string, idx: number): void {
 
 function saveSettings(): void {
     saving.value = true;
+    // JSON list settings are sent as JSON strings: multipart (file upload) requests
+    // would otherwise drop empty lists and turn numbers into strings.
+    const jsonKeys = new Set(
+        props.settings.filter((s) => s.type === 'json').map((s) => s.key),
+    );
+    const settingsPayload: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(formState)) {
+        settingsPayload[key] = jsonKeys.has(key)
+            ? JSON.stringify(value ?? [])
+            : value;
+    }
     const payload: Record<string, unknown> = {
-        settings: formState,
+        settings: settingsPayload,
     };
     let hasFiles = false;
     for (const [settingKey, meta] of Object.entries(mediaUploadMap)) {
@@ -396,6 +415,10 @@ function saveSettings(): void {
     router.post(updateSettingsRoute.url(), payload as Record<string, never>, {
         forceFormData: hasFiles,
         preserveScroll: true,
+        onError: (errors) => {
+            const first = Object.values(errors)[0];
+            toast.error(first || 'Could not save settings. Please check the form.');
+        },
         onFinish: () => {
             saving.value = false;
             for (const key of Object.keys(mediaFiles)) {
@@ -1467,6 +1490,12 @@ function saveSettings(): void {
                                         (v) => (formState[row.key] = v)
                                     "
                                 />
+                                <p
+                                    v-if="row.description"
+                                    class="text-[11px] text-muted-foreground"
+                                >
+                                    {{ row.description }}
+                                </p>
                             </div>
                         </div>
                     </CardContent>
@@ -1525,6 +1554,8 @@ function saveSettings(): void {
                 </div>
             </div>
         </div>
+
+        <FormErrors :errors="pageErrors" />
 
         <div class="flex justify-end">
             <Button size="lg" :disabled="saving" @click="saveSettings">

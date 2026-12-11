@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toast } from 'vue-sonner';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import {
     CalendarClock,
@@ -11,6 +12,7 @@ import {
 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import PaginationBar from '@/components/admin/PaginationBar.vue';
+import FormErrors from '@/components/admin/FormErrors.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -100,9 +102,21 @@ type SubStats = {
 const props = defineProps<{
     subscriptions: PaginatedResponse<SubRow>;
     stats: SubStats;
-    frequencies: string[];
+    /** Server normalises to labels; tolerate legacy {label, days} objects too. */
+    frequencies: Array<string | { label?: string; days?: number }>;
     filters: SubFilters;
 }>();
+
+const frequencyLabels = computed<string[]>(() =>
+    [
+        ...new Set(
+            (props.frequencies ?? [])
+                .map((f) => (typeof f === 'string' ? f : (f?.label ?? '')))
+                .map((f) => f.trim())
+                .filter((f) => f !== ''),
+        ),
+    ],
+);
 
 defineOptions({
     layout: {
@@ -127,6 +141,8 @@ const filterForm = reactive<SubFilters>({
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 function applyFilters(page = 1): void {
+    // Selection only makes sense for the rows currently shown.
+    selectedIds.value = [];
     visitAdminTable(subscriptionsRoute.url(), { ...filterForm, page });
 }
 
@@ -244,6 +260,7 @@ const editForm = useForm({
 });
 
 function openEdit(sub: SubRow): void {
+    editForm.clearErrors();
     editingSub.value = sub;
     editForm.status = sub.status;
     editForm.frequency = sub.frequency;
@@ -261,6 +278,7 @@ function saveEdit(): void {
     }
     editForm.patch(updateSubRoute.url(editingSub.value.id), {
         preserveScroll: true,
+        onError: toastFirstError,
         onSuccess: () => {
             editOpen.value = false;
         },
@@ -297,6 +315,10 @@ function dueBadgeClass(sub: SubRow): string {
         return 'bg-amber-500 text-black';
     }
     return 'bg-emerald-600/15 text-emerald-700';
+}
+function toastFirstError(errors: Record<string, string>): void {
+    const first = Object.values(errors)[0];
+    toast.error(first || 'Please fix the highlighted errors and try again.');
 }
 </script>
 
@@ -481,7 +503,7 @@ function dueBadgeClass(sub: SubRow): string {
                         @change="applyFilters(1)"
                     >
                         <option value="all">All Frequencies</option>
-                        <option v-for="f in frequencies" :key="f" :value="f">
+                        <option v-for="f in frequencyLabels" :key="f" :value="f">
                             {{ f }}
                         </option>
                     </select>
@@ -807,7 +829,7 @@ function dueBadgeClass(sub: SubRow): string {
                                 class="h-9 w-full rounded-md border bg-background px-3 text-xs font-medium"
                             >
                                 <option
-                                    v-for="f in frequencies"
+                                    v-for="f in frequencyLabels"
                                     :key="f"
                                     :value="f"
                                 >
@@ -848,6 +870,7 @@ function dueBadgeClass(sub: SubRow): string {
                     </div>
                 </div>
 
+                <FormErrors :errors="editForm.errors" class="mb-2" />
                 <DialogFooter>
                     <Button variant="outline" @click="editOpen = false">
                         Cancel
