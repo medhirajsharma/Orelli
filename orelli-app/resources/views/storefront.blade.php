@@ -655,6 +655,7 @@ body {
 
     <div class="flex sm:grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4 overflow-x-auto sm:overflow-visible no-scrollbar pb-2 snap-x snap-mandatory">
       @foreach($blends as $bIdx => $b)
+      @continue($b->product_type === 'bundle')
       @php
         $lightBg = $isLightHex($b->color);
       @endphp
@@ -2576,9 +2577,10 @@ body {
     </div>
 
     <div>
-      <p class="font-bold text-xs uppercase tracking-wider text-accent mb-3">Our {{ $blends->count() }} Blends</p>
+      <p class="font-bold text-xs uppercase tracking-wider text-accent mb-3">Our {{ $blends->where('product_type', '!=', 'bundle')->count() }} Blends</p>
       <ul class="space-y-2 text-xs opacity-80">
         @foreach($blends as $bIdx => $b)
+        @continue($b->product_type === 'bundle')
         <li><button type="button" onclick="window.selectBlendAndGo({{ $bIdx }})" class="hover:underline">{{ $b->name }} ({{ $b->intensity }}/13)</button></li>
         @endforeach
       </ul>

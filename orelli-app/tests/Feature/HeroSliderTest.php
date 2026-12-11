@@ -27,6 +27,8 @@ class HeroSliderTest extends TestCase
 
     public function test_classic_hero_is_shown_when_there_are_no_slides(): void
     {
+        $this->setSlides([]);
+
         $this->get('/')
             ->assertOk()
             ->assertDontSee('id="heroSlider"', false)

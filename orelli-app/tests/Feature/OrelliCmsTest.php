@@ -54,6 +54,8 @@ class OrelliCmsTest extends TestCase
         $this->actingAs($user)
             ->post(route('admin.settings.update'), [
                 'settings' => [
+                    // Classic hero (no slider) shows hero_title_line.
+                    'hero_slides_json' => '[]',
                     'hero_title_line' => 'Mumbai Artisanal Espresso,',
                     'free_shipping_threshold' => '799',
                     'subscription_discount_percent' => '15',
