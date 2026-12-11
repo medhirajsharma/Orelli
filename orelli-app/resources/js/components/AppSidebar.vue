@@ -56,7 +56,7 @@ const mainNavItems: NavItem[] = [
         icon: Coffee,
     },
     {
-        title: 'Bundles Customizer',
+        title: 'Custom Pack Builder',
         href: settings({ query: { tab: 'bundles' } }),
         icon: PackagePlus,
     },

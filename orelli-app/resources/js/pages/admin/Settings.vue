@@ -84,7 +84,7 @@ const groups = [
     { id: 'announcement', label: 'Announcement' },
     { id: 'hero', label: 'Hero & Pillars' },
     { id: 'sections', label: 'Catalog & Section Copy' },
-    { id: 'bundles', label: 'Packs & Custom Builder' },
+    { id: 'bundles', label: 'Custom Pack Builder' },
     { id: 'subscriptions', label: 'Subscribe Discounts & Plans' },
     { id: 'cart_policies', label: 'Cart, Razorpay & Policies' },
     { id: 'origins', label: 'Origins & Roastery' },
@@ -176,9 +176,10 @@ const activeSettings = computed(() => {
     ) {
         return items.filter(
             (s) =>
-                s.type === 'boolean' ||
-                s.type === 'number' ||
-                s.type === 'json',
+                s.key !== 'pack_options_json' &&
+                (s.type === 'boolean' ||
+                    s.type === 'number' ||
+                    s.type === 'json'),
         );
     }
     if (activeGroup.value === 'cart_policies' && formState.razorpay_enabled) {
@@ -963,34 +964,19 @@ function saveSettings(): void {
                                     </div>
                                     <div class="md:col-span-3">
                                         <p class="text-[11px] font-semibold">
-                                            Effective Total Off:
+                                            Box Tier Discount:
                                         </p>
                                         <p
                                             class="text-xs text-muted-foreground"
                                         >
-                                            {{
-                                                Math.round((item.d || 0) * 100)
-                                            }}% box +
-                                            {{
-                                                Number(
-                                                    formState.subscription_builder_discount_percent,
-                                                ) || 0
-                                            }}% sub =
                                             <strong class="text-emerald-700"
                                                 >{{
                                                     Math.round(
-                                                        (1 -
-                                                            (1 -
-                                                                (item.d || 0)) *
-                                                                (1 -
-                                                                    (Number(
-                                                                        formState.subscription_builder_discount_percent,
-                                                                    ) || 0) /
-                                                                        100)) *
-                                                            100,
+                                                        (item.d || 0) * 100,
                                                     )
                                                 }}% off</strong
                                             >
+                                            on {{ item.n }}-capsule box
                                         </p>
                                     </div>
                                     <div class="flex justify-end md:col-span-1">
