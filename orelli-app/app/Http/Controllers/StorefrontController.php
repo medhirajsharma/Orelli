@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -440,6 +441,12 @@ class StorefrontController extends Controller
                     ]);
 
                 if (! $rzpResponse->successful()) {
+                    Log::warning('Razorpay order creation failed', [
+                        'order_number' => $orderNumber,
+                        'status' => $rzpResponse->status(),
+                        'error' => $rzpResponse->json('error.description') ?? mb_substr($rzpResponse->body(), 0, 300),
+                    ]);
+
                     return response()->json([
                         'ok' => false,
                         'message' => 'Could not initialize Razorpay checkout. Please verify your Razorpay Key ID & Secret.',
@@ -453,7 +460,10 @@ class StorefrontController extends Controller
                         'message' => 'Invalid Razorpay order response.',
                     ], 502);
                 }
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                // e.g. "cURL error 60: SSL certificate problem" when PHP has no CA bundle (curl.cainfo)
+                Log::warning('Razorpay unreachable', ['order_number' => $orderNumber, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+
                 return response()->json([
                     'ok' => false,
                     'message' => 'Unable to reach Razorpay servers right now. Please try again shortly.',

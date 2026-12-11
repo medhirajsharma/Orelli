@@ -2583,6 +2583,8 @@ body {
       if (r.status === 419) {
         data.message = 'Session expired, please refresh the page.';
         if (typeof showToast === 'function') showToast(data.message);
+      } else if (r.status === 429) {
+        data.message = 'Too many attempts. Please wait a minute and try again.';
       } else if (r.status === 422 && !data.message && data.errors) {
         var firstKey = Object.keys(data.errors)[0];
         if (firstKey && Array.isArray(data.errors[firstKey])) data.message = data.errors[firstKey][0];
