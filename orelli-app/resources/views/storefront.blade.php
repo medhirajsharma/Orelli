@@ -19,15 +19,25 @@
     'Every 4 weeks (Most Popular)',
     'Every 8 weeks',
   ]);
+  // Admin may store frequencies as objects ({label, days}) — normalise to plain label strings.
+  $toStrList = fn ($list, array $keys = ['label', 'text', 'value']): array => array_values(array_filter(array_map(function ($f) use ($keys) {
+    if (is_array($f)) {
+      foreach ($keys as $key) {
+        if (isset($f[$key]) && is_scalar($f[$key])) return trim((string) $f[$key]);
+      }
+      return '';
+    }
+    return is_scalar($f) ? trim((string) $f) : '';
+  }, (array) $list), fn ($v) => $v !== ''));
+  $subFreqs = $toStrList($subFreqs);
+  if (empty($subFreqs)) {
+    $subFreqs = ['Every 2 weeks', 'Every 4 weeks (Most Popular)', 'Every 8 weeks'];
+  }
+  $sStrArr = fn (string $k): array => $toStrList($sArr($k), ['text', 'body', 'content', 'label', 'value']);
   $supportEmail = $s('support_email', 'info@ecomirai.co');
   $welcomeCoupon = $s('announcement_code', 'WELCOME10');
   $quizDuoEnabled = $sBool('quiz_duo_enabled', true);
   $quizDuoDiscount = $sNum('quiz_duo_discount_percent', 10);
-  $packOptions = $sArr('pack_options_json', [
-    ['n' => 10, 'm' => 1.0, 'disc' => 'Standard'],
-    ['n' => 30, 'm' => 2.7, 'disc' => 'Save 10%'],
-    ['n' => 55, 'm' => 4.5, 'disc' => 'Save 18%'],
-  ]);
   $builderSizes = $sArr('builder_sizes_json', [
     ['n' => 20, 'd' => 0.05, 'label' => 'Save 5%'],
     ['n' => 30, 'd' => 0.10, 'label' => 'Save 10% (Popular)'],
@@ -762,7 +772,7 @@ body {
           {{ $s('story_heading', 'Why Orelli?') }} <span class="text-brand font-serif italic block sm:inline">{{ $s('story_heading_accent', 'Beyond the Horizon') }}</span>
         </h2>
         <div class="mt-5 space-y-4 text-mute text-sm sm:text-base leading-relaxed">
-          @foreach($sArr('story_paragraphs_json') as $para)
+          @foreach($sStrArr('story_paragraphs_json') as $para)
             <p>{{ $para }}</p>
           @endforeach
         </div>
@@ -796,7 +806,7 @@ body {
           {{ $s('coffee_story_heading') }}
         </h2>
         <div class="space-y-4 text-mute text-sm sm:text-base leading-relaxed">
-          @foreach($sArr('coffee_story_paragraphs_json') as $cp)
+          @foreach($sStrArr('coffee_story_paragraphs_json') as $cp)
             <p>{{ $cp }}</p>
           @endforeach
         </div>
@@ -1162,7 +1172,7 @@ body {
         <div id="bStepFreqWrap" class="hidden mt-3 p-3 rounded-2xl bg-surface border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <label class="text-xs font-bold text-ink flex items-center gap-2">
             <span>⚡ Delivery cadence:</span>
-            <select id="bStepFreq" class="rounded-lg border border-line bg-bg text-ink px-3 py-1.5 text-xs font-bold" onchange="if($('bFreq')) $('bFreq').value=this.value;">
+            <select id="bStepFreq" class="rounded-lg border border-line bg-bg text-ink px-3 py-1.5 text-xs font-bold" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
               @foreach($subFreqs as $freqIdx => $freqLabel)
               <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
               @endforeach
@@ -1213,7 +1223,7 @@ body {
           <div id="bFreqWrap" class="hidden mt-2.5 p-2.5 rounded-xl bg-bg border border-line">
             <label class="flex items-center justify-between text-xs font-medium text-mute">
               <span>Auto-deliver:</span>
-              <select id="bFreq" class="rounded-lg border border-line bg-surface text-ink px-2 py-1 text-xs font-bold" onchange="if($('bStepFreq')) $('bStepFreq').value=this.value;">
+              <select id="bFreq" class="rounded-lg border border-line bg-surface text-ink px-2 py-1 text-xs font-bold" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
                 @foreach($subFreqs as $freqIdx => $freqLabel)
                 <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
                 @endforeach
@@ -1254,7 +1264,7 @@ body {
         <button type="button" data-act="toggle-sub" id="bMobSubToggle" class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-mute hover:border-brand transition">
           + {{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subBuilderPct }}%
         </button>
-        <select id="bMobFreq" class="hidden rounded-lg border border-brand/40 bg-bg text-ink px-1.5 py-0.5 text-[10px] font-bold max-w-[130px]" onchange="if($('bFreq')) $('bFreq').value=this.value; if($('bStepFreq')) $('bStepFreq').value=this.value;">
+        <select id="bMobFreq" class="hidden rounded-lg border border-brand/40 bg-bg text-ink px-1.5 py-0.5 text-[10px] font-bold max-w-[130px]" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
           @foreach($subFreqs as $freqIdx => $freqLabel)
           <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
           @endforeach
@@ -2037,10 +2047,10 @@ body {
 
       <form onsubmit="window.handleVerifyOtp(event)" class="space-y-4">
         <div class="flex justify-center gap-3 my-4">
-          <input type="text" maxlength="1" id="otp1" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand" autofocus>
-          <input type="text" maxlength="1" id="otp2" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand">
-          <input type="text" maxlength="1" id="otp3" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand">
-          <input type="text" maxlength="1" id="otp4" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="4" id="otp1" aria-label="OTP digit 1" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand" autofocus>
+          <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" id="otp2" aria-label="OTP digit 2" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" id="otp3" aria-label="OTP digit 3" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" id="otp4" aria-label="OTP digit 4" class="otp-box w-12 h-14 text-center font-display font-extrabold text-2xl rounded-2xl border-2 border-line bg-bg focus:outline-none focus:border-brand">
         </div>
 
         <div class="flex items-center justify-between text-xs">
@@ -2274,6 +2284,7 @@ body {
         </p>
       </div>
 
+      <p id="checkoutErrorMsg" class="hidden text-xs font-bold text-brandred" role="alert"></p>
       <button id="checkoutSubmitBtn" type="submit" class="w-full bg-brand text-brandink font-bold py-3.5 rounded-full text-sm shadow hover:opacity-95 transition">
         {{ $razorpayEnabled ? '🔒 Pay Securely with Razorpay' : 'Place Prepaid Order & Pay' }}
       </button>
@@ -2544,18 +2555,73 @@ body {
     endpoints: @json($endpointsMap)
   };
 
+  // Keep the CSRF token in sync after the server regenerates the session (login / logout).
+  function updateCsrfToken(token) {
+    if (!token || typeof token !== 'string') return;
+    ORELLI_CONFIG.csrf = token;
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) meta.setAttribute('content', token);
+  }
+
+  function parseJsonResponse(r) {
+    return r.text().then(function(text) {
+      var data = null;
+      try { data = text ? JSON.parse(text) : {}; } catch (e) { data = null; }
+      if (!data || typeof data !== 'object') {
+        data = { message: r.status === 419 ? 'Session expired, please refresh the page.' : 'Something went wrong (error ' + r.status + '). Please try again.' };
+      }
+      if (r.status === 419) {
+        data.message = 'Session expired, please refresh the page.';
+        if (typeof showToast === 'function') showToast(data.message);
+      } else if (r.status === 422 && !data.message && data.errors) {
+        var firstKey = Object.keys(data.errors)[0];
+        if (firstKey && Array.isArray(data.errors[firstKey])) data.message = data.errors[firstKey][0];
+      }
+      if (data.csrf_token) updateCsrfToken(data.csrf_token);
+      return { ok: r.ok, status: r.status, data: data };
+    });
+  }
+
   function postJson(url, payload) {
     return fetch(url, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
         'X-CSRF-TOKEN': ORELLI_CONFIG.csrf
       },
       body: JSON.stringify(payload || {})
-    }).then(function(r) {
-      return r.json().then(function(data) { return { ok: r.ok, status: r.status, data: data }; });
-    });
+    }).then(parseJsonResponse);
+  }
+
+  // Shared escaping helper (used by every innerHTML template below).
+  function escHtml(v) {
+    return String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Strip parenthetical notes such as "(Most Popular)" so cart variant strings never contain nested parentheses.
+  function freqShort(freq) {
+    return String(freq || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || String(freq || '');
+  }
+
+  function blendPieces(b) {
+    return Math.max(1, Number(b && b.pieces) || 10);
+  }
+
+  function findBlendById(id) {
+    return BLENDS.find(function(b) { return b.id === id; }) || null;
+  }
+
+  function findBlendByName(name) {
+    var n = String(name || '').trim().toLowerCase();
+    return BLENDS.find(function(b) { return String(b.n || '').trim().toLowerCase() === n; }) || null;
   }
 
   // Serving Suggestions Master Definitions with Uploaded PNG Icons
@@ -2611,11 +2677,29 @@ body {
     }
   ];
 
-  // Pack multipliers (Admin Managed)
-  var PACKS = @json($packOptions);
-
   // Custom Builder sizes (Admin Managed)
-  var BUILDER_SIZES = @json($builderSizes);
+  var BUILDER_SIZES = @json(array_values($builderSizes))
+    .filter(function(sz) { return sz && Number(sz.n) > 0; })
+    .map(function(sz) { return Object.assign({}, sz, { n: Number(sz.n), d: Number(sz.d) || 0, label: sz.label || '' }); });
+
+  // Blends that can be picked inside the Custom Pack Builder.
+  function isBuilderEligible(b) {
+    return !!(b && b.s && b.allowBuilder !== false && b.productType !== 'bundle');
+  }
+
+  function initialBuilderQty() {
+    var eligibleSeen = 0;
+    var target = BUILDER_SIZES.length > 1 ? BUILDER_SIZES[1].n : (BUILDER_SIZES[0] ? BUILDER_SIZES[0].n : 0);
+    var used = 0;
+    return BLENDS.map(function(b) {
+      if (!isBuilderEligible(b)) return 0;
+      var want = eligibleSeen === 0 ? 10 : (eligibleSeen < 5 ? 5 : 0);
+      eligibleSeen++;
+      var give = Math.max(0, Math.min(want, target - used));
+      used += give;
+      return give;
+    });
+  }
 
   // Application State
   var state = {
@@ -2628,8 +2712,8 @@ body {
       galleryIdx: 0
     },
     builder: {
-      k: 1,
-      q: BLENDS.map(function(_, i) { return i === 0 ? 10 : (i < 5 ? 5 : 0); }),
+      k: BUILDER_SIZES.length > 1 ? 1 : 0,
+      q: initialBuilderQty(),
       buy: 'once',
       freq: ORELLI_CONFIG.defaultFreq
     },
@@ -2729,12 +2813,36 @@ body {
       });
       saveAuth();
     } else {
+      var hadSavedUser = false;
       try {
         var savedUser = localStorage.getItem('orelli_user');
-        if (savedUser) state.user = JSON.parse(savedUser);
+        if (savedUser) {
+          state.user = JSON.parse(savedUser);
+          hadSavedUser = !!state.user;
+        }
       } catch(e) {}
       renderAuthUI();
+      if (hadSavedUser) {
+        // A locally cached user is only trusted if the server session agrees.
+        fetch(ORELLI_CONFIG.endpoints.authMe, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (data && data.authenticated && data.customer) {
+              state.user = Object.assign({}, data.customer, { orders: data.orders || [] });
+              saveAuth();
+            } else if (data && data.authenticated === false) {
+              clearLocalUser();
+            }
+          }).catch(function() {});
+      }
     }
+  }
+
+  function clearLocalUser() {
+    state.user = null;
+    saveAuth();
+    if (typeof renderAccountView === 'function') renderAccountView();
+    if (typeof renderCart === 'function') renderCart();
   }
 
   function saveAuth() {
@@ -2767,15 +2875,6 @@ body {
     }
   }
 
-  function escHtml(v) {
-    return String(v === null || v === undefined ? '' : v)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
   window.handleAuthClick = function() {
     if (state.user) {
       location.hash = 'account';
@@ -2794,6 +2893,8 @@ body {
           state.user = Object.assign({}, data.customer, { orders: data.orders || [] });
           saveAuth();
           renderAccountView();
+        } else if (data && data.authenticated === false) {
+          clearLocalUser();
         }
       }).catch(function() {});
   }
@@ -2815,6 +2916,10 @@ body {
         }
         showToast(res.data.demo_otp ? ('OTP sent to ' + currentPendingPhone + ' (OTP: ' + res.data.demo_otp + ')') : ('OTP sent to ' + currentPendingPhone));
         return true;
+      })
+      .catch(function() {
+        showToast('Could not send OTP. Please check your connection and retry.');
+        return false;
       });
   }
 
@@ -2881,13 +2986,42 @@ body {
     });
   };
 
-  ['otp1', 'otp2', 'otp3', 'otp4'].forEach(function(id, idx, arr) {
+  var OTP_BOX_IDS = ['otp1', 'otp2', 'otp3', 'otp4'];
+
+  // Spread a run of digits across the OTP boxes starting at `startIdx`.
+  function distributeOtpDigits(digits, startIdx) {
+    var clean = String(digits || '').replace(/[^0-9]/g, '');
+    if (!clean) return;
+    var pos = startIdx;
+    for (var i = 0; i < clean.length && pos < OTP_BOX_IDS.length; i++, pos++) {
+      $(OTP_BOX_IDS[pos]).value = clean.charAt(i);
+    }
+    var focusIdx = Math.min(pos, OTP_BOX_IDS.length - 1);
+    $(OTP_BOX_IDS[focusIdx]).focus();
+  }
+
+  OTP_BOX_IDS.forEach(function(id, idx, arr) {
     var el = $(id);
     if (!el) return;
     el.addEventListener('input', function() {
-      if (el.value.length === 1 && idx < arr.length - 1) {
+      var digits = el.value.replace(/[^0-9]/g, '');
+      if (digits.length > 1) {
+        // Autofill (autocomplete="one-time-code") or fast typing dropped several digits into one box.
+        el.value = '';
+        distributeOtpDigits(digits, idx);
+        return;
+      }
+      el.value = digits;
+      if (digits.length === 1 && idx < arr.length - 1) {
         $(arr[idx + 1]).focus();
       }
+    });
+    el.addEventListener('paste', function(e) {
+      var text = (e.clipboardData || window.clipboardData) ? (e.clipboardData || window.clipboardData).getData('text') : '';
+      var digits = String(text || '').replace(/[^0-9]/g, '');
+      if (!digits) return;
+      e.preventDefault();
+      distributeOtpDigits(digits, digits.length >= arr.length ? 0 : idx);
     });
     el.addEventListener('keydown', function(e) {
       if (e.key === 'Backspace' && !el.value && idx > 0) {
@@ -3093,7 +3227,7 @@ body {
         ? 'bg-emerald-600 text-white'
         : (ord.status === 'Cancelled' ? 'bg-brandred/15 text-brandred' : 'bg-brand/10 text-brand');
 
-      return '<tr class="hover:bg-bg/70 transition cursor-pointer" onclick="window.openAccountOrderDetail(\'' + escHtml(ord.id) + '\')">' +
+      return '<tr class="hover:bg-bg/70 transition cursor-pointer" data-action="open-order" data-id="' + escHtml(ord.id) + '">' +
         '<td class="px-4 py-3.5 align-middle">' +
           '<p class="font-mono font-extrabold text-sm text-brand">#' + escHtml(ord.id) + '</p>' +
           '<p class="text-[11px] text-mute whitespace-nowrap">' + escHtml(ord.date) + '</p>' +
@@ -3115,10 +3249,10 @@ body {
         '<td class="px-4 py-3.5 align-middle text-right font-bold text-sm text-ink whitespace-nowrap">' +
           escHtml(ord.total || inr(ord.total_amount || 0)) +
         '</td>' +
-        '<td class="px-4 py-3.5 align-middle text-right whitespace-nowrap" onclick="event.stopPropagation()">' +
+        '<td class="px-4 py-3.5 align-middle text-right whitespace-nowrap">' +
           '<div class="inline-flex items-center gap-1.5">' +
-            '<a href="' + invoiceHref + '" target="_blank" class="border border-line bg-bg hover:border-brand text-ink px-2.5 py-1.5 rounded-full text-[11px] font-bold transition" title="Tax Invoice">📄 Invoice</a>' +
-            '<button type="button" onclick="window.openAccountOrderDetail(\'' + escHtml(ord.id) + '\')" class="bg-brand text-brandink px-3 py-1.5 rounded-full text-[11px] font-bold shadow-2xs hover:opacity-95 transition">View Details →</button>' +
+            '<a href="' + escHtml(invoiceHref) + '" target="_blank" rel="noopener" data-stop-row="1" class="border border-line bg-bg hover:border-brand text-ink px-2.5 py-1.5 rounded-full text-[11px] font-bold transition" title="Tax Invoice">📄 Invoice</a>' +
+            '<button type="button" data-action="open-order" data-id="' + escHtml(ord.id) + '" class="bg-brand text-brandink px-3 py-1.5 rounded-full text-[11px] font-bold shadow-2xs hover:opacity-95 transition">View Details →</button>' +
           '</div>' +
         '</td>' +
       '</tr>';
@@ -3128,8 +3262,8 @@ body {
       ? '<div class="flex items-center justify-between px-4 py-3 border-t border-line text-xs text-mute">' +
           '<span>Page <strong>' + curPage + '</strong> of <strong>' + totalPages + '</strong> (' + filtered.length + ' orders)</span>' +
           '<div class="flex gap-1.5">' +
-            '<button type="button" ' + (curPage <= 1 ? 'disabled ' : '') + 'onclick="window.accOrderPage=' + (curPage - 1) + '; window.renderAccountView();" class="px-3 py-1 rounded-full border border-line bg-bg font-bold disabled:opacity-40">← Prev</button>' +
-            '<button type="button" ' + (curPage >= totalPages ? 'disabled ' : '') + 'onclick="window.accOrderPage=' + (curPage + 1) + '; window.renderAccountView();" class="px-3 py-1 rounded-full border border-line bg-bg font-bold disabled:opacity-40">Next →</button>' +
+            '<button type="button" ' + (curPage <= 1 ? 'disabled ' : '') + 'data-action="order-page" data-page="' + (curPage - 1) + '" class="px-3 py-1 rounded-full border border-line bg-bg font-bold disabled:opacity-40">← Prev</button>' +
+            '<button type="button" ' + (curPage >= totalPages ? 'disabled ' : '') + 'data-action="order-page" data-page="' + (curPage + 1) + '" class="px-3 py-1 rounded-full border border-line bg-bg font-bold disabled:opacity-40">Next →</button>' +
           '</div>' +
         '</div>'
       : '';
@@ -3185,7 +3319,7 @@ body {
 
     return '<div class="space-y-4">' +
       '<div class="flex items-center justify-between">' +
-        '<button type="button" onclick="window.closeAccountOrderDetail()" class="inline-flex items-center gap-1.5 border border-line bg-surface hover:border-brand px-4 py-2 rounded-full text-xs font-bold text-ink transition">← Back to All Orders</button>' +
+        '<button type="button" data-action="close-order" class="inline-flex items-center gap-1.5 border border-line bg-surface hover:border-brand px-4 py-2 rounded-full text-xs font-bold text-ink transition">← Back to All Orders</button>' +
         '<span class="text-xs font-mono font-bold text-mute">Order #' + escHtml(ord.id) + '</span>' +
       '</div>' +
       '<article class="rounded-3xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">' +
@@ -3229,12 +3363,12 @@ body {
 
         '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">' +
           '<div class="flex flex-wrap gap-2">' +
-            '<a href="' + invoiceHref + '" target="_blank" class="inline-flex items-center gap-1.5 border border-line bg-bg hover:border-brand text-ink px-4 py-2 rounded-full text-xs font-bold transition">📄 View / Print Invoice</a>' +
-            '<button type="button" onclick="window.reorderFromAccount(\'' + escHtml(ord.id) + '\')" class="inline-flex items-center gap-1.5 bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold shadow-xs hover:opacity-95 transition">🔄 Buy Again</button>' +
-            (ordHasSub ? '<button type="button" onclick="window.switchAccountTab(\'subs\')" class="inline-flex items-center gap-1.5 border border-brand/40 bg-brand/5 text-brand px-3.5 py-2 rounded-full text-xs font-bold hover:bg-brand/10 transition">📅 Auto-Refill Schedule →</button>' : '') +
-            '<a href="' + helpWaUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 border border-line bg-surface hover:border-brand text-ink px-3.5 py-2 rounded-full text-xs font-bold transition">💬 Order Help</a>' +
+            '<a href="' + escHtml(invoiceHref) + '" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 border border-line bg-bg hover:border-brand text-ink px-4 py-2 rounded-full text-xs font-bold transition">📄 View / Print Invoice</a>' +
+            '<button type="button" data-action="reorder" data-id="' + escHtml(ord.id) + '" class="inline-flex items-center gap-1.5 bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold shadow-xs hover:opacity-95 transition">🔄 Buy Again</button>' +
+            (ordHasSub ? '<button type="button" data-action="acc-tab" data-tab="subs" class="inline-flex items-center gap-1.5 border border-brand/40 bg-brand/5 text-brand px-3.5 py-2 rounded-full text-xs font-bold hover:bg-brand/10 transition">📅 Auto-Refill Schedule →</button>' : '') +
+            '<a href="' + escHtml(helpWaUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 border border-line bg-surface hover:border-brand text-ink px-3.5 py-2 rounded-full text-xs font-bold transition">💬 Order Help</a>' +
           '</div>' +
-          (canCancel ? '<button type="button" onclick="window.cancelCustomerOrder(\'' + escHtml(ord.id) + '\')" class="text-xs font-bold text-brandred hover:underline px-3 py-1.5">✕ Cancel Order</button>' : '') +
+          (canCancel ? '<button type="button" data-action="cancel-order" data-id="' + escHtml(ord.id) + '" class="text-xs font-bold text-brandred hover:underline px-3 py-1.5">✕ Cancel Order</button>' : '') +
         '</div>' +
       '</article>' +
     '</div>';
@@ -3297,15 +3431,15 @@ body {
           '</div>' +
           '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
             (st !== 'Cancelled'
-              ? '<select onchange="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { frequency: this.value })" class="rounded-xl border border-line bg-bg px-3 py-1.5 text-xs font-bold text-ink" aria-label="Change cadence">' + freqOptions + '</select>'
+              ? '<select data-change-action="sub-freq" data-id="' + escHtml(sub.id) + '" class="rounded-xl border border-line bg-bg px-3 py-1.5 text-xs font-bold text-ink" aria-label="Change cadence">' + freqOptions + '</select>'
               : '') +
             (st === 'Active'
-              ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { action: \'skip\' })" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold transition">⏭ Skip Next</button>' +
-                '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Paused\' })" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold transition">⏸ Pause</button>'
+              ? '<button type="button" data-action="sub-skip" data-id="' + escHtml(sub.id) + '" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold transition">⏭ Skip Next</button>' +
+                '<button type="button" data-action="sub-pause" data-id="' + escHtml(sub.id) + '" class="border border-line bg-bg hover:border-brand px-3 py-1.5 rounded-full text-xs font-bold transition">⏸ Pause</button>'
               : (st === 'Paused'
-                ? '<button type="button" onclick="window.updateCustomerSub(\'' + escHtml(sub.id) + '\', { status: \'Active\' })" class="bg-brand text-brandink px-4 py-1.5 rounded-full text-xs font-bold shadow-xs">▶ Resume Plan</button>'
+                ? '<button type="button" data-action="sub-resume" data-id="' + escHtml(sub.id) + '" class="bg-brand text-brandink px-4 py-1.5 rounded-full text-xs font-bold shadow-xs">▶ Resume Plan</button>'
                 : '')) +
-            (st !== 'Cancelled' ? '<button type="button" onclick="window.cancelCustomerSubscription(\'' + escHtml(sub.id) + '\', \'' + escHtml(sub.title) + '\')" class="text-xs font-bold text-brandred hover:underline px-2.5 py-1.5">✕ Cancel Plan</button>' : '') +
+            (st !== 'Cancelled' ? '<button type="button" data-action="sub-cancel" data-id="' + escHtml(sub.id) + '" data-title="' + escHtml(sub.title) + '" class="text-xs font-bold text-brandred hover:underline px-2.5 py-1.5">✕ Cancel Plan</button>' : '') +
           '</div>' +
         '</div>' +
         upcomingHtml +
@@ -3337,10 +3471,10 @@ body {
         '</div>' +
         '<div class="flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">' +
           '<div class="flex gap-3">' +
-            '<button type="button" onclick="window.openAddressForm(\'' + escHtml(addr.id) + '\')" class="font-bold text-brand hover:underline">Edit</button>' +
-            (!addr.is_default ? '<button type="button" onclick="window.setDefaultAddress(\'' + escHtml(addr.id) + '\')" class="font-bold text-ink hover:underline">Set Default</button>' : '') +
+            '<button type="button" data-action="addr-edit" data-id="' + escHtml(addr.id) + '" class="font-bold text-brand hover:underline">Edit</button>' +
+            (!addr.is_default ? '<button type="button" data-action="addr-default" data-id="' + escHtml(addr.id) + '" class="font-bold text-ink hover:underline">Set Default</button>' : '') +
           '</div>' +
-          '<button type="button" onclick="window.deleteSavedAddress(\'' + escHtml(addr.id) + '\')" class="font-bold text-brandred hover:underline">Delete</button>' +
+          '<button type="button" data-action="addr-delete" data-id="' + escHtml(addr.id) + '" class="font-bold text-brandred hover:underline">Delete</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -3392,8 +3526,10 @@ body {
         renderAccountView();
         showToast('✓ Delivery address saved!');
       } else {
-        showToast('Could not save address. Please check fields.');
+        showToast((res.data && res.data.message) || 'Could not save address. Please check fields.');
       }
+    }).catch(function() {
+      showToast('Could not save address. Please check your connection and retry.');
     });
   };
 
@@ -3409,8 +3545,11 @@ body {
           saveAuth();
           renderAccountView();
           showToast('✓ Default address updated!');
+        } else {
+          showToast((res.data && res.data.message) || 'Could not update default address.');
         }
-      });
+      })
+      .catch(function() { showToast('Could not update default address. Please retry.'); });
   };
 
   window.deleteSavedAddress = function(addrId) {
@@ -3425,14 +3564,17 @@ body {
             'Accept': 'application/json',
             'X-CSRF-TOKEN': ORELLI_CONFIG.csrf
           }
-        }).then(function(r) { return r.json(); }).then(function(data) {
-          if (data && data.ok && data.customer) {
+        }).then(parseJsonResponse).then(function(res) {
+          var data = res.data;
+          if (res.ok && data && data.ok && data.customer) {
             state.user = Object.assign({}, data.customer, { orders: (state.user && state.user.orders) || [] });
             saveAuth();
             renderAccountView();
             showToast('Address removed.');
+          } else {
+            showToast((data && data.message) || 'Could not remove address.');
           }
-        });
+        }).catch(function() { showToast('Could not remove address. Please retry.'); });
       }
     });
   };
@@ -3445,7 +3587,14 @@ body {
           saveAuth();
           renderAccountView();
           showToast(changes.action === 'skip' ? '✓ Next delivery skipped cleanly!' : '✓ Subscription schedule updated!');
+        } else {
+          showToast((res.data && res.data.message) || 'Could not update subscription.');
+          renderAccountView();
         }
+      })
+      .catch(function() {
+        showToast('Could not update subscription. Please check your connection and retry.');
+        renderAccountView();
       });
   };
 
@@ -3465,50 +3614,60 @@ body {
     var ord = state.user.orders.find(function(o) { return o.id === orderNum; });
     if (!ord || !Array.isArray(ord.items_json) || ord.items_json.length === 0) return;
 
+    var added = 0;
+    var skipped = 0;
     ord.items_json.forEach(function(it, idx) {
-      var livePrice = Number(it.price || 0);
       var isSub = !!(ORELLI_CONFIG.subEnabled && it.isSub);
-      var customMatch = String(it.title || '').match(/^Custom\s+(\d+)-Capsule\s+Pack$/i);
-      if (customMatch) {
-        var targetPods = Number(customMatch[1]);
-        var sz = BUILDER_SIZES.find(function(s) { return Number(s.n) === targetPods; });
-        var breakdownStr = String(it.variant || '').replace(/\s*\([^)]*\)\s*$/, '');
-        var parts = breakdownStr.split(',').map(function(p) { return p.trim(); }).filter(Boolean);
-        var calcSub = 0;
-        var validParts = sz && parts.length > 0;
-        parts.forEach(function(p) {
-          var pm = p.match(/^(\d+)\s*[×xX]\s*(.+)$/);
-          if (!pm) { validParts = false; return; }
-          var bObj = BLENDS.find(function(b) { return b.n.toLowerCase() === pm[2].trim().toLowerCase(); });
-          if (!bObj) { validParts = false; return; }
-          calcSub += Number(pm[1]) * (bObj.p / 10);
+      var freq = isSub ? (it.subFreq || ORELLI_CONFIG.defaultFreq) : null;
+      var qty = Math.max(1, Math.min(MAX_CART_QTY, Number(it.qty || 1)));
+
+      if (isBuilderCartItem(it)) {
+        var sz = builderSizeForItem(it);
+        var breakdownStr = stripVariantSuffix(it.variant);
+        var packBase = builderPackBaseFromBreakdown(breakdownStr, sz);
+        if (!(packBase > 0)) { skipped++; return; }
+        addItemToCart({
+          id: 'custom-pack-' + sz.n + (isSub ? '-sub-' + slugifyFreq(freq) : '') + '-' + Date.now() + '-' + idx,
+          title: it.title,
+          variant: breakdownStr + builderVariantSuffix(isSub, freq),
+          price: builderSubPrice(packBase, isSub),
+          packBase: packBase,
+          qty: qty,
+          color: it.color || '#154734',
+          isSub: isSub,
+          subFreq: freq
         });
-        if (validParts) {
-          var packP = Math.round(calcSub) - Math.round(calcSub * sz.d);
-          livePrice = isSub ? (packP - Math.round(packP * ORELLI_CONFIG.subBuilderRate)) : packP;
-        }
-      } else {
-        var blendObj = BLENDS.find(function(b) { return b.n.toLowerCase() === String(it.title || '').toLowerCase(); });
-        if (blendObj) {
-          var pmPods = String(it.variant || '').match(/^(\d+)\s+pods/i);
-          var podsCount = pmPods ? Number(pmPods[1]) : 10;
-          var pkObj = PACKS.find(function(p) { return Number(p.n) === podsCount; }) || PACKS[0];
-          var baseP = blendObj.p * (pkObj ? pkObj.m : 1);
-          livePrice = isSub ? Math.round(baseP * (1 - getBlendSubRate(podsCount))) : Math.round(baseP);
-        }
+        added++;
+        return;
       }
 
+      var blendObj = findBlendByName(it.title);
+      if (!blendObj || !blendObj.s) { skipped++; return; }
+      if (isSub && blendObj.allowSub === false) { isSub = false; freq = null; }
+      // Old 30/55 multi-packs no longer exist: re-add as the blend's current pack.
+      var pct = isSub ? getBlendSubPct(blendPieces(blendObj), blendObj, freq) : 0;
       addItemToCart({
-        id: 'reorder-' + slugifyFreq(it.title) + '-' + Date.now() + '-' + idx,
-        title: it.title,
-        variant: it.variant || '10 pods',
-        price: livePrice,
-        qty: Number(it.qty || 1),
-        color: it.color || '#154734',
+        id: getBlendCartItemId(blendObj.id, blendPieces(blendObj), isSub, freq),
+        blendId: blendObj.id,
+        title: blendObj.n,
+        variant: buildBlendVariant(blendObj, isSub, freq, pct),
+        price: isSub ? Math.round(blendObj.p * (1 - pct / 100)) : Math.round(blendObj.p),
+        qty: qty,
+        color: blendObj.c || it.color || '#154734',
         isSub: isSub,
-        subFreq: isSub ? (it.subFreq || ORELLI_CONFIG.defaultFreq) : null
+        subFreq: freq
       });
+      added++;
     });
+    if (added === 0) {
+      showToast('These items are no longer available.');
+      return;
+    }
+    if (skipped > 0) {
+      showToast('✓ ' + added + ' item(s) added. ' + skipped + ' item(s) are no longer available.');
+      window.openCart();
+      return;
+    }
     showToast('✓ Items added back to your cart!');
     window.openCart();
   };
@@ -3533,7 +3692,8 @@ body {
             } else {
               showToast((res.data && res.data.message) || 'Could not cancel order.');
             }
-          });
+          })
+          .catch(function() { showToast('Could not cancel order. Please retry.'); });
       }
     });
   };
@@ -3553,9 +3713,9 @@ body {
         renderAccountView();
         showToast('✓ Profile & default address saved!');
       } else {
-        showToast('Please verify your profile fields.');
+        showToast((res.data && res.data.message) || 'Please verify your profile fields.');
       }
-    });
+    }).catch(function() { showToast('Could not save profile. Please retry.'); });
   };
 
   window.logout = function() {
@@ -3581,7 +3741,12 @@ body {
 
     postJson(ORELLI_CONFIG.endpoints.inquiries, { name: name, phone: phone, email: email, message: message })
       .then(function(res) {
-        var tkt = (res.data && res.data.ticket_no) || ('ORL-' + Math.floor(2000 + Math.random() * 8000));
+        if (!res.ok || !res.data || !res.data.ok) {
+          if ($('contactSuccess')) $('contactSuccess').classList.add('hidden');
+          showToast((res.data && res.data.message) || 'Please check your inquiry details and try again.');
+          return;
+        }
+        var tkt = res.data.ticket_no || '';
         var waText = encodeURIComponent(
           'Hello Orelli Team! (Ticket #' + tkt + ')\nName: ' + name + '\nNumber: ' + phone + '\nEmail: ' + email + '\nReason: ' + message
         );
@@ -3614,46 +3779,97 @@ body {
         if (saved) state.cart = JSON.parse(saved);
       } catch(e) {}
     }
+    if (!Array.isArray(state.cart)) state.cart = [];
+    // Drop malformed entries and clamp quantities from older stored carts.
+    state.cart = state.cart.filter(function(it) { return it && it.id && Number(it.price) > 0; }).map(function(it) {
+      it.qty = Math.max(1, Math.min(MAX_CART_QTY, Math.floor(Number(it.qty) || 1)));
+      return it;
+    });
     try {
       var coupon = localStorage.getItem('orelli_coupon');
-      if (coupon) {
-        var subForCoupon = state.cart.reduce(function(sum, it) { return sum + (it.price * it.qty); }, 0);
+      if (coupon && state.cart.length > 0) {
+        var subForCoupon = cartSubtotal();
         postJson(ORELLI_CONFIG.endpoints.coupon, { code: coupon, subtotal: subForCoupon })
           .then(function(res) {
-            if (res.ok && res.data && res.data.ok) {
-              state.discountCode = res.data.code;
-              state.discountRate = (Number(res.data.discount_percent) || 0) / 100;
+            if (isCouponResponseValid(res) && !res.data.cleared) {
+              applyCouponState(res.data);
             } else {
-              state.discountCode = null;
-              state.discountRate = 0;
-              try { localStorage.removeItem('orelli_coupon'); } catch(e2) {}
+              clearCouponState();
             }
             renderCart();
           })
           .catch(function() {});
+      } else if (coupon) {
+        localStorage.removeItem('orelli_coupon');
       }
     } catch(e) {}
     renderCart();
   }
   window.loadCart = loadCart;
 
+  var MAX_CART_QTY = 100;
+
+  function cartSubtotal() {
+    return state.cart.reduce(function(sum, it) { return sum + (Number(it.price) * Number(it.qty)); }, 0);
+  }
+
+  // Coupon endpoint returns `valid` (and, after the backend update, `ok` too).
+  function isCouponResponseValid(res) {
+    return !!(res && res.ok && res.data && (res.data.valid || res.data.ok));
+  }
+
+  function applyCouponState(data) {
+    state.discountCode = data.code;
+    state.discountType = data.discount_type || 'percent';
+    state.discountRate = state.discountType === 'fixed'
+      ? 0
+      : (data.discount_rate !== undefined && data.discount_rate !== null
+          ? Number(data.discount_rate) || 0
+          : (Number(data.discount_percent) || 0) / 100);
+    state.discountFixed = state.discountType === 'fixed' ? (Number(data.discount_percent) || 0) : 0;
+    state.maxDiscount = Number(data.max_discount_amount) || 0;
+    try { localStorage.setItem('orelli_coupon', data.code); } catch(e) {}
+  }
+
+  function clearCouponState() {
+    state.discountCode = null;
+    state.discountRate = 0;
+    state.discountType = 'percent';
+    state.discountFixed = 0;
+    state.maxDiscount = 0;
+    try { localStorage.removeItem('orelli_coupon'); } catch(e) {}
+  }
+
+  function describeCouponDiscount() {
+    if (state.discountType === 'fixed') return inr(state.discountFixed) + ' OFF';
+    var lbl = Math.round((Number(state.discountRate) || 0) * 100) + '% OFF';
+    if (state.maxDiscount > 0) lbl += ' up to ' + inr(state.maxDiscount);
+    return lbl;
+  }
+
+  var couponRevalidateTimer = null;
   function saveCart() {
     if (state.cart.length === 0) {
-      state.discountCode = null;
-      state.discountRate = 0;
-      try { localStorage.removeItem('orelli_coupon'); } catch(e) {}
+      clearCouponState();
     } else if (state.discountCode) {
-      var subForCoupon = state.cart.reduce(function(sum, it) { return sum + (it.price * it.qty); }, 0);
-      postJson(ORELLI_CONFIG.endpoints.coupon, { code: state.discountCode, subtotal: subForCoupon })
-        .then(function(res) {
-          if (!res.ok || !res.data || !res.data.ok) {
-            state.discountCode = null;
-            state.discountRate = 0;
-            try { localStorage.removeItem('orelli_coupon'); } catch(e2) {}
+      // Debounced re-validation (min-order / usage limits may change with the cart).
+      clearTimeout(couponRevalidateTimer);
+      couponRevalidateTimer = setTimeout(function() {
+        var codeAtRequest = state.discountCode;
+        if (!codeAtRequest) return;
+        postJson(ORELLI_CONFIG.endpoints.coupon, { code: codeAtRequest, subtotal: cartSubtotal() })
+          .then(function(res) {
+            if (state.discountCode !== codeAtRequest) return;
+            if (isCouponResponseValid(res) && !res.data.cleared) {
+              applyCouponState(res.data);
+            } else {
+              clearCouponState();
+              if (res && res.data && res.data.message) showToast(res.data.message);
+            }
             renderCart();
-          }
-        })
-        .catch(function() {});
+          })
+          .catch(function() {});
+      }, 300);
     }
     try {
       localStorage.setItem('orelli_cart', JSON.stringify(state.cart));
@@ -3669,10 +3885,16 @@ body {
   window.saveCart = saveCart;
 
   function addItemToCart(item) {
+    item.qty = Math.max(1, Math.floor(Number(item.qty) || 1));
     var existing = state.cart.find(function(it) { return it.id === item.id; });
     if (existing) {
-      existing.qty += item.qty;
+      existing.qty = Math.min(MAX_CART_QTY, existing.qty + item.qty);
+      // Prices may have changed (e.g. a different plan discount) — keep the latest computed price.
+      if (Number(item.price) > 0) existing.price = item.price;
+      if (item.variant) existing.variant = item.variant;
+      if (existing.qty >= MAX_CART_QTY) showToast('Maximum ' + MAX_CART_QTY + ' units per item.');
     } else {
+      item.qty = Math.min(MAX_CART_QTY, item.qty);
       state.cart.push(item);
     }
     saveCart();
@@ -3689,12 +3911,104 @@ body {
   window.updateCartQty = function(id, delta) {
     var item = state.cart.find(function(it) { return it.id === id; });
     if (!item) return;
-    item.qty += delta;
+    var nextQty = item.qty + Number(delta || 0);
+    if (nextQty > MAX_CART_QTY) {
+      showToast('Maximum ' + MAX_CART_QTY + ' units per item.');
+      nextQty = MAX_CART_QTY;
+    }
+    item.qty = nextQty;
     if (item.qty <= 0) {
       state.cart = state.cart.filter(function(it) { return it.id !== id; });
     }
     saveCart();
   };
+
+  // ---- Cart item pricing helpers (mirror server-side authoritative pricing) ----
+  function stripVariantSuffix(variant) {
+    // Removes the trailing balanced "( ... )" group, even if it contains nested parentheses.
+    var v = String(variant || '').trim();
+    if (v.charAt(v.length - 1) !== ')') return v;
+    var depth = 0;
+    for (var i = v.length - 1; i >= 0; i--) {
+      var ch = v.charAt(i);
+      if (ch === ')') depth++;
+      else if (ch === '(') {
+        depth--;
+        if (depth === 0) return v.slice(0, i).trim();
+      }
+    }
+    return v;
+  }
+
+  function isBuilderCartItem(item) {
+    return /^Custom\s+\d+-Capsule\s+Pack$/i.test(String(item && item.title || ''));
+  }
+
+  function cartItemBlend(item) {
+    if (!item) return null;
+    if (item.blendId) {
+      var byId = findBlendById(item.blendId);
+      if (byId) return byId;
+    }
+    if (typeof item.id === 'string' && item.id.indexOf('blend-') === 0) {
+      var slug = item.id.slice(6).replace(/-sub(-.*)?$/, '').replace(/-\d+$/, '');
+      var bySlug = findBlendById(slug);
+      if (bySlug) return bySlug;
+    }
+    return findBlendByName(item.title);
+  }
+
+  // Parses "10× Blend A, 20× Blend B (suffix)" into the builder pack price before subscription discount.
+  function builderPackBaseFromBreakdown(breakdownStr, sz) {
+    if (!sz) return null;
+    var parts = String(breakdownStr || '').split(',').map(function(p) { return p.trim(); }).filter(Boolean);
+    if (parts.length === 0) return null;
+    var subtotal = 0;
+    var pods = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var pm = parts[i].match(/^(\d+)\s*[×xX]\s*(.+)$/);
+      if (!pm) return null;
+      var bObj = findBlendByName(pm[2]);
+      if (!bObj) return null;
+      pods += Number(pm[1]);
+      subtotal += Number(pm[1]) * (bObj.p / blendPieces(bObj));
+    }
+    if (pods !== Number(sz.n)) return null;
+    return Math.round(subtotal) - Math.round(subtotal * (Number(sz.d) || 0));
+  }
+
+  function builderSizeForItem(item) {
+    var m = String(item && item.title || '').match(/^Custom\s+(\d+)-Capsule\s+Pack$/i);
+    if (!m) return null;
+    return BUILDER_SIZES.find(function(s) { return Number(s.n) === Number(m[1]); }) || null;
+  }
+
+  function builderSubPrice(packBase, isSub) {
+    return isSub ? (packBase - Math.round(packBase * ORELLI_CONFIG.subBuilderRate)) : packBase;
+  }
+
+  function getCartItemSubPct(item, freq) {
+    if (isBuilderCartItem(item)) return Number(ORELLI_CONFIG.subBuilderPct);
+    var b = cartItemBlend(item);
+    if (b) return getBlendSubPct(blendPieces(b), b, freq || item.subFreq);
+    return Number(ORELLI_CONFIG.subDiscountPct);
+  }
+
+  function getCartItemFreqChoices(item) {
+    var b = isBuilderCartItem(item) ? null : cartItemBlend(item);
+    if (b && Array.isArray(b.subPlans) && b.subPlans.some(function(sp) { return sp && sp.active !== false && sp.label; })) {
+      return getProductSubPlans(b).map(function(sp) { return { label: String(sp.label), pct: Number(sp.discount_percent) || 0 }; });
+    }
+    return getAvailableSubFreqs().map(function(f) { return { label: f, pct: getCartItemSubPct(item, f) }; });
+  }
+
+  function buildBlendVariant(b, isSub, freq, pct) {
+    return blendPieces(b) + ' capsules (' + b.i + '/13 Intensity)' + (isSub ? ' (' + freqShort(freq) + ' • ' + pct + '% Off)' : ' (One-time)');
+  }
+
+  function builderVariantSuffix(isSub, freq) {
+    return isSub ? ' (' + freqShort(freq) + ' • ' + ORELLI_CONFIG.subBuilderPct + '% Sub Off)' : ' (One-time)';
+  }
 
   window.removeCartItem = function(id) {
     state.cart = state.cart.filter(function(it) { return it.id !== id; });
@@ -3708,29 +4022,35 @@ body {
     if (!item || !item.isSub) return;
 
     item.subFreq = newFreq;
-    if (typeof item.variant === 'string') {
-      if (item.variant.indexOf('(') !== -1 && item.variant.lastIndexOf(')') > item.variant.lastIndexOf('(')) {
-        var prefix = item.variant.slice(0, item.variant.lastIndexOf('(')).trim();
-        var itemPct = ORELLI_CONFIG.subDiscountPct;
-        if (typeof item.id === 'string' && item.id.indexOf('custom-pack-') === 0) {
-          itemPct = ORELLI_CONFIG.subBuilderPct;
-        } else if (/^\d+\s+pods/i.test(prefix) && parseInt(prefix, 10) > 10) {
-          itemPct = ORELLI_CONFIG.subGroupPct;
-        }
-        item.variant = prefix + ' (' + newFreq + ' • ' + itemPct + '% Off)';
-      } else {
-        item.variant = item.variant + ' (' + newFreq + ')';
-      }
-    }
+    var pct = getCartItemSubPct(item, newFreq);
 
-    if (typeof item.id === 'string' && item.id.indexOf('blend-') === 0 && item.id.indexOf('-sub') !== -1) {
-      var nextId = item.id.replace(/-sub.*$/, '-sub-' + slugifyFreq(newFreq));
-      var mergeTarget = state.cart.find(function(other, oIdx) { return oIdx !== idx && other.id === nextId; });
-      if (mergeTarget) {
-        mergeTarget.qty += item.qty;
-        state.cart.splice(idx, 1);
-      } else {
-        item.id = nextId;
+    if (isBuilderCartItem(item)) {
+      var breakdownStr = stripVariantSuffix(item.variant);
+      var packBase = Number(item.packBase) > 0 ? Number(item.packBase) : builderPackBaseFromBreakdown(breakdownStr, builderSizeForItem(item));
+      if (packBase > 0) {
+        item.packBase = packBase;
+        item.price = builderSubPrice(packBase, true);
+      }
+      item.variant = breakdownStr + builderVariantSuffix(true, newFreq);
+    } else {
+      var b = cartItemBlend(item);
+      if (b) {
+        item.blendId = b.id;
+        item.price = Math.round(b.p * (1 - pct / 100));
+        item.variant = buildBlendVariant(b, true, newFreq, pct);
+        var nextId = getBlendCartItemId(b.id, blendPieces(b), true, newFreq);
+        var mergeTarget = state.cart.find(function(other, oIdx) { return oIdx !== idx && other.id === nextId; });
+        if (mergeTarget) {
+          mergeTarget.qty = Math.min(MAX_CART_QTY, mergeTarget.qty + item.qty);
+          mergeTarget.price = item.price;
+          mergeTarget.variant = item.variant;
+          mergeTarget.subFreq = newFreq;
+          state.cart.splice(idx, 1);
+        } else {
+          item.id = nextId;
+        }
+      } else if (typeof item.variant === 'string') {
+        item.variant = stripVariantSuffix(item.variant) + ' (' + freqShort(newFreq) + ' • ' + pct + '% Off)';
       }
     }
     saveCart();
@@ -3757,39 +4077,41 @@ body {
       `;
     } else {
       container.innerHTML = state.cart.map(function(item) {
+        var safeId = escHtml(item.id);
         var subBadgeHtml = '';
         if (item.isSub) {
           var currentFreq = item.subFreq || ORELLI_CONFIG.defaultFreq;
-          var freqs = (Array.isArray(ORELLI_CONFIG.subFreqs) && ORELLI_CONFIG.subFreqs.length > 0)
-            ? ORELLI_CONFIG.subFreqs
-            : [currentFreq];
-          var freqOpts = freqs.map(function(f) {
-            var safeF = String(f).replace(/"/g, '&quot;');
-            return '<option value="' + safeF + '"' + (f === currentFreq ? ' selected' : '') + '>' + safeF + '</option>';
+          var freqChoices = getCartItemFreqChoices(item);
+          if (!freqChoices.some(function(fc) { return fc.label === currentFreq; })) {
+            freqChoices.unshift({ label: currentFreq, pct: getCartItemSubPct(item, currentFreq) });
+          }
+          var freqOpts = freqChoices.map(function(fc) {
+            return '<option value="' + escHtml(fc.label) + '"' + (fc.label === currentFreq ? ' selected' : '') + '>' + escHtml(fc.label) + ' (' + fc.pct + '% off)</option>';
           }).join('');
           subBadgeHtml =
             '<div class="mt-1 flex flex-wrap items-center gap-1">' +
-              '<span class="inline-block bg-accent/20 border border-accent/40 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Save ' + ORELLI_CONFIG.subDiscountPct + '%</span>' +
-              '<select onchange="window.updateCartItemFreq(\'' + String(item.id).replace(/'/g, "\\'") + '\', this.value)" class="rounded border border-brand/30 bg-bg text-ink px-1.5 py-0.5 text-[9px] font-bold max-w-[145px] truncate cursor-pointer" aria-label="Delivery frequency">' + freqOpts + '</select>' +
+              '<span class="inline-block bg-accent/20 border border-accent/40 text-ink text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">⚡ Save ' + escHtml(getCartItemSubPct(item, currentFreq)) + '%</span>' +
+              '<select data-change-action="cart-freq" data-id="' + safeId + '" class="rounded border border-brand/30 bg-bg text-ink px-1.5 py-0.5 text-[9px] font-bold max-w-[145px] truncate cursor-pointer" aria-label="Delivery frequency">' + freqOpts + '</select>' +
             '</div>';
         }
+        var safeColor = /^#[0-9a-fA-F]{3,8}$/.test(String(item.color || '')) ? item.color : 'var(--brand)';
         return `
           <div class="py-2.5 sm:py-3.5 flex gap-2.5 sm:gap-3 items-center">
-            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center font-bold text-white shrink-0 shadow-sm text-base" style="background:${item.color || 'var(--brand)'}">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center font-bold text-white shrink-0 shadow-sm text-base" style="background:${safeColor}">
               ☕
             </div>
             <div class="flex-1 min-w-0">
-              <h4 class="font-bold text-xs sm:text-sm text-ink truncate">${item.title}</h4>
-              <p class="text-[10px] sm:text-[11px] text-mute line-clamp-1">${item.variant}</p>
+              <h4 class="font-bold text-xs sm:text-sm text-ink truncate">${escHtml(item.title)}</h4>
+              <p class="text-[10px] sm:text-[11px] text-mute line-clamp-1">${escHtml(item.variant)}</p>
               ${subBadgeHtml}
               <p class="text-xs font-bold text-ink mt-0.5">${inr(item.price)}</p>
             </div>
             <div class="flex items-center border border-line rounded-full bg-bg shrink-0">
-              <button type="button" onclick="window.updateCartQty('${item.id}', -1)" class="w-6 h-6 sm:w-7 sm:h-7 text-xs sm:text-sm font-bold hover:text-brand flex items-center justify-center" aria-label="Decrease">−</button>
-              <span class="w-5 sm:w-6 text-center text-xs font-bold">${item.qty}</span>
-              <button type="button" onclick="window.updateCartQty('${item.id}', 1)" class="w-6 h-6 sm:w-7 sm:h-7 text-xs sm:text-sm font-bold hover:text-brand flex items-center justify-center" aria-label="Increase">+</button>
+              <button type="button" data-action="cart-qty" data-id="${safeId}" data-delta="-1" class="w-6 h-6 sm:w-7 sm:h-7 text-xs sm:text-sm font-bold hover:text-brand flex items-center justify-center" aria-label="Decrease">−</button>
+              <span class="w-5 sm:w-6 text-center text-xs font-bold">${escHtml(item.qty)}</span>
+              <button type="button" data-action="cart-qty" data-id="${safeId}" data-delta="1" class="w-6 h-6 sm:w-7 sm:h-7 text-xs sm:text-sm font-bold hover:text-brand flex items-center justify-center disabled:opacity-30" aria-label="Increase" ${Number(item.qty) >= MAX_CART_QTY ? 'disabled' : ''}>+</button>
             </div>
-            <button type="button" onclick="window.removeCartItem('${item.id}')" class="text-mute hover:text-brandred p-1 shrink-0" title="Remove" aria-label="Remove item">
+            <button type="button" data-action="cart-remove" data-id="${safeId}" class="text-mute hover:text-brandred p-1 shrink-0" title="Remove" aria-label="Remove item">
               🗑️
             </button>
           </div>
@@ -3809,7 +4131,7 @@ body {
       $('cartDiscountLbl').textContent = 'Discount (' + state.discountCode + ')';
       $('cartDiscountVal').textContent = '−' + inr(discount);
       if ($('couponMsg') && state.discountCode) {
-        $('couponMsg').textContent = '✓ ' + state.discountCode + ' applied (' + Math.round((state.discountRate || 0.1) * 100) + '% OFF)';
+        $('couponMsg').textContent = '✓ ' + state.discountCode + ' applied (' + describeCouponDiscount() + ')';
         $('couponMsg').className = 'text-[11px] font-bold text-brand block mt-1';
       }
       if ($('couponInput') && !$('couponInput').value) {
@@ -3826,8 +4148,10 @@ body {
     $('cartShippingVal').textContent = shipping === 0 ? 'FREE (1-2 Days)' : inr(shipping);
     $('cartTotalVal').textContent = inr(total);
 
-    var shipRemain = Math.max(0, ORELLI_CONFIG.freeShipMin - subtotal);
-    var shipPct = Math.min(100, Math.round((subtotal / ORELLI_CONFIG.freeShipMin) * 100));
+    // Free-shipping progress uses the same basis as the fee: subtotal after coupon discount.
+    var shipBasis = Math.max(0, subtotal - discount);
+    var shipRemain = Math.max(0, ORELLI_CONFIG.freeShipMin - shipBasis);
+    var shipPct = ORELLI_CONFIG.freeShipMin > 0 ? Math.min(100, Math.round((shipBasis / ORELLI_CONFIG.freeShipMin) * 100)) : 100;
     $('freeShipBar').style.width = shipPct + '%';
 
     if (subtotal === 0) {
@@ -3841,7 +4165,7 @@ body {
     if (typeof window.syncHomeCardsWithCart === 'function') {
       window.syncHomeCardsWithCart();
     }
-    if ($('productView') && !$('productView').classList.contains('hidden') && typeof renderProductView === 'function') {
+    if ($('productView') && !$('productView').hidden && BLENDS.length > 0 && typeof renderProductView === 'function') {
       renderProductView();
     }
   }
@@ -3864,6 +4188,47 @@ body {
 
   $('cartBtn').addEventListener('click', window.openCart);
 
+  // Delegated handlers for dynamically rendered cart / account markup (no user data inside inline JS).
+  document.addEventListener('click', function(e) {
+    var el = e.target.closest('[data-action]');
+    if (!el) return;
+    var id = el.getAttribute('data-id');
+    switch (el.getAttribute('data-action')) {
+      case 'cart-qty': window.updateCartQty(id, Number(el.getAttribute('data-delta')) || 0); break;
+      case 'cart-remove': window.removeCartItem(id); break;
+      case 'open-order':
+        if (e.target.closest('[data-stop-row]')) return;
+        window.openAccountOrderDetail(id);
+        break;
+      case 'close-order': window.closeAccountOrderDetail(); break;
+      case 'order-page':
+        window.accOrderPage = Number(el.getAttribute('data-page')) || 1;
+        renderAccountView();
+        break;
+      case 'reorder': window.reorderFromAccount(id); break;
+      case 'cancel-order': window.cancelCustomerOrder(id); break;
+      case 'acc-tab': window.switchAccountTab(el.getAttribute('data-tab')); break;
+      case 'sub-skip': window.updateCustomerSub(id, { action: 'skip' }); break;
+      case 'sub-pause': window.updateCustomerSub(id, { status: 'Paused' }); break;
+      case 'sub-resume': window.updateCustomerSub(id, { status: 'Active' }); break;
+      case 'sub-cancel': window.cancelCustomerSubscription(id, el.getAttribute('data-title') || ''); break;
+      case 'addr-edit': window.openAddressForm(id); break;
+      case 'addr-default': window.setDefaultAddress(id); break;
+      case 'addr-delete': window.deleteSavedAddress(id); break;
+      case 'fill-checkout-addr': window.fillCheckoutAddress(id); break;
+    }
+  });
+
+  document.addEventListener('change', function(e) {
+    var el = e.target.closest('[data-change-action]');
+    if (!el) return;
+    var id = el.getAttribute('data-id');
+    switch (el.getAttribute('data-change-action')) {
+      case 'cart-freq': window.updateCartItemFreq(id, el.value); break;
+      case 'sub-freq': window.updateCustomerSub(id, { frequency: el.value }); break;
+    }
+  });
+
   function calcCartDiscount(subtotal) {
     if (subtotal <= 0) return 0;
     if (state.discountType === 'fixed') {
@@ -3879,35 +4244,44 @@ body {
   window.applyCoupon = function() {
     var code = $('couponInput').value.trim().toUpperCase();
     var msg = $('couponMsg');
-    var subtotal = state.cart.reduce(function(sum, it) { return sum + (it.price * it.qty); }, 0);
-    postJson(ORELLI_CONFIG.endpoints.coupon, { code: code, subtotal: subtotal })
-      .then(function(res) {
-        if (res.ok && res.data && res.data.valid) {
-          if (res.data.cleared) {
-            state.discountCode = null;
-            state.discountRate = 0;
-            state.discountType = 'percent';
-            state.discountFixed = 0;
-            state.maxDiscount = 0;
-            try { localStorage.removeItem('orelli_coupon'); } catch(e) {}
-            msg.textContent = '';
-            msg.className = 'text-[11px] font-bold hidden';
-          } else {
-            state.discountCode = res.data.code;
-            state.discountType = res.data.discount_type || 'percent';
-            state.discountRate = res.data.discount_rate || 0;
-            state.discountFixed = state.discountType === 'fixed' ? (Number(res.data.discount_percent) || 0) : 0;
-            state.maxDiscount = Number(res.data.max_discount_amount) || 0;
-            msg.textContent = res.data.message;
-            msg.className = 'text-[11px] font-bold text-brand block mt-1';
-          }
-          saveCart();
-        } else {
-          msg.textContent = (res.data && res.data.message) || '✕ Invalid coupon code.';
-          msg.className = 'text-[11px] font-bold text-brandred block mt-1';
-        }
-      });
+    return validateAndApplyCoupon(code).then(function(result) {
+      if (!msg) return result;
+      if (result.ok && result.cleared) {
+        msg.textContent = '';
+        msg.className = 'text-[11px] font-bold hidden';
+      } else if (result.ok) {
+        msg.textContent = result.message || ('✓ ' + state.discountCode + ' applied (' + describeCouponDiscount() + ')');
+        msg.className = 'text-[11px] font-bold text-brand block mt-1';
+      } else {
+        msg.textContent = result.message || '✕ Invalid coupon code.';
+        msg.className = 'text-[11px] font-bold text-brandred block mt-1';
+      }
+      return result;
+    });
   };
+
+  // Server-validated coupon application; resolves to { ok, cleared, message }.
+  function validateAndApplyCoupon(code) {
+    code = String(code || '').trim().toUpperCase();
+    return postJson(ORELLI_CONFIG.endpoints.coupon, { code: code, subtotal: cartSubtotal() })
+      .then(function(res) {
+        if (isCouponResponseValid(res)) {
+          if (res.data.cleared || !res.data.code) {
+            clearCouponState();
+            saveCart();
+            return { ok: true, cleared: true, message: '' };
+          }
+          applyCouponState(res.data);
+          saveCart();
+          return { ok: true, cleared: false, message: res.data.message || '' };
+        }
+        return { ok: false, cleared: false, message: (res && res.data && res.data.message) || '✕ Invalid coupon code.' };
+      })
+      .catch(function() {
+        return { ok: false, cleared: false, message: 'Could not validate the coupon. Please check your connection and retry.' };
+      });
+  }
+  window.validateAndApplyCoupon = validateAndApplyCoupon;
 
   window.orderViaWhatsApp = function() {
     if (state.cart.length === 0) {
@@ -3940,21 +4314,26 @@ body {
       return;
     }
     window.closeCart();
-    var subtotal = state.cart.reduce(function(s, i) { return s + (i.price * i.qty); }, 0);
+    var subtotal = cartSubtotal();
     var discount = calcCartDiscount(subtotal);
-    var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin) ? 0 : ORELLI_CONFIG.stdShipFee;
-    var total = subtotal - discount + shipping;
+    var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin || subtotal === 0) ? 0 : ORELLI_CONFIG.stdShipFee;
+    var total = Math.max(0, subtotal - discount + shipping);
     window._checkoutBaseTotal = total;
     window.refreshCheckoutTotal = function() {
       var base = Number(window._checkoutBaseTotal || 0);
       var beans = (state.user && Number(state.user.beans_balance || 0)) || 0;
-      var useBeans = !!($('useBeansChk') && $('useBeansChk').checked);
+      var useBeans = !!(state.user && $('useBeansChk') && $('useBeansChk').checked);
       var finalAmt = useBeans ? Math.max(0, base - Math.min(base, beans)) : base;
       $('checkoutTotalAmount').textContent = inr(finalAmt);
     };
     if ($('checkoutBeansRow')) {
+      // Beans can only be redeemed by logged-in customers (server ignores use_beans for guests).
       var userBeans = (state.user && Number(state.user.beans_balance || 0)) || 0;
-      if (userBeans > 0) {
+      if ($('useBeansChk')) {
+        $('useBeansChk').checked = false;
+        $('useBeansChk').disabled = !state.user;
+      }
+      if (state.user && userBeans > 0) {
         $('checkoutBeansRow').classList.remove('hidden');
         if ($('checkoutBeansAvail')) $('checkoutBeansAvail').textContent = userBeans + ' Beans';
         if ($('checkoutBeansVal')) $('checkoutBeansVal').textContent = Math.min(total, userBeans);
@@ -3980,7 +4359,7 @@ body {
         if (addrs.length > 0) {
           savedWrap.classList.remove('hidden');
           savedPills.innerHTML = addrs.map(function(a) {
-            return '<button type="button" onclick="window.fillCheckoutAddress(\'' + escHtml(a.id) + '\')" class="px-3 py-1.5 rounded-full border border-line bg-bg hover:border-brand text-[11px] font-bold text-ink transition">' +
+            return '<button type="button" data-action="fill-checkout-addr" data-id="' + escHtml(a.id) + '" class="px-3 py-1.5 rounded-full border border-line bg-bg hover:border-brand text-[11px] font-bold text-ink transition">' +
               '📍 ' + escHtml(a.label || 'Address') + ' (' + escHtml(a.city) + ')' +
             '</button>';
           }).join('');
@@ -4005,49 +4384,38 @@ body {
   };
 
   function finalizeOrderSuccess(orderId, total, name, city, phone, email, address, pin, statusText, payStatus, rzpPayId, fullOrder) {
-    if (!state.user) {
-      state.user = {
-        phone: '+91 ' + phone.replace(/[^0-9]/g, '').slice(-10),
-        name: name,
-        email: email,
-        shipping_address: address,
-        city: city,
-        pincode: pin,
-        beans_balance: 160,
-        member_since: 'Today',
-        addresses: [],
-        subscriptions: [],
-        orders: []
-      };
-    } else {
+    pendingRazorpay = null;
+    // Guests are NOT logged in locally: only a real server session (OTP login) creates an account state.
+    if (state.user) {
       state.user.name = name;
       state.user.email = email;
       state.user.shipping_address = address;
       state.user.city = city;
       state.user.pincode = pin;
-      state.user.beans_balance = Number(state.user.beans_balance || 150) + 10;
+      var itemsDesc = state.cart.map(function(i) { return i.qty + ' × ' + i.title; }).join(', ');
+      state.user.orders = state.user.orders || [];
+      var orderRecord = fullOrder || {
+        id: orderId,
+        date: 'Today',
+        items: itemsDesc,
+        items_json: state.cart.slice(),
+        shipping_address: address,
+        city: city,
+        pincode: pin,
+        customer_name: name,
+        customer_phone: phone,
+        total: total,
+        status: statusText || 'Processing (Express 1-2 Days)',
+        payment_status: payStatus || '',
+        razorpay_payment_id: rzpPayId || null,
+        can_cancel: true
+      };
+      state.user.orders = state.user.orders.filter(function(o) { return o.id !== orderRecord.id; });
+      state.user.orders.unshift(orderRecord);
+      saveAuth();
+      // Refresh beans balance / subscriptions from the server rather than guessing locally.
+      fetchCustomerAccountState();
     }
-    var itemsDesc = state.cart.map(function(i) { return i.qty + ' × ' + i.title; }).join(', ');
-    state.user.orders = state.user.orders || [];
-    var orderRecord = fullOrder || {
-      id: orderId,
-      date: 'Today',
-      items: itemsDesc,
-      items_json: state.cart.slice(),
-      shipping_address: address,
-      city: city,
-      pincode: pin,
-      customer_name: name,
-      customer_phone: phone,
-      total: total,
-      status: statusText || 'Processing (Express 1-2 Days)',
-      payment_status: payStatus || '',
-      razorpay_payment_id: rzpPayId || null,
-      can_cancel: true
-    };
-    state.user.orders.unshift(orderRecord);
-    saveAuth();
-    fetchCustomerAccountState();
 
     window.closeModal('checkoutModal');
     $('confOrderId').textContent = orderId;
@@ -4078,6 +4446,19 @@ body {
     } else {
       btn.textContent = ORELLI_CONFIG.razorpayEnabled ? '🔒 Pay Securely with Razorpay' : 'Place Prepaid Order & Pay';
     }
+  }
+
+  // Razorpay order created for the current cart whose popup was dismissed (re-used on retry).
+  var pendingRazorpay = null;
+
+  function checkoutSignature(payload) {
+    return JSON.stringify({
+      items: (payload.items || []).map(function(i) { return [i.title, i.variant, i.qty, i.price, i.isSub, i.subFreq]; }),
+      coupon: payload.coupon_code || null,
+      beans: !!payload.use_beans,
+      pay: payload.payment_method,
+      who: [payload.customer_name, payload.customer_phone, payload.customer_email, payload.shipping_address, payload.city, payload.pincode]
+    });
   }
 
   function openRazorpayModalWithSdk(resData, ctx) {
@@ -4167,7 +4548,7 @@ body {
     var payRadio = document.querySelector('input[name="payMethod"]:checked');
     var payMethod = payRadio ? payRadio.value : 'UPI';
 
-    postJson(ORELLI_CONFIG.endpoints.orders, {
+    var orderPayload = {
       customer_name: name,
       customer_phone: phone,
       customer_email: email,
@@ -4176,7 +4557,7 @@ body {
       pincode: pin,
       payment_method: payMethod,
       coupon_code: state.discountCode,
-      use_beans: !!($('useBeansChk') && $('useBeansChk').checked),
+      use_beans: !!(state.user && $('useBeansChk') && $('useBeansChk').checked),
       items: state.cart.map(function(i) {
         return {
           title: i.title,
@@ -4188,18 +4569,41 @@ body {
           subFreq: i.subFreq || null
         };
       })
-    }).then(function(res) {
+    };
+    var signature = checkoutSignature(orderPayload);
+
+    // Popup was dismissed earlier and nothing changed: reopen Razorpay for the same order instead of creating a duplicate.
+    if (pendingRazorpay && pendingRazorpay.signature === signature && pendingRazorpay.resData && pendingRazorpay.resData.razorpay && pendingRazorpay.resData.razorpay.order_id) {
+      launchRazorpayPopup(pendingRazorpay.resData, pendingRazorpay.ctx);
+      return;
+    }
+    pendingRazorpay = null;
+
+    postJson(ORELLI_CONFIG.endpoints.orders, orderPayload).then(function(res) {
       if (!res.ok || !res.data || !res.data.ok) {
         setCheckoutSubmitting(false);
-        showToast((res.data && res.data.message) || 'Could not process order. Check fields or payment gateway settings.');
+        var errMsg = (res.data && res.data.message) || 'Could not process order. Check fields or payment gateway settings.';
+        if (res.status === 422 && /coupon/i.test(errMsg)) {
+          // Coupon became invalid/exhausted: drop it so the shown total matches what the server will charge.
+          clearCouponState();
+          renderCart();
+        }
+        showToast(errMsg);
+        if ($('checkoutErrorMsg')) {
+          $('checkoutErrorMsg').textContent = errMsg;
+          $('checkoutErrorMsg').classList.remove('hidden');
+        }
         return;
       }
+      if ($('checkoutErrorMsg')) $('checkoutErrorMsg').classList.add('hidden');
 
       if (res.data.requires_razorpay && res.data.razorpay) {
-        launchRazorpayPopup(res.data, {
+        var rzpCtx = {
           name: name, phone: phone, email: email, address: address, city: city, pin: pin,
           totalFormatted: res.data.total_formatted
-        });
+        };
+        pendingRazorpay = { signature: signature, resData: res.data, ctx: rzpCtx };
+        launchRazorpayPopup(res.data, rzpCtx);
         return;
       }
 
@@ -4230,27 +4634,60 @@ body {
       email: ($('bizEmail') && $('bizEmail').value) || '',
       phone: ($('bizPhone') && $('bizPhone').value) || '',
       monthly_requirement: ($('bizReq') && $('bizReq').value) || ''
-    }).then(function() {
+    }).then(function(res) {
+      if (!res.ok || !res.data || !res.data.ok) {
+        showToast((res.data && res.data.message) || 'Could not submit your request. Please check the details.');
+        return;
+      }
       $('bizSuccess').classList.remove('hidden');
       if ($('businessForm')) $('businessForm').reset();
       setTimeout(function() {
         window.closeModal('businessModal');
         $('bizSuccess').classList.add('hidden');
       }, 2500);
+    }).catch(function() {
+      showToast('Could not submit your request. Please check your connection and retry.');
     });
   };
 
   window.handleNewsletter = function(e) {
     e.preventDefault();
     var email = ($('newsEmail') && $('newsEmail').value) || '';
+    var successEl = $('newsSuccess');
     postJson(ORELLI_CONFIG.endpoints.newsletter, { email: email })
       .then(function(res) {
-        var code = (res.data && res.data.code) || 'WELCOME10';
-        state.discountCode = code;
-        state.discountRate = 0.10;
-        saveCart();
-        $('newsSuccess').classList.remove('hidden');
-        showToast('Code ' + code + ' applied!');
+        if (!res.ok || !res.data || !res.data.ok) {
+          if (successEl) successEl.classList.add('hidden');
+          showToast((res.data && res.data.message) || 'Please enter a valid email address.');
+          return;
+        }
+        var code = res.data.code ? String(res.data.code) : '';
+        if (!code) {
+          if (successEl) {
+            successEl.textContent = '🎉 You are subscribed!';
+            successEl.classList.remove('hidden');
+          }
+          return;
+        }
+        var showCode = function(applied) {
+          if (successEl) {
+            successEl.textContent = applied
+              ? ('🎉 Code ' + code + ' has been applied to your cart!')
+              : ('🎉 Your code: ' + code + ' — enter it in the cart at checkout.');
+            successEl.classList.remove('hidden');
+          }
+          showToast(applied ? ('Code ' + code + ' applied!') : ('Your code: ' + code));
+        };
+        if (state.cart.length > 0) {
+          // Apply through the normal server-validated coupon path so the cart discount matches checkout.
+          validateAndApplyCoupon(code).then(function(result) { showCode(result.ok && !result.cleared); });
+        } else {
+          if ($('couponInput')) $('couponInput').value = code;
+          showCode(false);
+        }
+      })
+      .catch(function() {
+        showToast('Could not subscribe right now. Please retry.');
       });
   };
 
@@ -4274,35 +4711,6 @@ body {
     v3: BLENDS.map(function() { return { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq }; })
   };
 
-  window.updateHomeCardPack = function(e, variantKey, bIdx, pkIdx) {
-    if (e && e.stopPropagation) e.stopPropagation();
-    if (pkIdx === undefined && typeof variantKey === 'number') {
-      pkIdx = bIdx;
-      bIdx = variantKey;
-      variantKey = 'v3';
-    }
-    if (!homeCardState[variantKey]) {
-      homeCardState[variantKey] = BLENDS.map(function() { return { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq }; });
-    }
-    if (!homeCardState[variantKey][bIdx]) {
-      homeCardState[variantKey][bIdx] = { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq };
-    }
-
-    homeCardState[variantKey][bIdx].pk = pkIdx;
-
-    var container = $('homePacks-' + variantKey + '-' + bIdx) || $('homePacks-' + bIdx);
-    if (container) {
-      container.querySelectorAll('button').forEach(function(btn, i) {
-        var isSelected = (i === pkIdx);
-        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-        btn.className = isSelected
-          ? 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition bg-brand text-brandink shadow-xs'
-          : 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition text-mute hover:text-ink';
-      });
-    }
-    window.updateHomeCardPrice(variantKey, bIdx);
-  };
-
   function getBlendCartItemId(blendId, packPods, isSub, freq) {
     return 'blend-' + blendId + '-' + packPods + (isSub ? '-sub-' + slugifyFreq(freq || ORELLI_CONFIG.defaultFreq) : '');
   }
@@ -4324,42 +4732,37 @@ body {
     }, 0);
   }
 
-  function getCartQtyForBlendPack(bId, packPods) {
-    var baseId = 'blend-' + bId + '-' + packPods;
-    return state.cart.reduce(function(sum, it) {
-      if (typeof it.id !== 'string') return sum;
-      return (it.id === baseId || it.id.indexOf(baseId + '-sub') === 0) ? sum + (it.qty || 0) : sum;
-    }, 0);
-  }
-
   function getProductSubPlans(b) {
     if (b && Array.isArray(b.subPlans) && b.subPlans.length > 0) {
       var activePlans = b.subPlans.filter(function(sp) { return sp && sp.active !== false && sp.label; });
       if (activePlans.length > 0) return activePlans;
     }
     return getAvailableSubFreqs().map(function(lbl) {
-      return { label: lbl, discount_percent: getBlendSubPct(b && b.pieces ? b.pieces : 10), active: true };
+      return { label: lbl, discount_percent: Number(ORELLI_CONFIG.subDiscountPct), active: true };
     });
   }
 
+  // Mirrors Blend::resolveSubDiscountPercent(): a product plan matches when the chosen frequency contains its label;
+  // otherwise the global single/group subscription discount applies.
   function getBlendSubPct(packPods, b, freq) {
-    if (b) {
-      var plans = getProductSubPlans(b);
+    var fallbackPct = (b && Number(packPods) > blendPieces(b)) || (!b && Number(packPods) > 10)
+      ? Number(ORELLI_CONFIG.subGroupPct)
+      : Number(ORELLI_CONFIG.subDiscountPct);
+    if (b && Array.isArray(b.subPlans) && b.subPlans.length > 0) {
+      var plans = b.subPlans.filter(function(sp) { return sp && sp.active !== false && sp.label; });
       var needle = String(freq || '').trim().toLowerCase();
       if (needle) {
-        var matched = plans.find(function(sp) { return String(sp.label || '').trim().toLowerCase() === needle; });
-        if (matched && matched.discount_percent !== undefined) {
-          return Number(matched.discount_percent);
-        }
+        var matched = plans.find(function(sp) {
+          var lbl = String(sp.label || '').trim().toLowerCase();
+          return lbl !== '' && needle.indexOf(lbl) !== -1;
+        });
+        if (matched) return Math.max(0, Math.min(90, Number(matched.discount_percent) || 0));
+        return fallbackPct;
       }
-      if (plans[0] && plans[0].discount_percent !== undefined) {
-        return Number(plans[0].discount_percent);
-      }
+      // No frequency chosen yet (badge display): show the first plan's discount.
+      if (plans[0]) return Math.max(0, Math.min(90, Number(plans[0].discount_percent) || 0));
     }
-    return Number(packPods) > 10 ? Number(ORELLI_CONFIG.subGroupPct) : Number(ORELLI_CONFIG.subDiscountPct);
-  }
-  function getBlendSubRate(packPods, b, freq) {
-    return getBlendSubPct(packPods, b, freq) / 100;
+    return fallbackPct;
   }
 
   function renderHomeCardFooter(variantKey, bIdx) {
@@ -4385,9 +4788,7 @@ body {
       freqWrap.classList.toggle('hidden', !isSub);
     }
 
-    var isBundle = b.productType === 'bundle';
-    var blendPieces = Number(b.pieces) || 10;
-    var pk = { n: blendPieces, m: 1 };
+    var pk = { n: blendPieces(b), m: 1 };
     var modeSubPct = getBlendSubPct(pk.n, b, st.freq);
     var modeSubRate = modeSubPct / 100;
     var subBadgeEl = $('homeSubBadge-' + variantKey + '-' + bIdx);
@@ -4422,21 +4823,6 @@ body {
       }
     }
 
-    var packContainer = $('homePacks-' + variantKey + '-' + bIdx);
-    if (packContainer) {
-      packContainer.querySelectorAll('button').forEach(function(btn, pkIdx) {
-        var pObj = PACKS[pkIdx];
-        if (!pObj) return;
-        var pkQty = getCartQtyForBlendPack(b.id, pObj.n);
-        var isSelected = (pkIdx === st.pk);
-        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-        btn.className = isSelected
-          ? 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition bg-brand text-brandink shadow-xs'
-          : 'flex-1 py-1 text-center text-[11px] font-bold rounded-lg transition text-mute hover:text-ink';
-        btn.innerHTML = pObj.n + ' pods' + (pkQty > 0 ? ' <span class="inline-block w-1.5 h-1.5 rounded-full ' + (isSelected ? 'bg-accent' : 'bg-emerald-600') + ' align-middle ml-0.5" title="' + pkQty + ' in cart"></span>' : '');
-      });
-    }
-
     var ctaWrap = $('homeCtaWrap-' + variantKey + '-' + bIdx);
     if (ctaWrap && b.s) {
       var showStrike = compareMrp > finalPrice;
@@ -4447,12 +4833,12 @@ body {
       if (variantQty > 0) {
         ctaWrap.innerHTML =
           '<div class="w-full rounded-xl border-2 border-brand bg-brand/10 p-1 flex items-center justify-between gap-1.5 shadow-sm">' +
-            '<button type="button" onclick="window.updateCartQty(\'' + itemId + '\', -1)" class="w-8 h-8 rounded-lg bg-surface border border-line text-ink hover:border-brand hover:text-brand font-extrabold text-sm flex items-center justify-center transition shrink-0" aria-label="Decrease quantity">−</button>' +
+            '<button type="button" data-action="cart-qty" data-id="' + escHtml(itemId) + '" data-delta="-1" class="w-8 h-8 rounded-lg bg-surface border border-line text-ink hover:border-brand hover:text-brand font-extrabold text-sm flex items-center justify-center transition shrink-0" aria-label="Decrease quantity">−</button>' +
             '<button type="button" onclick="window.openCart()" class="flex-1 min-w-0 text-center px-1 py-0.5 rounded-lg hover:bg-surface/60 transition" title="Open Cart">' +
               '<span class="block text-[11px] font-extrabold text-brand leading-tight truncate">✓ ' + variantQty + ' in cart</span>' +
               '<span id="homePrice-' + variantKey + '-' + bIdx + '" class="block text-[10px] font-bold text-ink/80 leading-tight whitespace-nowrap">' + priceHtml + '</span>' +
             '</button>' +
-            '<button type="button" onclick="window.updateCartQty(\'' + itemId + '\', 1)" class="w-8 h-8 rounded-lg bg-brand text-brandink hover:opacity-90 font-extrabold text-sm flex items-center justify-center transition shrink-0 shadow-xs" aria-label="Increase quantity">+</button>' +
+            '<button type="button" data-action="cart-qty" data-id="' + escHtml(itemId) + '" data-delta="1" class="w-8 h-8 rounded-lg bg-brand text-brandink hover:opacity-90 font-extrabold text-sm flex items-center justify-center transition shrink-0 shadow-xs" aria-label="Increase quantity">+</button>' +
           '</div>';
       } else {
         ctaWrap.innerHTML =
@@ -4512,9 +4898,7 @@ body {
     var b = BLENDS[bIdx];
     if (!b) return;
     var plans = getProductSubPlans(b);
-    var isBundle = b.productType === 'bundle';
-    var blendPieces = Number(b.pieces) || 10;
-    var pk = { n: blendPieces, m: 1 };
+    var pk = { n: blendPieces(b), m: 1 };
     if (!freq || !plans.some(function(sp) { return sp.label === freq; })) {
       freq = (plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq;
     }
@@ -4525,8 +4909,9 @@ body {
 
     var item = {
       id: getHomeCardItemId(b, pk, st.sub, freq),
+      blendId: b.id,
       title: b.n,
-      variant: pk.n + ' capsules (' + b.i + '/13 Intensity)' + (st.sub ? ' (' + freq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
+      variant: buildBlendVariant(b, st.sub, freq, modeSubPct),
       price: finalPrice,
       qty: 1,
       color: b.c,
@@ -4673,7 +5058,12 @@ body {
     state.product.buy = 'once';
     state.product.q = 1;
     state.product.galleryIdx = 0;
-    location.hash = 'product';
+    var target = '#product/' + encodeURIComponent((BLENDS[idx] && BLENDS[idx].id) || '');
+    if (location.hash === target) {
+      route();
+    } else {
+      location.hash = target;
+    }
   };
 
   window.notifySoldOut = function(blendName) {
@@ -4685,9 +5075,14 @@ body {
       inputPlaceholder: 'you@example.com',
       onConfirm: function(email) {
         postJson(ORELLI_CONFIG.endpoints.notify, { email: email, blend_name: blendName })
-          .then(function() {
-            showToast('Thank you! We will email you once ' + blendName + ' is available.');
-          });
+          .then(function(res) {
+            if (res.ok && res.data && res.data.ok) {
+              showToast('Thank you! We will email you once ' + blendName + ' is available.');
+            } else {
+              showToast((res.data && res.data.message) || 'Could not save your request. Please check the email.');
+            }
+          })
+          .catch(function() { showToast('Could not save your request. Please retry.'); });
       }
     });
   };
@@ -4697,7 +5092,7 @@ body {
   // -------------------------------------------------------------
   function renderProductView() {
     var b = BLENDS[state.product.b];
-    var pk = PACKS[state.product.k];
+    if (!b) return;
 
     document.documentElement.style.setProperty('--bx', b.c);
 
@@ -4739,8 +5134,8 @@ body {
     }
 
     var isBundle = b.productType === 'bundle';
-    var blendPieces = Number(b.pieces) || 10;
-    var activePk = { n: blendPieces, m: 1 };
+    var pieces = blendPieces(b);
+    var activePk = { n: pieces, m: 1 };
 
     // Populate per-product dynamic delivery frequencies in #pFreq
     var plans = getProductSubPlans(b);
@@ -4793,11 +5188,11 @@ body {
     if (isBundle) {
       var bundleDesc = (Array.isArray(b.bundleItems) && b.bundleItems.length > 0)
         ? b.bundleItems.map(function(bi) { return bi.qty + '× ' + bi.name; }).join(', ')
-        : (blendPieces + ' capsules combo');
+        : (pieces + ' capsules combo');
       $('pPacks').innerHTML = `
         <div class="col-span-3 rounded-xl border border-brand bg-brand/5 p-3 text-xs">
           <div class="flex items-center justify-between font-bold text-ink">
-            <span>🎁 Bundle Pack • ${blendPieces} capsules</span>
+            <span>🎁 Bundle Pack • ${pieces} capsules</span>
             <span>${inr(b.p)}</span>
           </div>
           <p class="mt-1 text-[11px] text-mute">Includes: ${bundleDesc}</p>
@@ -4808,7 +5203,7 @@ body {
       $('pPacks').innerHTML = `
         <div class="col-span-3 rounded-xl border border-brand bg-brand/5 p-3 text-xs">
           <div class="flex items-center justify-between font-bold text-ink">
-            <span>☕ ${blendPieces} capsules</span>
+            <span>☕ ${pieces} capsules</span>
             <span>${singleDisc > 0 ? '<span class="text-brand mr-2">' + singleDisc + '% OFF</span>' : ''}${inr(b.p)}</span>
           </div>
         </div>
@@ -4896,6 +5291,10 @@ body {
       state.product.b = +t.dataset.b;
       state.product.galleryIdx = 0;
       $('pMsg').textContent = '';
+      if (BLENDS[state.product.b] && /^#product/.test(location.hash)) {
+        history.replaceState(null, '', location.pathname + location.search + '#product/' + encodeURIComponent(BLENDS[state.product.b].id));
+        lastRoutedLocation = location.pathname + location.search + location.hash;
+      }
       renderProductView();
     } else if (t.dataset.k !== undefined) {
       state.product.k = +t.dataset.k;
@@ -4917,13 +5316,12 @@ body {
       renderProductView();
     } else if (t.id === 'pCta') {
       var b = BLENDS[state.product.b];
+      if (!b) return;
       if (!b.s) {
         window.notifySoldOut(b.n);
         return;
       }
-      var isBundle = b.productType === 'bundle';
-      var blendPieces = Number(b.pieces) || 10;
-      var pk = { n: blendPieces, m: 1 };
+      var pk = { n: blendPieces(b), m: 1 };
       var isSub = state.product.buy === 'sub';
       var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
       var modeSubPct = getBlendSubPct(pk.n, b, pdpFreq);
@@ -4933,8 +5331,9 @@ body {
 
       var item = {
         id: getHomeCardItemId(b, pk, isSub, pdpFreq),
+        blendId: b.id,
         title: b.n,
-        variant: pk.n + ' capsules (' + b.i + '/13 Intensity)' + (isSub ? ' (' + pdpFreq + ' • ' + modeSubPct + '% Off)' : ' (One-time)'),
+        variant: buildBlendVariant(b, isSub, pdpFreq, modeSubPct),
         price: unitPrice,
         qty: state.product.q,
         color: b.c,
@@ -4967,6 +5366,10 @@ body {
       `;
     }).join('');
 
+    if (!BLENDS.some(isBuilderEligible)) {
+      $('bList').innerHTML = '<p class="py-6 text-center text-sm text-mute">No capsules are available for custom packs right now. Please check back soon.</p>';
+      return;
+    }
     $('bList').innerHTML = BLENDS.map(function(b, i) {
       if (b.allowBuilder === false || b.productType === 'bundle') return '';
       return `
@@ -4979,7 +5382,7 @@ body {
               <span class="text-[10px] bg-surface border border-line font-extrabold px-1.5 py-0.2 rounded">${b.i}/13</span>
             </div>
             <p class="text-xs text-mute mt-0.5 line-clamp-1">${b.t}</p>
-            <p class="text-[11px] text-mute font-medium mt-0.5">${inr(b.p / 10)} / capsule • ${b.serve[0]}</p>
+            <p class="text-[11px] text-mute font-medium mt-0.5">${inr(b.p / blendPieces(b))} / capsule${b.serve && b.serve[0] ? ' • ' + b.serve[0] : ''}</p>
           </div>
           ${b.s ? `
             <div class="flex items-center border-2 border-line rounded-full bg-surface">
@@ -4995,6 +5398,61 @@ body {
     }).join('');
   }
 
+  function clampBuilderSizeIdx(k) {
+    if (BUILDER_SIZES.length === 0) return 0;
+    k = Math.floor(Number(k) || 0);
+    return Math.max(0, Math.min(BUILDER_SIZES.length - 1, k));
+  }
+
+  function currentBuilderSize() {
+    state.builder.k = clampBuilderSizeIdx(state.builder.k);
+    return BUILDER_SIZES[state.builder.k] || null;
+  }
+
+  // Same arithmetic as the server: per-capsule = price / pieces, pack = round(subtotal) - round(subtotal * d).
+  function computeBuilderTotals(sz) {
+    var subtotal = 0;
+    var breakdown = [];
+    state.builder.q.forEach(function(q, i) {
+      var b = BLENDS[i];
+      if (q > 0 && b) {
+        breakdown.push(q + '× ' + b.n);
+        subtotal += q * (b.p / blendPieces(b));
+      }
+    });
+    var packDiscount = Math.round(subtotal * (sz ? Number(sz.d) || 0 : 0));
+    var packPrice = Math.round(subtotal) - packDiscount;
+    var isSub = !!(ORELLI_CONFIG.subEnabled && state.builder.buy === 'sub');
+    var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subBuilderRate) : 0;
+    return {
+      subtotal: subtotal,
+      breakdown: breakdown,
+      packDiscount: packDiscount,
+      packPrice: packPrice,
+      isSub: isSub,
+      subDiscount: subDiscount,
+      total: packPrice - subDiscount
+    };
+  }
+
+  function syncBuilderFreqSelects(freq) {
+    ['bFreq', 'bStepFreq', 'bMobFreq'].forEach(function(id) {
+      var sel = document.getElementById(id);
+      if (sel && freq && sel.value !== freq) {
+        var hasOpt = Array.prototype.some.call(sel.options, function(o) { return o.value === freq; });
+        if (hasOpt) sel.value = freq;
+      }
+    });
+  }
+
+  // Called by every builder cadence <select>; keeps them in sync and stores the chosen frequency.
+  window.syncBuilderFreq = function(freq) {
+    if (!freq) return;
+    state.builder.freq = freq;
+    syncBuilderFreqSelects(freq);
+    if (typeof renderBuilderView === 'function' && $('builderView') && !$('builderView').hidden) renderBuilderView();
+  };
+
   function sumBuilderPods() {
     return state.builder.q.reduce(function(a, b) { return a + b; }, 0);
   }
@@ -5002,8 +5460,11 @@ body {
   function renderBuilderView() {
     initBuilderDOM();
 
-    var sz = BUILDER_SIZES[state.builder.k] || BUILDER_SIZES[0];
-    if (!sz) return;
+    var sz = currentBuilderSize();
+    if (!sz) {
+      document.querySelectorAll('.bCta').forEach(function(btn) { btn.disabled = true; });
+      return;
+    }
     var target = sz.n;
     var current = sumBuilderPods();
     var remaining = target - current;
@@ -5019,19 +5480,15 @@ body {
     document.querySelectorAll('[data-d]').forEach(function(e) {
       var i = +e.dataset.i;
       var d = +e.dataset.d;
-      e.disabled = d > 0 ? (remaining <= 0 || !BLENDS[i] || !BLENDS[i].s) : (state.builder.q[i] <= 0);
+      e.disabled = d > 0 ? (remaining <= 0 || !isBuilderEligible(BLENDS[i])) : (state.builder.q[i] <= 0);
     });
 
-    var subtotal = 0;
-    state.builder.q.forEach(function(q, i) {
-      subtotal += q * (BLENDS[i].p / 10);
-    });
-    var packDiscount = Math.round(subtotal * sz.d);
-    var packPrice = subtotal - packDiscount;
-
-    var isSub = ORELLI_CONFIG.subEnabled && state.builder.buy === 'sub';
-    var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subBuilderRate) : 0;
-    var total = packPrice - subDiscount;
+    var calc = computeBuilderTotals(sz);
+    var subtotal = calc.subtotal;
+    var packDiscount = calc.packDiscount;
+    var isSub = calc.isSub;
+    var subDiscount = calc.subDiscount;
+    var total = calc.total;
 
     var pct = Math.min(100, Math.round((current / target) * 100));
     $('bCount').textContent = current + ' of ' + target + ' capsules added';
@@ -5113,9 +5570,15 @@ body {
       $('bMobFreq').classList.toggle('hidden', !isSub);
     }
 
-    $('bShip').textContent = total >= ORELLI_CONFIG.freeShipMin 
-      ? '✓ Free Pan India Express Shipping (1-2 Days) applied!' 
+    var builderFreeShip = total >= ORELLI_CONFIG.freeShipMin || total === 0;
+    $('bShip').textContent = total >= ORELLI_CONFIG.freeShipMin
+      ? '✓ Free Pan India Express Shipping (1-2 Days) applied!'
       : 'Add ' + inr(ORELLI_CONFIG.freeShipMin - total) + ' more for Free Delivery (Standard shipping ₹' + ORELLI_CONFIG.stdShipFee + ').';
+    if ($('bShipFee')) {
+      $('bShipFee').textContent = builderFreeShip ? 'FREE' : inr(ORELLI_CONFIG.stdShipFee);
+      $('bShipFee').className = builderFreeShip ? 'font-bold text-brand' : 'font-bold text-ink';
+    }
+    syncBuilderFreqSelects(state.builder.freq);
 
     document.querySelectorAll('.bCta').forEach(function(btn) {
       btn.disabled = (remaining !== 0);
@@ -5137,22 +5600,27 @@ body {
       $('bMsg').textContent = '';
       renderBuilderView();
     } else if (t.dataset.size !== undefined) {
-      state.builder.k = +t.dataset.size;
+      state.builder.k = clampBuilderSizeIdx(+t.dataset.size);
       $('bMsg').textContent = '';
-      while (sumBuilderPods() > BUILDER_SIZES[state.builder.k].n) {
+      var sizeMax = currentBuilderSize() ? currentBuilderSize().n : 0;
+      while (sumBuilderPods() > sizeMax) {
+        var trimmed = false;
         for (var i = state.builder.q.length - 1; i >= 0; i--) {
           if (state.builder.q[i] > 0) {
             state.builder.q[i]--;
+            trimmed = true;
             break;
           }
         }
+        if (!trimmed) break;
       }
       renderBuilderView();
     } else if (t.dataset.i !== undefined) {
       var idx = +t.dataset.i;
       var dir = +t.dataset.d;
-      var max = BUILDER_SIZES[state.builder.k].n;
-      if (dir > 0 && sumBuilderPods() >= max) return;
+      if (!currentBuilderSize()) return;
+      var max = currentBuilderSize().n;
+      if (dir > 0 && (sumBuilderPods() >= max || !isBuilderEligible(BLENDS[idx]))) return;
       if (dir < 0 && state.builder.q[idx] <= 0) return;
       state.builder.q[idx] += dir;
       $('bMsg').textContent = '';
@@ -5163,8 +5631,12 @@ body {
       renderBuilderView();
     } else if (t.dataset.act === 'fill') {
       var available = [];
-      BLENDS.forEach(function(b, i) { if (b.s) available.push(i); });
-      var target = BUILDER_SIZES[state.builder.k].n;
+      BLENDS.forEach(function(b, i) { if (isBuilderEligible(b)) available.push(i); });
+      if (available.length === 0 || !currentBuilderSize()) {
+        $('bMsg').textContent = 'No capsules are available for custom packs right now.';
+        return;
+      }
+      var target = currentBuilderSize().n;
       state.builder.q = BLENDS.map(function() { return 0; });
       var ptr = 0;
       while (sumBuilderPods() < target) {
@@ -5179,7 +5651,7 @@ body {
   });
 
   window.addBuilderPackToCart = function() {
-      var sz = BUILDER_SIZES[state.builder.k] || BUILDER_SIZES[0];
+      var sz = currentBuilderSize();
       if (!sz) return;
       var currentPods = Number(sumBuilderPods());
       var targetPods = Number(sz.n);
@@ -5188,26 +5660,17 @@ body {
         return;
       }
 
-      var breakdown = [];
-      var subtotal = 0;
-      state.builder.q.forEach(function(q, i) {
-        if (q > 0) {
-          breakdown.push(q + '× ' + BLENDS[i].n);
-          subtotal += q * (BLENDS[i].p / 10);
-        }
-      });
-      var packDiscount = Math.round(subtotal * sz.d);
-      var packPrice = subtotal - packDiscount;
-      var isSub = state.builder.buy === 'sub';
-      var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subBuilderRate) : 0;
-      var totalPrice = packPrice - subDiscount;
-      var freq = ($('bFreq') && $('bFreq').value) || ORELLI_CONFIG.defaultFreq;
+      var calc = computeBuilderTotals(sz);
+      if (calc.breakdown.length === 0) return;
+      var isSub = calc.isSub;
+      var freq = state.builder.freq || ORELLI_CONFIG.defaultFreq;
 
       var item = {
         id: 'custom-pack-' + sz.n + (isSub ? '-sub-' + slugifyFreq(freq) : '') + '-' + Date.now(),
         title: 'Custom ' + sz.n + '-Capsule Pack',
-        variant: breakdown.join(', ') + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subBuilderPct + '% Sub Off)' : ' (One-time)'),
-        price: totalPrice,
+        variant: calc.breakdown.join(', ') + builderVariantSuffix(isSub, freq),
+        price: calc.total,
+        packBase: calc.packPrice,
         qty: 1,
         color: '#154734',
         isSub: isSub,
@@ -5316,6 +5779,8 @@ body {
 
   var QUIZ_FALLBACK_ORDER = @json($quizFallbackOrder);
 
+  var QUIZ_TOTAL_STEPS = Math.max(1, Array.isArray(QUIZ_QUESTIONS) ? QUIZ_QUESTIONS.length : 5);
+
   var quizState = window.quizState = {
     step: 0, // 0 = start, 1..5 = questions, 6 = loading, 7 = results
     answers: {},
@@ -5332,7 +5797,11 @@ body {
   window.closeQuizModal = function() {
     window.closeModal('quizModal');
     if (location.hash === '#quiz') {
-      history.replaceState(null, null, ' ');
+      history.replaceState(null, '', location.pathname === '/quiz' ? '/' : location.pathname + location.search);
+      lastRoutedLocation = location.pathname + location.search + location.hash;
+    } else if (location.pathname === '/quiz') {
+      history.replaceState(null, '', '/');
+      lastRoutedLocation = '/';
     }
   };
 
@@ -5363,10 +5832,10 @@ body {
     var qData = QUIZ_QUESTIONS[qIdx];
     if (!qData) return;
 
-    var pct = Math.round((quizState.step / 5) * 100);
+    var pct = Math.round((quizState.step / QUIZ_TOTAL_STEPS) * 100);
     $('quizProgressBar').style.width = pct + '%';
     $('quizProgressPercent').textContent = pct + '%';
-    $('quizStepIndicator').textContent = 'Step ' + quizState.step + ' of 5: ' + qData.topic;
+    $('quizStepIndicator').textContent = 'Step ' + quizState.step + ' of ' + QUIZ_TOTAL_STEPS + ': ' + qData.topic;
 
     $('quizQuestionCategory').textContent = qData.category;
     $('quizQuestionText').textContent = qData.question;
@@ -5405,7 +5874,7 @@ body {
   window.selectQuizOption = function(code) {
     quizState.answers['q' + quizState.step] = code;
 
-    if (quizState.step < 5) {
+    if (quizState.step < QUIZ_TOTAL_STEPS) {
       quizState.step++;
       window.renderQuizQuestion();
     } else {
@@ -5446,47 +5915,105 @@ body {
     }, 1400);
   };
 
-  window.computeQuizResults = function() {
-    var scores = { torino: 0, nordic: 0, lisboa: 0, sidamo: 0, andes: 0 };
+  function quizScoreMatrix(qNum, code) {
+    var qData = QUIZ_QUESTIONS[qNum - 1];
+    var table = (qData && qData.id && QUIZ_SCORING[qData.id]) || QUIZ_SCORING['q' + qNum] || null;
+    if (!table || code === undefined || code === null) return null;
+    var m = table[code];
+    return (m && typeof m === 'object') ? m : null;
+  }
 
-    for (var q = 1; q <= 5; q++) {
-      var code = quizState.answers['q' + q];
-      var matrix = QUIZ_SCORING['q' + q][code];
+  window.computeQuizResults = function() {
+    var keys = Object.keys(QUIZ_BLENDS || {});
+    if (keys.length === 0) {
+      $('quizLoadingScreen').classList.add('hidden');
+      $('quizResultsScreen').classList.remove('hidden');
+      $('quizResultsScreen').innerHTML = '<div class="p-6 text-center text-sm text-mute">Our quiz recommendations are being updated. <a href="#series" class="underline font-bold text-brand" onclick="window.closeQuizModal()">Browse all blends →</a></div>';
+      return;
+    }
+    var scores = {};
+    keys.forEach(function(k) { scores[k] = 0; });
+
+    for (var q = 1; q <= QUIZ_TOTAL_STEPS; q++) {
+      var matrix = quizScoreMatrix(q, quizState.answers['q' + q]);
       if (matrix) {
-        for (var b in scores) {
-          scores[b] += (matrix[b] || 0);
-        }
+        keys.forEach(function(k) { scores[k] += Number(matrix[k]) || 0; });
       }
     }
 
-    // Sort blends with the 3-step tie-breaker
-    var blendsList = ['torino', 'nordic', 'lisboa', 'sidamo', 'andes'];
+    var fallbackIdx = function(k) {
+      var i = Array.isArray(QUIZ_FALLBACK_ORDER) ? QUIZ_FALLBACK_ORDER.indexOf(k) : -1;
+      return i === -1 ? 999 : i;
+    };
+    var tieScore = function(qNum, k) {
+      var m = quizScoreMatrix(qNum, quizState.answers['q' + qNum]);
+      return m ? (Number(m[k]) || 0) : 0;
+    };
+
+    var blendsList = keys.slice();
     blendsList.sort(function(a, b) {
-      // Primary: total score
       if (scores[b] !== scores[a]) return scores[b] - scores[a];
-
-      // Step 1: Higher score on Q2 (Guilty Pleasure)
-      var q2A = QUIZ_SCORING.q2[quizState.answers.q2][a] || 0;
-      var q2B = QUIZ_SCORING.q2[quizState.answers.q2][b] || 0;
-      if (q2B !== q2A) return q2B - q2A;
-
-      // Step 2: Higher score on Q1 (Brew Style)
-      var q1A = QUIZ_SCORING.q1[quizState.answers.q1][a] || 0;
-      var q1B = QUIZ_SCORING.q1[quizState.answers.q1][b] || 0;
-      if (q1B !== q1A) return q1B - q1A;
-
-      // Step 3: Fallback priority
-      return QUIZ_FALLBACK_ORDER.indexOf(a) - QUIZ_FALLBACK_ORDER.indexOf(b);
+      // Tie-breakers: Q2 (Guilty Pleasure), then Q1 (Brew Style), then fallback priority.
+      var q2 = tieScore(2, b) - tieScore(2, a);
+      if (q2 !== 0) return q2;
+      var q1 = tieScore(1, b) - tieScore(1, a);
+      if (q1 !== 0) return q1;
+      return fallbackIdx(a) - fallbackIdx(b);
     });
 
     quizState.result = {
       bestKey: blendsList[0],
-      runnerKey: blendsList[1],
+      runnerKey: blendsList[1] || null,
       scores: scores
     };
 
     window.renderQuizResults();
   };
+
+  // Real catalog pricing for a quiz recommendation (pieces + per-frequency subscription discount).
+  function quizBlendPricing(key, isSub, freq) {
+    var qb = QUIZ_BLENDS[key];
+    if (!qb) return null;
+    var b = findBlendById(qb.id);
+    var pieces = b ? blendPieces(b) : 10;
+    var base = b ? Number(b.p) : Number(qb.price);
+    var canSub = !!(isSub && ORELLI_CONFIG.subEnabled && (!b || b.allowSub !== false));
+    var pct = canSub ? (b ? getBlendSubPct(pieces, b, freq) : Number(ORELLI_CONFIG.subDiscountPct)) : 0;
+    return {
+      quiz: qb,
+      blend: b,
+      pieces: pieces,
+      base: Math.round(base),
+      isSub: canSub,
+      pct: pct,
+      price: canSub ? Math.round(base * (1 - pct / 100)) : Math.round(base),
+      inStock: b ? !!b.s : qb.inStock !== false
+    };
+  }
+
+  function quizCartItem(pr, freq) {
+    var b = pr.blend;
+    var qb = pr.quiz;
+    var f = pr.isSub ? freq : null;
+    return {
+      id: getBlendCartItemId(qb.id, pr.pieces, pr.isSub, f),
+      blendId: qb.id,
+      title: b ? b.n : qb.name,
+      variant: b
+        ? buildBlendVariant(b, pr.isSub, f, pr.pct)
+        : (pr.pieces + ' capsules (' + qb.intensity + ' Intensity)' + (pr.isSub ? ' (' + freqShort(f) + ' • ' + pr.pct + '% Off)' : ' (One-time)')),
+      price: pr.price,
+      qty: 1,
+      color: (b && b.c) || qb.color,
+      isSub: pr.isSub,
+      subFreq: f
+    };
+  }
+
+  function stripFreeDeliveryClaim(text) {
+    var parts = String(text || '').match(/[^.!?]+[.!?]*/g) || [];
+    return parts.filter(function(p) { return !/free[^.!?]*(deliver|shipping)/i.test(p); }).join(' ').trim();
+  }
 
   window.renderQuizResults = function() {
     quizState.step = 7;
@@ -5494,37 +6021,84 @@ body {
     $('quizResultsScreen').classList.remove('hidden');
     $('quizStepIndicator').textContent = 'Your Taste Profile';
 
-    var best = QUIZ_BLENDS[quizState.result.bestKey];
-    var runner = QUIZ_BLENDS[quizState.result.runnerKey];
-
-    var quizSubChecked = Boolean(quizState.isSub);
+    var quizSubChecked = !!(ORELLI_CONFIG.subEnabled && quizState.isSub);
     var quizFreqVal = quizState.subFreq || ORELLI_CONFIG.defaultFreq;
-    var subFactor = (ORELLI_CONFIG.subEnabled && quizSubChecked) ? (1 - ORELLI_CONFIG.subDiscountRate) : 1;
-    var bestPrice = Math.round(best.price * subFactor);
-    var runnerPrice = Math.round(runner.price * subFactor);
+    var bestPr = quizBlendPricing(quizState.result.bestKey, quizSubChecked, quizFreqVal);
+    var runnerPr = quizState.result.runnerKey ? quizBlendPricing(quizState.result.runnerKey, quizSubChecked, quizFreqVal) : null;
+    if (!bestPr) return;
+    var best = bestPr.quiz;
+    var runner = runnerPr ? runnerPr.quiz : null;
 
-    var duoSubtotal = bestPrice + runnerPrice;
-    var duoDiscountRate = (ORELLI_CONFIG.quizDuoDiscountPct || 10) / 100;
-    var duoDiscount = Math.round(duoSubtotal * duoDiscountRate);
-    var duoTotal = duoSubtotal - duoDiscount;
+    var duoSubtotal = bestPr.price + (runnerPr ? runnerPr.price : 0);
+    var duoCoupon = String(ORELLI_CONFIG.welcomeCoupon || '').trim();
+    var duoQualifiesFreeShip = duoSubtotal >= ORELLI_CONFIG.freeShipMin;
+    var duoSubtitle = duoQualifiesFreeShip ? ORELLI_CONFIG.quizDuoSubtitle : stripFreeDeliveryClaim(ORELLI_CONFIG.quizDuoSubtitle);
+    var duoShipLine = duoQualifiesFreeShip
+      ? '✓ Qualifies for FREE express delivery.'
+      : 'Add ' + inr(ORELLI_CONFIG.freeShipMin - duoSubtotal) + ' more for free delivery.';
+
+    var quizSubPctLabel = bestPr.isSub ? bestPr.pct : getBlendSubPct(bestPr.pieces, bestPr.blend, quizFreqVal);
 
     var quizSubControlHtml = ORELLI_CONFIG.subEnabled ? `
       <div class="p-3 rounded-2xl border border-line bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <label class="flex items-center gap-2 text-xs font-bold text-ink cursor-pointer select-none">
           <input type="checkbox" id="quizSubToggle" ${quizSubChecked ? 'checked' : ''} onchange="window.toggleQuizSub(this.checked)" class="accent-brand rounded cursor-pointer">
-          <span>${ORELLI_CONFIG.subTitle}</span>
-          <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">${ORELLI_CONFIG.subDiscountPct}% OFF</span>
+          <span>${escHtml(ORELLI_CONFIG.subTitle)}</span>
+          <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">${escHtml(quizSubPctLabel)}% OFF</span>
         </label>
         <div class="${quizSubChecked ? 'flex' : 'hidden'} items-center gap-1.5">
           <span class="text-[11px] text-mute font-medium">Deliver:</span>
           <select id="quizSubFreq" onchange="window.updateQuizSubFreq(this.value)" class="rounded-lg border border-brand/40 bg-bg text-ink px-2 py-1 text-[11px] font-bold">
             ${getAvailableSubFreqs().map(function(freqLabel) {
-              var safeFreq = String(freqLabel).replace(/"/g, '&quot;');
-              return '<option value="' + safeFreq + '"' + (freqLabel === quizFreqVal ? ' selected' : '') + '>' + safeFreq + '</option>';
+              return '<option value="' + escHtml(freqLabel) + '"' + (freqLabel === quizFreqVal ? ' selected' : '') + '>' + escHtml(freqLabel) + '</option>';
             }).join('')}
           </select>
         </div>
       </div>
+    ` : '';
+
+    var runnerHtml = runner ? `
+        <!-- RANK #2: THE RUNNER-UP (Secondary Card) -->
+        <div class="p-3.5 sm:p-4 rounded-2xl border border-line bg-surface/70 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white text-base shrink-0 shadow-2xs" style="background:${escHtml(runner.color)}">
+              ☕
+            </div>
+            <div class="min-w-0">
+              <span class="text-[9px] font-bold bg-accent/30 text-accent px-1.5 py-0.2 rounded">🥈 Rank #2 • Runner-Up</span>
+              <h5 class="font-bold text-xs sm:text-sm text-ink truncate mt-0.5">${escHtml(runner.name)} (${escHtml(runner.intensity)})</h5>
+              <p class="text-[11px] text-mute truncate">${escHtml(runner.notes)}</p>
+            </div>
+          </div>
+          ${runnerPr.inStock ? `
+          <button type="button" onclick="window.addQuizBlendToCart('${escHtml(quizState.result.runnerKey)}')" class="border border-line hover:border-brand text-ink hover:text-brand px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0">
+            Add ${inr(runnerPr.price)}
+          </button>` : '<span class="text-[11px] font-bold text-mute shrink-0">Sold out</span>'}
+        </div>
+    ` : '';
+
+    var duoHtml = (ORELLI_CONFIG.quizDuoEnabled && runner && bestPr.inStock && runnerPr.inStock) ? `
+        <!-- BUNDLE ACCELERATOR: TASTE THE DUO -->
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-brand/15 to-accent/15 border border-brand/30 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <span>🎁</span>
+              <span>${escHtml(ORELLI_CONFIG.quizDuoTitle)}</span>
+            </div>
+            ${duoCoupon ? `<span class="bg-accent text-ink text-[10px] font-bold px-2 py-0.5 rounded">Code ${escHtml(duoCoupon)}</span>` : ''}
+          </div>
+          ${duoSubtitle ? `<p class="text-[11px] text-mute">${escHtml(duoSubtitle)}</p>` : ''}
+          <p class="text-[11px] text-mute">${escHtml(duoShipLine)}${duoCoupon ? ' Code ' + escHtml(duoCoupon) + ' is validated &amp; applied in your cart.' : ''}</p>
+          <div class="flex items-center justify-between pt-1">
+            <div class="flex items-baseline gap-2">
+              <span class="font-bold text-base text-ink">${inr(duoSubtotal)}</span>
+              ${duoCoupon ? '<span class="text-[10px] text-mute">before coupon</span>' : ''}
+            </div>
+            <button type="button" onclick="window.addQuizDuoToCart('${escHtml(quizState.result.bestKey)}', '${escHtml(quizState.result.runnerKey)}')" class="bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold hover:opacity-95 transition shadow flex items-center gap-1">
+              <span>Add Both as Duo Pack</span> <span>⚡</span>
+            </button>
+          </div>
+        </div>
     ` : '';
 
     var html = `
@@ -5546,74 +6120,37 @@ body {
               ★ Rank #1 • Your Soulmate
             </span>
             <span class="text-xs font-bold text-brand bg-surface border border-line px-2.5 py-0.5 rounded-full">
-              Intensity ${best.intensity}
+              Intensity ${escHtml(best.intensity)}
             </span>
           </div>
 
           <div class="flex gap-4 items-start">
-            <div class="w-14 h-14 rounded-2xl flex items-center justify-center font-bold text-white text-2xl shrink-0 shadow-sm" style="background:${best.color}">
+            <div class="w-14 h-14 rounded-2xl flex items-center justify-center font-bold text-white text-2xl shrink-0 shadow-sm" style="background:${escHtml(best.color)}">
               ☕
             </div>
             <div class="flex-1 min-w-0">
-              <span class="text-[10px] font-bold text-mute uppercase tracking-wider">${best.badge} • ${best.roast}</span>
-              <h4 class="font-display font-bold text-xl text-ink leading-tight">${best.name}</h4>
-              <p class="text-xs text-brand font-semibold mt-0.5">${best.notes}</p>
-              <p class="text-xs text-mute mt-1.5 leading-relaxed">${best.desc}</p>
+              <span class="text-[10px] font-bold text-mute uppercase tracking-wider">${escHtml(best.badge)} • ${escHtml(best.roast)}</span>
+              <h4 class="font-display font-bold text-xl text-ink leading-tight">${escHtml(best.name)}</h4>
+              <p class="text-xs text-brand font-semibold mt-0.5">${escHtml(best.notes)}</p>
+              <p class="text-xs text-mute mt-1.5 leading-relaxed">${escHtml(best.desc)}</p>
             </div>
           </div>
 
           <div class="mt-4 pt-3 border-t border-line flex items-center justify-between gap-3">
             <div>
-              <span class="text-xs text-mute block font-medium">10 Aluminium Pods${quizSubChecked ? ' • ' + quizFreqVal : ''}</span>
-              <span class="font-bold text-lg text-ink">${quizSubChecked ? '<span class="text-xs line-through text-mute mr-1 font-normal">₹' + best.price + '</span>' : ''}₹${bestPrice}</span>
+              <span class="text-xs text-mute block font-medium">${bestPr.pieces} Aluminium Capsules${bestPr.isSub ? ' • ' + escHtml(quizFreqVal) : ''}</span>
+              <span class="font-bold text-lg text-ink">${bestPr.isSub ? '<span class="text-xs line-through text-mute mr-1 font-normal">' + inr(bestPr.base) + '</span>' : ''}${inr(bestPr.price)}</span>
             </div>
-            <button type="button" onclick="window.addQuizBlendToCart('${quizState.result.bestKey}')" class="bg-brand text-brandink px-5 py-2.5 rounded-full text-xs font-bold hover:opacity-95 transition shadow flex items-center gap-1.5">
-              <span>Add 10-Pack to Cart</span> <span>&rarr;</span>
-            </button>
+            ${bestPr.inStock ? `
+            <button type="button" onclick="window.addQuizBlendToCart('${escHtml(quizState.result.bestKey)}')" class="bg-brand text-brandink px-5 py-2.5 rounded-full text-xs font-bold hover:opacity-95 transition shadow flex items-center gap-1.5">
+              <span>Add ${bestPr.pieces}-Pack to Cart</span> <span>&rarr;</span>
+            </button>` : '<span class="text-xs font-bold text-mute">Sold out</span>'}
           </div>
         </div>
 
-        <!-- RANK #2: THE RUNNER-UP (Secondary Card) -->
-        <div class="p-3.5 sm:p-4 rounded-2xl border border-line bg-surface/70 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white text-base shrink-0 shadow-2xs" style="background:${runner.color}">
-              ☕
-            </div>
-            <div class="min-w-0">
-              <span class="text-[9px] font-bold bg-accent/30 text-accent px-1.5 py-0.2 rounded">🥈 Rank #2 • Runner-Up</span>
-              <h5 class="font-bold text-xs sm:text-sm text-ink truncate mt-0.5">${runner.name} (${runner.intensity})</h5>
-              <p class="text-[11px] text-mute truncate">${runner.notes}</p>
-            </div>
-          </div>
-          <button type="button" onclick="window.addQuizBlendToCart('${quizState.result.runnerKey}')" class="border border-line hover:border-brand text-ink hover:text-brand px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0">
-            Add ₹${runnerPrice}
-          </button>
-        </div>
+        ${runnerHtml}
 
-        ${ORELLI_CONFIG.quizDuoEnabled ? `
-        <!-- BUNDLE ACCELERATOR: TASTE THE DUO -->
-        <div class="p-4 rounded-2xl bg-gradient-to-r from-brand/15 to-accent/15 border border-brand/30 space-y-2">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1.5 text-xs font-bold text-ink">
-              <span>🎁</span>
-              <span>${ORELLI_CONFIG.quizDuoTitle}</span>
-            </div>
-            <span class="bg-accent text-ink text-[10px] font-bold px-2 py-0.5 rounded">${ORELLI_CONFIG.quizDuoDiscountPct}% OFF</span>
-          </div>
-          <p class="text-[11px] text-mute">
-            ${ORELLI_CONFIG.quizDuoSubtitle}
-          </p>
-          <div class="flex items-center justify-between pt-1">
-            <div class="flex items-baseline gap-2">
-              <span class="font-bold text-base text-ink">₹${duoTotal}</span>
-              <span class="text-xs text-mute line-through">₹${duoSubtotal}</span>
-            </div>
-            <button type="button" onclick="window.addQuizDuoToCart('${quizState.result.bestKey}', '${quizState.result.runnerKey}')" class="bg-brand text-brandink px-4 py-2 rounded-full text-xs font-bold hover:opacity-95 transition shadow flex items-center gap-1">
-              <span>Add Both as Duo Pack</span> <span>⚡</span>
-            </button>
-          </div>
-        </div>
-        ` : ''}
+        ${duoHtml}
 
         <!-- Footer / Retake -->
         <div class="pt-2 text-center">
@@ -5639,74 +6176,47 @@ body {
   };
 
   window.addQuizBlendToCart = function(blendKey) {
-    var b = QUIZ_BLENDS[blendKey];
-    if (!b) return;
-    var isSub = !!(ORELLI_CONFIG.subEnabled && quizState.isSub);
     var freq = quizState.subFreq || ORELLI_CONFIG.defaultFreq;
-    var unitPrice = isSub ? Math.round(b.price * (1 - ORELLI_CONFIG.subDiscountRate)) : b.price;
-
-    window.addItemToCart({
-      id: getBlendCartItemId(b.id, 10, isSub, freq),
-      blendId: b.id,
-      title: b.name,
-      variant: '10 pods (' + b.intensity + ' Intensity)' + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
-      price: unitPrice,
-      qty: 1,
-      color: b.color,
-      isSub: isSub,
-      subFreq: isSub ? freq : null
-    });
-
+    var pr = quizBlendPricing(blendKey, quizState.isSub, freq);
+    if (!pr || !pr.inStock) return;
+    window.addItemToCart(quizCartItem(pr, freq));
     window.closeQuizModal();
     window.openCart();
   };
 
   window.addQuizDuoToCart = function(bestKey, runnerKey) {
-    var b1 = QUIZ_BLENDS[bestKey];
-    var b2 = QUIZ_BLENDS[runnerKey];
-    if (!b1 || !b2) return;
-    var isSub = !!(ORELLI_CONFIG.subEnabled && quizState.isSub);
     var freq = quizState.subFreq || ORELLI_CONFIG.defaultFreq;
-    var factor = isSub ? (1 - ORELLI_CONFIG.subDiscountRate) : 1;
+    var p1 = quizBlendPricing(bestKey, quizState.isSub, freq);
+    var p2 = quizBlendPricing(runnerKey, quizState.isSub, freq);
+    if (!p1 || !p2 || !p1.inStock || !p2.inStock) return;
 
-    window.addItemToCart({
-      id: getBlendCartItemId(b1.id, 10, isSub, freq),
-      blendId: b1.id,
-      title: b1.name,
-      variant: '10 pods (' + b1.intensity + ' Intensity)' + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
-      price: Math.round(b1.price * factor),
-      qty: 1,
-      color: b1.color,
-      isSub: isSub,
-      subFreq: isSub ? freq : null
-    });
+    window.addItemToCart(quizCartItem(p1, freq));
+    window.addItemToCart(quizCartItem(p2, freq));
 
-    window.addItemToCart({
-      id: getBlendCartItemId(b2.id, 10, isSub, freq),
-      blendId: b2.id,
-      title: b2.name,
-      variant: '10 pods (' + b2.intensity + ' Intensity)' + (isSub ? ' (' + freq + ' • ' + ORELLI_CONFIG.subDiscountPct + '% Off)' : ' (One-time)'),
-      price: Math.round(b2.price * factor),
-      qty: 1,
-      color: b2.color,
-      isSub: isSub,
-      subFreq: isSub ? freq : null
-    });
-
-    var duoCoupon = ORELLI_CONFIG.welcomeCoupon || 'WELCOME10';
-    state.discountCode = duoCoupon;
-    state.discountRate = (ORELLI_CONFIG.quizDuoDiscountPct || 10) / 100;
-    window.saveCart();
     window.closeQuizModal();
     window.openCart();
-    window.openCart();
-  };
 
+    // Apply the promo code through the normal server-validated coupon path (never a client-side fake rate).
+    var duoCoupon = String(ORELLI_CONFIG.welcomeCoupon || '').trim();
+    if (duoCoupon && !state.discountCode) {
+      if ($('couponInput')) $('couponInput').value = duoCoupon.toUpperCase();
+      window.applyCoupon().then(function(result) {
+        if (result && result.message) showToast(result.message);
+      });
+    }
+  };
 
   // -------------------------------------------------------------
   // SPA ROUTING
   // -------------------------------------------------------------
-  function route() {
+  var lastRoutedLocation = null;
+
+  function route(evt) {
+    // hashchange and popstate can both fire for one Back navigation: route each location only once.
+    var locKey = location.pathname + location.search + location.hash;
+    if (evt && (evt.type === 'hashchange' || evt.type === 'popstate') && locKey === lastRoutedLocation) return;
+    lastRoutedLocation = locKey;
+
     var pathToHash = {
       '/blends': '#series',
       '/custom-pack': '#builder',
@@ -5718,6 +6228,21 @@ body {
       '/quiz': '#quiz'
     };
     var h = location.hash || pathToHash[location.pathname] || '';
+    // Deep links: #product/<slug>
+    var productMatch = h.match(/^#product(?:\/(.+))?$/);
+    if (productMatch && productMatch[1]) {
+      var slug = decodeURIComponent(productMatch[1]);
+      var pIdx = BLENDS.findIndex(function(b) { return b.id === slug; });
+      if (pIdx !== -1 && pIdx !== state.product.b) {
+        state.product.b = pIdx;
+        state.product.k = 0;
+        state.product.buy = 'once';
+        state.product.q = 1;
+        state.product.galleryIdx = 0;
+      }
+    }
+    if (productMatch) h = '#product';
+    if (h === '#product' && BLENDS.length === 0) h = '';
     var showProduct = (h === '#product');
     var showBuilder = (h === '#builder');
     var showContact = (h === '#contact');
@@ -5907,7 +6432,7 @@ body {
     '#origins': '/origins',
     '#story': '/our-story',
     '#sustainability': '/sustainability',
-    '#faqs': '#faqs' ? '/faqs' : '/faqs',
+    '#faqs': '/faqs',
     '#contact': '/contact',
     '#quiz': '/quiz'
   };
@@ -5917,7 +6442,7 @@ body {
     if (!link) return;
     var href = link.getAttribute('href');
     var cleanPath = null;
-    if (href === '/') {
+    if (href === '/' || href === '#') {
       cleanPath = '/';
     } else if (href && pathToHash[href]) {
       cleanPath = href;
