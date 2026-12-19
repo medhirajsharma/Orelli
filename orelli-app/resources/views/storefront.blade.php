@@ -52,14 +52,6 @@
   ]);
   $termsSections = $sArr('terms_sections_json', []);
   $privacySections = $sArr('privacy_sections_json', []);
-  $isLightHex = function (string $hex): bool {
-    $c = ltrim($hex, '#');
-    if (strlen($c) !== 6) return false;
-    $r = hexdec(substr($c, 0, 2));
-    $g = hexdec(substr($c, 2, 2));
-    $b = hexdec(substr($c, 4, 2));
-    return (0.299 * $r + 0.587 * $g + 0.114 * $b) > 155;
-  };
   $hexRgb = function (string $hex, string $fallback): string {
     $c = ltrim(trim($hex), '#');
     if (strlen($c) !== 6 || ! ctype_xdigit($c)) return $fallback;
@@ -114,13 +106,6 @@
   ];
   $razorpayKey = trim($s('razorpay_key_id')) ?: trim((string) config('services.razorpay.key_id', ''));
   $razorpayEnabled = $sBool('razorpay_enabled', true) && $razorpayKey !== '';
-  $seriesColors = [
-    'bg-brand text-brandink',
-    'bg-accent text-ink',
-    'bg-[#C67D28] text-white',
-    'bg-brandred text-white',
-    'bg-[#202B24] text-white',
-  ];
 @endphp
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -713,39 +698,8 @@ body {
     </div>
   </section>
 
-  <!-- Series & Blends Showcase -->
-  <section id="series" class="max-w-6xl mx-auto px-5 py-16">
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-      <div>
-        <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-ink">{{ $s('series_title', 'Our 5 Signature Blends') }}</h2>
-        <p class="mt-2 text-mute">{{ $s('series_subtitle') }}</p>
-      </div>
-      <a href="#builder" class="text-sm font-bold text-brand hover:underline">Or mix any in a custom pack &rarr;</a>
-    </div>
-
-    <div class="flex sm:grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4 overflow-x-auto sm:overflow-visible no-scrollbar pb-2 snap-x snap-mandatory">
-      @foreach($blends as $bIdx => $b)
-      @continue($b->product_type === 'bundle')
-      @php
-        $lightBg = $isLightHex($b->color);
-      @endphp
-      <div class="w-[250px] sm:w-auto shrink-0 snap-start rounded-3xl p-5 min-h-56 flex flex-col justify-between shadow-sm cursor-pointer hover:shadow-md transition {{ $lightBg ? 'text-ink' : 'text-white' }}" style="background-color: {{ $b->color }};" onclick="window.selectBlendAndGo({{ $bIdx }})">
-        <div class="flex items-center justify-between">
-          <div class="pod w-12 h-12"></div>
-          <span class="{{ $bIdx === 0 || $bIdx === 4 ? 'bg-accent text-ink' : ($lightBg ? 'bg-brand text-brandink' : ($bIdx === 3 ? 'bg-white text-brandred' : 'bg-white text-ink')) }} text-[10px] font-bold px-2 py-0.5 rounded-full">{{ $b->intensity }} / 13</span>
-        </div>
-        <div>
-          <span class="text-[11px] uppercase tracking-wider font-bold {{ $bIdx === 0 || $bIdx === 4 ? 'text-accent' : ($lightBg ? 'opacity-80' : 'text-white/80') }}">{{ $b->tag }}</span>
-          <h3 class="font-display font-bold text-xl mt-0.5">{{ $b->name }}</h3>
-          <p class="text-xs mt-1 {{ $bIdx <= 1 || $lightBg ? 'opacity-90' : 'text-white/90' }} leading-snug">{{ $b->tasting_notes }}</p>
-        </div>
-      </div>
-      @endforeach
-    </div>
-  </section>
-
   <!-- SHOP CAPSULES (BOUTIQUE LUXE) -->
-  <section id="variant-3-section" class="bg-surface border-y border-line py-16 scroll-mt-28">
+  <section id="series" class="bg-surface border-y border-line py-16 scroll-mt-28">
     <div class="max-w-6xl mx-auto px-5">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-4 border-b border-line">
         <div>

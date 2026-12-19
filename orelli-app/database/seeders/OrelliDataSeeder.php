@@ -92,8 +92,6 @@ class OrelliDataSeeder extends Seeder
             ],
 
             // Catalog & Sections
-            ['key' => 'series_title', 'value' => 'Our 5 Signature Blends', 'type' => 'text', 'group' => 'sections', 'label' => 'Series Section Title'],
-            ['key' => 'series_subtitle', 'value' => 'Crafted for distinct flavour notes, exact intensity scales (1 to 13), and optimal serving extractions.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Series Section Subtitle'],
             ['key' => 'variant_3_title', 'value' => 'Shop Signature Capsules', 'type' => 'text', 'group' => 'sections', 'label' => 'Shop Capsules Section Heading'],
             ['key' => 'variant_3_subtitle', 'value' => 'Calibrated intensity, single-origin precision, and Subscribe & Save convenience.', 'type' => 'textarea', 'group' => 'sections', 'label' => 'Shop Capsules Section Subtitle'],
             ['key' => 'build_promo_badge', 'value' => 'Save up to 15%', 'type' => 'text', 'group' => 'sections', 'label' => 'Custom Pack Banner Badge'],

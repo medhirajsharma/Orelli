@@ -200,7 +200,7 @@ class StorefrontController extends Controller
                 'slug' => $product->slug,
                 'name' => $product->name,
                 'description' => (string) ($product->description ?: $product->tasting_notes),
-                'image' => $product->image_url,
+                'image' => $product->displayImage(),
             ] : null,
         ]);
     }

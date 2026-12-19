@@ -1092,6 +1092,10 @@ function toastFirstError(errors: Record<string, string>): void {
                             alt="Blend preview"
                             class="mt-2 h-24 rounded-lg border object-cover"
                         />
+                        <p v-else class="text-[11px] text-muted-foreground">
+                            Square photo works best. If this is empty, the home
+                            cards show the first gallery photo below.
+                        </p>
                     </div>
 
                     <div

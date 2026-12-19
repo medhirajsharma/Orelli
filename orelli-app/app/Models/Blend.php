@@ -208,7 +208,7 @@ class Blend extends Model
             'allowSub' => (bool) ($this->allow_subscription ?? true),
             'tag' => $this->tag,
             'bgClass' => $this->bg_class,
-            'imageUrl' => $this->image_url,
+            'imageUrl' => $this->displayImage(),
             'galleryImages' => $this->gallery_images ?? [],
             'serve' => $this->serve_labels,
             'serveIcons' => $this->serve_icons,
@@ -217,5 +217,19 @@ class Blend extends Model
             'quizNotes' => $this->quiz_notes ?: $this->tasting_notes,
             'quizDesc' => $this->quiz_desc ?: $this->description,
         ];
+    }
+
+    /**
+     * The main photo, or the first gallery photo when no main photo was uploaded.
+     */
+    public function displayImage(): ?string
+    {
+        foreach ([$this->image_url, ...($this->gallery_images ?? [])] as $url) {
+            if (trim((string) $url) !== '') {
+                return $url;
+            }
+        }
+
+        return null;
     }
 }
