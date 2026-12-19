@@ -27,6 +27,7 @@ import { dashboard, home } from '@/routes';
 import { settings as settingsRoute } from '@/routes/admin';
 import {
     testMail as testMailRoute,
+    testWhatsapp as testWhatsAppRoute,
     update as updateSettingsRoute,
 } from '@/routes/admin/settings';
 
@@ -129,6 +130,7 @@ const groups = [
     { id: 'sustainability', label: 'Sustainability' },
     { id: 'contact_social', label: 'Contact, Social & B2B' },
     { id: 'email', label: 'Email (SMTP)' },
+    { id: 'whatsapp_otp', label: 'WhatsApp OTP (Login)' },
     { id: 'legal', label: 'Legal, Terms & Privacy' },
 ];
 
@@ -611,14 +613,15 @@ function saveSettings(onSaved?: () => void): void {
     });
 }
 
+const secretKeys = ['smtp_password', 'wbjet_api_token'];
 const sendingTest = ref(false);
 
 // Saves the form first so the test uses exactly what is on screen.
-function saveAndSendTestEmail(): void {
+function saveAndSendTest(url: string): void {
     saveSettings(() => {
         sendingTest.value = true;
         router.post(
-            testMailRoute.url(),
+            url,
             {},
             {
                 preserveScroll: true,
@@ -2026,12 +2029,12 @@ function saveAndSendTestEmail(): void {
                                     :type="
                                         row.type === 'number'
                                             ? 'number'
-                                            : row.key === 'smtp_password'
+                                            : secretKeys.includes(row.key)
                                               ? 'password'
                                               : 'text'
                                     "
                                     :autocomplete="
-                                        row.key === 'smtp_password'
+                                        secretKeys.includes(row.key)
                                             ? 'new-password'
                                             : undefined
                                     "
@@ -2070,12 +2073,40 @@ function saveAndSendTestEmail(): void {
                             variant="outline"
                             class="shrink-0"
                             :disabled="saving || sendingTest"
-                            @click="saveAndSendTestEmail"
+                            @click="saveAndSendTest(testMailRoute.url())"
                         >
                             {{
                                 sendingTest
                                     ? 'Sending...'
                                     : 'Save & Send Test Email'
+                            }}
+                        </Button>
+                    </CardContent>
+                </Card>
+
+                <Card v-if="activeGroup === 'whatsapp_otp'">
+                    <CardContent
+                        class="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <div class="text-xs text-muted-foreground">
+                            <p class="text-sm font-semibold text-foreground">
+                                Check the setup
+                            </p>
+                            Saves these settings and sends a sample OTP to the
+                            Test Mobile Number. It works even while the switch
+                            above is off, so test first and then turn it on.
+                        </div>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            class="shrink-0"
+                            :disabled="saving || sendingTest"
+                            @click="saveAndSendTest(testWhatsAppRoute.url())"
+                        >
+                            {{
+                                sendingTest
+                                    ? 'Sending...'
+                                    : 'Save & Send Test OTP'
                             }}
                         </Button>
                     </CardContent>

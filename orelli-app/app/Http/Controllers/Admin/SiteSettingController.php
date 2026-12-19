@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\StorefrontController;
 use App\Models\SiteSetting;
 use App\Services\InquiryMailer;
+use App\Services\WhatsAppOtp;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 use Throwable;
 
 class SiteSettingController extends Controller
@@ -146,6 +148,30 @@ class SiteSettingController extends Controller
         }
 
         return back()->with('success', 'Test email sent to '.implode(', ', $mailer->recipients()).'. Check the inbox (and spam folder).');
+    }
+
+    /**
+     * Sends a sample OTP with the saved WhatsApp settings and reports the exact error if it fails.
+     */
+    public function testWhatsApp(): RedirectResponse
+    {
+        $whatsApp = new WhatsAppOtp;
+        $phone = $whatsApp->testPhone();
+        $missing = $whatsApp->missingSettings();
+        if ($phone === '') {
+            $missing[] = 'Test Mobile Number';
+        }
+        if ($missing !== []) {
+            return back()->with('error', 'Please fill and save: '.implode(', ', $missing).'.');
+        }
+
+        try {
+            $whatsApp->send($phone, (string) random_int(1000, 9999));
+        } catch (RuntimeException $e) {
+            return back()->with('error', 'WhatsApp test failed: '.$e->getMessage());
+        }
+
+        return back()->with('success', 'WbJet accepted the test OTP for '.$phone.'. Check WhatsApp on that phone.');
     }
 
     private const MAX_HERO_SLIDES = 10;

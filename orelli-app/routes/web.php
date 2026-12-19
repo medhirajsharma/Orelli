@@ -46,7 +46,7 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
         ->middleware('throttle:20,1,orders-lookup')
         ->name('auth.lookup');
     Route::post('/auth/send-otp', [CustomerAuthController::class, 'sendOtp'])
-        ->middleware('throttle:5,1,otp-send')
+        ->middleware(['throttle:5,1,otp-send', 'throttle:30,60,otp-send-hour'])
         ->name('auth.send');
     Route::post('/auth/verify-otp', [CustomerAuthController::class, 'verifyOtp'])
         ->middleware('throttle:10,1,otp-verify')
@@ -81,6 +81,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('settings/test-mail', [SiteSettingController::class, 'testMail'])
             ->middleware('throttle:5,1')
             ->name('settings.test-mail');
+        Route::post('settings/test-whatsapp', [SiteSettingController::class, 'testWhatsApp'])
+            ->middleware('throttle:5,1')
+            ->name('settings.test-whatsapp');
 
         Route::get('blends', [BlendController::class, 'index'])->name('blends');
         Route::post('blends', [BlendController::class, 'store'])->name('blends.store');

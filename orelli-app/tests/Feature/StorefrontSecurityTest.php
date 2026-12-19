@@ -72,6 +72,8 @@ class StorefrontSecurityTest extends TestCase
     public function test_demo_otp_is_never_returned_in_production(): void
     {
         $this->setSetting('otp_test_mode', '1', 'boolean');
+        $this->setSetting('otp_sms_webhook_url', 'https://sms.example.test/send');
+        Http::fake();
         $this->app['env'] = 'production';
 
         // CSRF is enforced outside the testing environment, so send a valid token

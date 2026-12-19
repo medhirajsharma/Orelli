@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SiteSetting;
 use App\Models\Subscription;
+use App\Services\WhatsAppOtp;
 use App\Support\IndianAddress;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -16,8 +17,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 class CustomerAuthController extends Controller
@@ -70,7 +73,22 @@ class CustomerAuthController extends Controller
 
         $settings = SiteSetting::allMap();
         $webhookUrl = trim((string) ($settings['otp_sms_webhook_url'] ?? ''));
-        if ($webhookUrl !== '') {
+        $whatsApp = new WhatsAppOtp($settings);
+        $onWhatsApp = $whatsApp->isEnabled();
+
+        if ($onWhatsApp) {
+            try {
+                $whatsApp->send($phone, $otp);
+            } catch (RuntimeException $e) {
+                Log::warning('WhatsApp OTP could not be sent: '.$e->getMessage());
+                $customer->update(['otp_code' => null, 'otp_expires_at' => null]);
+
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'We could not send the OTP on WhatsApp. Please try again in a minute.',
+                ], 502);
+            }
+        } elseif ($webhookUrl !== '') {
             try {
                 Http::timeout(4)->post($webhookUrl, [
                     'phone' => '91'.$phone,
@@ -80,6 +98,11 @@ class CustomerAuthController extends Controller
             } catch (Throwable) {
                 // Keep OTP verification non-blocking if external SMS hook fails transiently
             }
+        } elseif (app()->isProduction()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Login is not available right now. You can still place your order without logging in.',
+            ], 503);
         }
 
         // Test mode must be explicitly enabled; a missing setting means OFF.
@@ -88,12 +111,12 @@ class CustomerAuthController extends Controller
         $payload = [
             'ok' => true,
             'phone' => '+91 '.$phone,
-            'message' => 'OTP sent to +91 '.$phone,
+            'message' => ($onWhatsApp ? 'OTP sent on WhatsApp to +91 ' : 'OTP sent to +91 ').$phone,
         ];
 
-        // Never reveal the OTP in production. Outside production, show it when test mode
-        // is on or when no SMS gateway is configured (otherwise local login is impossible).
-        if (! app()->isProduction() && ($testMode || $webhookUrl === '')) {
+        // Never reveal the OTP in production or once WhatsApp delivers it. Otherwise show it when
+        // test mode is on or when no SMS gateway is configured (local login is impossible without it).
+        if (! $onWhatsApp && ! app()->isProduction() && ($testMode || $webhookUrl === '')) {
             $payload['demo_otp'] = $otp;
         }
 

@@ -2209,7 +2209,7 @@ body {
         📱
       </div>
       <h2 class="font-display font-bold text-2xl text-ink">Login or Sign Up</h2>
-      <p class="text-xs text-mute mt-1">Enter your 10-digit mobile number to receive an instant OTP.</p>
+      <p class="text-xs text-mute mt-1">Enter your 10-digit mobile number to receive an instant OTP{{ $sBool('wa_otp_enabled', false) ? ' on WhatsApp' : '' }}.</p>
 
       <form onsubmit="window.handleSendOtp(event)" class="mt-6 space-y-4">
         <div>
@@ -3154,7 +3154,7 @@ body {
         } else if ($('otpHintBox')) {
           $('otpHintBox').classList.add('hidden');
         }
-        showToast(res.data.demo_otp ? ('OTP sent to ' + currentPendingPhone + ' (OTP: ' + res.data.demo_otp + ')') : ('OTP sent to ' + currentPendingPhone));
+        showToast(res.data.demo_otp ? ('OTP sent to ' + currentPendingPhone + ' (OTP: ' + res.data.demo_otp + ')') : (res.data.message || ('OTP sent to ' + currentPendingPhone)));
         return true;
       })
       .catch(function() {

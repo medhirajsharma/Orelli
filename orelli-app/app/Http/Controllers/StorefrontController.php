@@ -165,7 +165,7 @@ class StorefrontController extends Controller
         }
 
         // Never expose server secret keys to public storefront Blade
-        unset($settings['razorpay_key_secret'], $settings['otp_sms_webhook_url']);
+        unset($settings['razorpay_key_secret'], $settings['otp_sms_webhook_url'], $settings['wbjet_api_token']);
 
         return view('storefront', [
             'settings' => $settings,
