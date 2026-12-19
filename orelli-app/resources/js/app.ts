@@ -3,6 +3,7 @@ import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
+import { initializeButtonFeedback } from '@/lib/buttonFeedback';
 import { initializeFlashToast } from '@/lib/flashToast';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Orelli Coffee';
@@ -37,6 +38,9 @@ void createInertiaApp({
 
 // This will set light / dark mode on page load...
 initializeTheme();
+
+// Spinner on the clicked button until its request is done...
+initializeButtonFeedback();
 
 // This will listen for flash toast data from the server...
 initializeFlashToast();

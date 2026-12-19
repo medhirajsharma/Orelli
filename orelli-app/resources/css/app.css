@@ -141,3 +141,47 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* Click feedback for the admin panel: see resources/js/lib/buttonFeedback.ts */
+[data-slot='button']:active {
+    scale: 0.96;
+}
+[data-busy] {
+    pointer-events: none;
+    cursor: progress;
+}
+[data-busy='static'] {
+    position: relative;
+}
+:is(button, [data-slot='button'])[data-busy] {
+    color: transparent !important;
+    opacity: 1;
+}
+:is(button, [data-slot='button'])[data-busy] > * {
+    visibility: hidden;
+}
+:is(button, [data-slot='button'])[data-busy]::after {
+    position: absolute;
+    inset: 0;
+    width: 1rem;
+    height: 1rem;
+    margin: auto;
+    border: 2px solid var(--busy-color, currentColor);
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: busy-spin 0.6s linear infinite;
+    content: '';
+}
+:is(a:not([data-slot='button']), select, input)[data-busy] {
+    animation: busy-pulse 0.7s ease-in-out infinite alternate;
+}
+@keyframes busy-spin {
+    to {
+        rotate: 360deg;
+    }
+}
+@keyframes busy-pulse {
+    to {
+        opacity: 0.4;
+    }
+}
