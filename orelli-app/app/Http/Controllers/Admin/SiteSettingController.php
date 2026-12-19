@@ -252,6 +252,7 @@ class SiteSettingController extends Controller
             ['label' => 'Origins', 'href' => '/origins', 'visible' => true, 'is_quiz' => false],
             ['label' => 'Our Story', 'href' => '/our-story', 'visible' => true, 'is_quiz' => false],
             ['label' => 'Sustainability', 'href' => '/sustainability', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Blog', 'href' => '/blog', 'visible' => true, 'is_quiz' => false],
             ['label' => 'FAQs', 'href' => '/faqs', 'visible' => true, 'is_quiz' => false],
             ['label' => 'Contact', 'href' => '/contact', 'visible' => true, 'is_quiz' => false],
             ['label' => 'Coffee Quiz', 'href' => '/quiz', 'visible' => true, 'is_quiz' => true],

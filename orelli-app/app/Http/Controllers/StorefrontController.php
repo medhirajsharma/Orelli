@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Blend;
+use App\Models\BlogPost;
 use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\Faq;
@@ -41,10 +42,50 @@ class StorefrontController extends Controller
         $product = Blend::query()->where('is_active', true)->where('slug', $slug)->first();
         abort_if(! $product, 404);
 
-        return $this->index($product);
+        return $this->storefront(product: $product);
     }
 
-    public function index(?Blend $product = null): View
+    public function blog(Request $request): View
+    {
+        $category = trim($request->string('category')->toString());
+        $posts = BlogPost::query()->published()
+            ->when($category !== '', fn ($q) => $q->where('category', $category))
+            ->orderByDesc('published_at')->orderByDesc('id')
+            ->paginate(10)->withQueryString();
+
+        return $this->storefront(blog: [
+            'post' => null,
+            'posts' => $posts,
+            'category' => $category,
+            'categories' => BlogPost::query()->published()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
+            'related' => collect(),
+        ]);
+    }
+
+    public function blogPost(Request $request, string $slug): View
+    {
+        $post = BlogPost::query()->where('slug', $slug)->first();
+        // Drafts open only for a signed-in admin, as a preview.
+        abort_if(! $post || (! $post->isPublished() && ! $request->user()), 404);
+
+        $related = BlogPost::query()->published()->whereKeyNot($post->id)
+            ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [(string) $post->category])
+            ->orderByDesc('published_at')->limit(3)->get();
+
+        return $this->storefront(blog: ['post' => $post, 'related' => $related]);
+    }
+
+    public function index(): View
+    {
+        return $this->storefront();
+    }
+
+    /**
+     * Every public page is the same Blade document: the header, cart and footer stay identical everywhere.
+     *
+     * @param  array<string, mixed>|null  $blog
+     */
+    private function storefront(?Blend $product = null, ?array $blog = null): View
     {
         OrelliDataSeeder::ensureSeeded();
 
@@ -153,6 +194,7 @@ class StorefrontController extends Controller
             'quizQuestionsForJs' => $quizQuestionsForJs,
             'quizScoring' => $quizScoring,
             'quizFallbackOrder' => $orderedFallback,
+            'blogPage' => $blog,
             'productPage' => $product ? [
                 'slug' => $product->slug,
                 'name' => $product->name,

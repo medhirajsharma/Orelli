@@ -8,6 +8,7 @@ import {
     HelpCircle,
     LayoutGrid,
     MessageSquare,
+    Newspaper,
     PackagePlus,
     RefreshCw,
     ShieldCheck,
@@ -33,6 +34,7 @@ import {
 import { dashboard, home } from '@/routes';
 import {
     blends,
+    blog,
     coupons,
     faqs,
     inquiries,
@@ -84,6 +86,11 @@ const mainNavItems: NavItem[] = [
         title: 'FAQs',
         href: faqs(),
         icon: HelpCircle,
+    },
+    {
+        title: 'Blog',
+        href: blog(),
+        icon: Newspaper,
     },
     {
         title: 'Coupons',

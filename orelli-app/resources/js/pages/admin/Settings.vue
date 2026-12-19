@@ -2010,15 +2010,15 @@ function saveAndSendTestEmail(): void {
                             </div>
 
                             <!-- Standard Text / Number Input -->
-                            <div v-else class="space-y-2">
+                            <div v-else class="min-w-0 space-y-2">
                                 <div
-                                    class="flex items-baseline justify-between"
+                                    class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
                                 >
                                     <Label class="text-sm font-semibold">{{
                                         row.label
                                     }}</Label>
                                     <span
-                                        class="font-mono text-xs text-muted-foreground"
+                                        class="min-w-0 font-mono text-xs break-all text-muted-foreground"
                                         >{{ row.key }}</span
                                     >
                                 </div>

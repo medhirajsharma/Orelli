@@ -129,20 +129,47 @@
   $pageTitle = !empty($productPage) ? ($productPage['name'].' | '.$s('brand_full_name', 'Orelli Coffee')) : $s('site_title', 'Orelli Coffee: Nespresso® Compatible Recyclable Aluminium Capsules');
   $pageDesc = !empty($productPage) && $productPage['description'] !== '' ? \Illuminate\Support\Str::limit(strip_tags($productPage['description']), 160) : $s('meta_description');
   $pageUrl = !empty($productPage) ? $baseUrl.'/product/'.$productPage['slug'] : $s('canonical_url', 'https://orellicoffee.com/');
+  $pageImage = !empty($productPage) ? (string) ($productPage['image'] ?? '') : '';
+  $pageType = !empty($productPage) ? 'product' : 'website';
+  $blogPost = $blogPage['post'] ?? null;
+  if (!empty($blogPage)) {
+    $brandFull = $s('brand_full_name', 'Orelli Coffee');
+    if ($blogPost) {
+      $pageTitle = trim((string) $blogPost->seo_title) ?: $blogPost->title.' | '.$brandFull;
+      $pageDesc = $blogPost->summary(160);
+      $pageUrl = $baseUrl.'/blog/'.$blogPost->slug;
+      $pageType = 'article';
+      $pageImage = (string) $blogPost->cover_image;
+    } else {
+      $blogNo = $blogPage['posts']->currentPage();
+      $blogQuery = http_build_query(array_filter(['category' => $blogPage['category'], 'page' => $blogNo > 1 ? $blogNo : null]));
+      $pageTitle = ($blogPage['category'] !== '' ? $blogPage['category'].' | ' : '').'Blog | '.$brandFull;
+      $pageDesc = 'Brewing tips and coffee guides from '.$brandFull.' for a better cup at home.';
+      $pageUrl = $baseUrl.'/blog'.($blogQuery !== '' ? '?'.$blogQuery : '');
+    }
+  }
+  // Social apps need a full image address.
+  if ($pageImage !== '' && !preg_match('#^https?://#i', $pageImage)) $pageImage = $baseUrl.'/'.ltrim($pageImage, '/');
 @endphp
 <title>{{ $pageTitle }}</title>
 <meta name="description" content="{{ $pageDesc }}">
+@if($blogPost && trim((string) $blogPost->seo_keywords) !== '')
+<meta name="keywords" content="{{ $blogPost->seo_keywords }}">
+@endif
+@if($blogPost && !$blogPost->isPublished())
+<meta name="robots" content="noindex">
+@endif
 <meta name="theme-color" content="{{ $s('color_brand', '#154734') }}">
 
 <!-- OpenGraph / Social Meta -->
 <meta property="og:title" content="{{ $pageTitle }}">
 <meta property="og:description" content="{{ $pageDesc }}">
-<meta property="og:type" content="{{ !empty($productPage) ? 'product' : 'website' }}">
+<meta property="og:type" content="{{ $pageType }}">
 <meta property="og:url" content="{{ $pageUrl }}">
 <meta property="og:site_name" content="{{ $s('brand_full_name', 'Orelli Coffee') }}">
 <link rel="canonical" href="{{ $pageUrl }}">
-@if(!empty($productPage) && !empty($productPage['image']))
-<meta property="og:image" content="{{ $productPage['image'] }}">
+@if($pageImage !== '')
+<meta property="og:image" content="{{ $pageImage }}">
 @endif
 
 <!-- Favicon -->
@@ -305,7 +332,7 @@ body {
 .chip:hover {
   border-color: var(--brand);
 }
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"], .chip[aria-current="true"] {
   background: var(--ink);
   color: var(--bg);
   border-color: var(--ink);
@@ -365,6 +392,41 @@ body {
 @media (prefers-reduced-motion: reduce) { .hero-track { transition: none; } }
 .hero-dot { width: 8px; height: 8px; border-radius: 9999px; background: rgba(255,255,255,.6); box-shadow: 0 0 0 1px rgba(0,0,0,.18); transition: width .3s, background .3s; }
 .hero-dot[aria-current="true"] { width: 24px; background: #fff; }
+
+@if($blogPost)
+/* Blog article typography */
+.blog-prose { font-size: 1.0625rem; line-height: 1.8; color: var(--ink); overflow-wrap: break-word; }
+.blog-prose > * + * { margin-top: 1.25em; }
+.blog-prose h2, .blog-prose h3, .blog-prose h4 { font-family: 'Gilden', 'Gilda Display', 'Playfair Display', Georgia, serif; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.blog-prose h2 { font-size: 1.85rem; margin-top: 1.9em; }
+.blog-prose h3 { font-size: 1.45rem; margin-top: 1.7em; }
+.blog-prose h4 { font-size: 1.2rem; margin-top: 1.5em; }
+.blog-prose :is(h2, h3, h4) + * { margin-top: .7em; }
+.blog-prose p:empty { min-height: 1em; }
+.blog-prose a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.blog-prose ul, .blog-prose ol { padding-left: 1.5em; }
+.blog-prose ul { list-style: disc; }
+.blog-prose ol { list-style: decimal; }
+.blog-prose li + li { margin-top: .45em; }
+.blog-prose li::marker { color: var(--brand); font-weight: 700; }
+.blog-prose li > p + * { margin-top: .5em; }
+.blog-prose blockquote { font-family: 'Gilden', 'Gilda Display', 'Playfair Display', Georgia, serif; font-size: 1.35rem; line-height: 1.5; color: var(--brand); text-align: center; padding: .6em 1em; border-block: 1px solid var(--line); margin-block: 1.8em; }
+.blog-prose blockquote p + p { margin-top: .6em; }
+.blog-prose img { display: block; max-width: 100%; height: auto; margin: 2em auto; border-radius: 18px; }
+.blog-prose hr { border: 0; border-top: 1px solid var(--line); margin-block: 2.5em; }
+.blog-prose mark { background: rgb(var(--accent-rgb) / .35); color: inherit; padding: .05em .2em; border-radius: 4px; }
+.blog-prose mark[style*="background-color"] { color: #11221A; }
+.blog-prose span[style^="color"] mark[style] { color: inherit; }
+.blog-prose pre, .blog-prose code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; background: var(--surface); border-radius: 6px; }
+.blog-prose code { padding: .1em .35em; }
+.blog-prose pre { padding: 1em; overflow-x: auto; border: 1px solid var(--line); }
+.blog-prose pre code { padding: 0; }
+.blog-prose .table-scroll { overflow-x: auto; }
+.blog-prose table { width: 100%; border-collapse: collapse; font-size: .95em; line-height: 1.5; }
+.blog-prose th, .blog-prose td { border: 1px solid var(--line); padding: .65em .9em; text-align: left; vertical-align: top; min-width: 6em; }
+.blog-prose th { background: var(--surface); font-weight: 700; }
+.blog-prose :is(th, td) > p + p { margin-top: .4em; }
+@endif
 
 /* Official SVG illustrations */
 .img-hero, .img-box1, .img-box2, .img-box3, .img-box4, .img-box5 {
@@ -442,7 +504,7 @@ body {
 
 <!-- Header -->
 <header class="sticky top-0 z-40 bg-bg/95 backdrop-blur border-b border-line">
-  <div class="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4">
+  <div class="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 xl:px-8 py-3.5 sm:py-4">
     <!-- Logo with Gilden Typography or Uploaded Day/Night Logo -->
     <a href="/" class="flex items-center gap-2 sm:gap-2.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-brand shrink-0 mr-3 lg:mr-6">
       @if($logoLight !== '' || $logoDark !== '')
@@ -464,13 +526,14 @@ body {
           ['label' => 'Origins', 'href' => '#origins', 'visible' => true, 'is_quiz' => false],
           ['label' => 'Our Story', 'href' => '#story', 'visible' => true, 'is_quiz' => false],
           ['label' => 'Sustainability', 'href' => '#sustainability', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Blog', 'href' => '/blog', 'visible' => true, 'is_quiz' => false],
           ['label' => 'FAQs', 'href' => '#faqs', 'visible' => true, 'is_quiz' => false],
           ['label' => 'Contact', 'href' => '#contact', 'visible' => true, 'is_quiz' => false],
           ['label' => 'Coffee Quiz', 'href' => '#quiz', 'visible' => true, 'is_quiz' => true],
         ];
       }
     @endphp
-    <nav class="hidden lg:flex items-center gap-3.5 xl:gap-5 text-xs xl:text-sm font-semibold tracking-wide text-ink whitespace-nowrap">
+    <nav class="hidden lg:flex items-center gap-2.5 xl:gap-5 text-xs xl:text-sm font-semibold xl:tracking-wide text-ink whitespace-nowrap">
       @foreach($navItems as $nav)
         @if(filter_var($nav['visible'] ?? true, FILTER_VALIDATE_BOOLEAN))
           @if(filter_var($nav['is_quiz'] ?? false, FILTER_VALIDATE_BOOLEAN))
@@ -487,7 +550,7 @@ body {
       <!-- User Login / Account Button (OTP Auth) -->
       <button id="authBtn" type="button" onclick="window.handleAuthClick()" class="flex items-center gap-1.5 border border-line bg-surface rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-bold hover:border-brand transition text-ink shadow-sm" title="Account / Login">
         <span id="authIcon">👤</span>
-        <span id="authLabel" class="hidden sm:inline whitespace-nowrap">Log in</span>
+        <span id="authLabel" class="hidden sm:inline-block max-w-[5.5rem] xl:max-w-[10rem] truncate">Log in</span>
       </button>
 
       <!-- Dark/Light Theme Toggle -->
@@ -516,7 +579,7 @@ body {
 <!-- ========================================== -->
 <!-- 1. HOME VIEW                              -->
 <!-- ========================================== -->
-<main id="homeView" class="flex-1">
+<main id="homeView" class="flex-1" @if(!empty($blogPage)) hidden @endif>
   @if(count($heroSlides) > 0)
   <!-- Hero Banner Slider (full width, separate desktop / mobile images) -->
   @if(trim((string) ($heroSlides[0]['title'] ?? '')) === '')
@@ -1044,6 +1107,10 @@ body {
 </main>
 
 
+@if(!empty($blogPage))
+@include('partials.blog')
+@endif
+
 <!-- ========================================== -->
 <!-- 2. PRODUCT DETAIL VIEW                    -->
 <!-- ========================================== -->
@@ -1523,9 +1590,9 @@ body {
 <!-- 0. MOBILE SLIDE-OUT SIDEBAR DRAWER            -->
 <!-- ========================================== -->
   <!-- Mobile Slide-out Sidebar Drawer (Backdrop + Drawer) -->
-  <div id="mobileMenuBackdrop" class="fixed inset-0 bg-black/60 z-[70] hidden opacity-0 transition-opacity duration-300 backdrop-blur-xs md:hidden" onclick="window.closeMobileMenu()"></div>
+  <div id="mobileMenuBackdrop" class="fixed inset-0 bg-black/60 z-[70] hidden opacity-0 transition-opacity duration-300 backdrop-blur-xs lg:hidden" onclick="window.closeMobileMenu()"></div>
 
-  <aside id="mobileMenuDrawer" class="fixed top-0 right-0 bottom-0 w-[310px] max-w-[85vw] bg-surface z-[70] shadow-2xl flex flex-col transform translate-x-full transition-transform duration-300 ease-in-out border-l border-line md:hidden overflow-hidden">
+  <aside id="mobileMenuDrawer" class="fixed top-0 right-0 bottom-0 w-[310px] max-w-[85vw] bg-surface z-[70] shadow-2xl flex flex-col transform translate-x-full transition-transform duration-300 ease-in-out border-l border-line lg:hidden overflow-hidden">
     <!-- Sidebar Header -->
     <div class="p-5 border-b border-line flex items-center justify-between bg-bg/50">
       <a href="#" onclick="window.closeMobileMenu()" class="flex items-center gap-2.5 font-display font-bold text-2xl tracking-tight text-brand">
@@ -1574,6 +1641,10 @@ body {
         <a href="#sustainability" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
           <span class="text-lg">🌿</span>
           <span>Sustainability</span>
+        </a>
+        <a href="/blog" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
+          <span class="text-lg">📝</span>
+          <span>Blog</span>
         </a>
         <a href="#faqs" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
           <span class="text-lg">❓</span>
@@ -2600,6 +2671,7 @@ body {
       <ul class="space-y-2 text-xs opacity-80">
         <li><a href="#contact" class="hover:underline">Contact Us Page</a></li>
         <li><a href="#faqs" class="hover:underline">Frequently Asked Questions</a></li>
+        <li><a href="/blog" class="hover:underline">Blog</a></li>
         <li><a href="https://wa.me/{{ $waNum }}?text=Hello%20Orelli%20Team%2C%20I%20have%20a%20question" target="_blank" rel="noopener" class="hover:underline">WhatsApp: {{ $s('whatsapp_display') }}</a></li>
         <li><a href="mailto:{{ $s('support_email') }}" class="hover:underline">Email: {{ $s('support_email') }}</a></li>
         <li class="pt-1 leading-relaxed opacity-85">{{ $s('address') }}</li>
@@ -3932,6 +4004,7 @@ body {
       return !isBuilderCartItem(it) || builderLinesAreWholeSteps(it.variant);
     });
     var droppedPacks = beforeCount - state.cart.length;
+    var repriced = state.cart.filter(refreshCartItemPrice).length > 0;
     try {
       var coupon = localStorage.getItem('orelli_coupon');
       if (coupon && couponSubtotal() > 0) {
@@ -3953,6 +4026,11 @@ body {
     if (droppedPacks > 0) {
       saveCart();
       showToast('Custom packs now come in multiples of ' + BUILDER_STEP + ' capsules per blend. Please build your pack again.');
+      return;
+    }
+    if (repriced) {
+      saveCart();
+      showToast('Prices in your cart were updated.');
       return;
     }
     renderCart();
@@ -4198,6 +4276,29 @@ body {
 
   function builderVariantSuffix(isSub, freq) {
     return isSub ? ' (' + freqShort(freq) + ' • ' + builderSubPct(freq) + '% Sub Off)' : ' (One-time)';
+  }
+
+  // Admin may change a price after an item was saved in the cart; the server always charges the current one.
+  // Returns true when the saved price was out of date.
+  function refreshCartItemPrice(item) {
+    var oldPrice = Number(item.price);
+    var isSub = !!item.isSub;
+    if (isBuilderCartItem(item)) {
+      var lines = stripVariantSuffix(item.variant);
+      var packBase = builderPackBaseFromBreakdown(lines, builderSizeForItem(item));
+      if (!(packBase > 0)) return false;
+      item.packBase = packBase;
+      item.price = builderSubPrice(packBase, isSub, item.subFreq);
+      if (item.price !== oldPrice) item.variant = lines + builderVariantSuffix(isSub, item.subFreq);
+      return item.price !== oldPrice;
+    }
+    var b = cartItemBlend(item);
+    var pk = b && findBlendPack(b, cartItemPackN(item, b));
+    if (!pk) return false;
+    var pct = isSub ? getBlendSubPct(pk.n, b, item.subFreq) : 0;
+    item.price = Math.round(isSub ? pk.p * (1 - pct / 100) : pk.p);
+    if (item.price !== oldPrice) item.variant = buildBlendVariant(b, isSub, item.subFreq, pct, pk);
+    return item.price !== oldPrice;
   }
 
   window.removeCartItem = function(id) {
@@ -5397,14 +5498,14 @@ body {
 
     $('pBlends').innerHTML = BLENDS.map(function(x, j) {
       return `
-        <button type="button" class="opt text-xs ${j === state.product.b ? 'border-brand' : ''}" 
+        <button type="button" class="opt min-w-0 text-xs ${j === state.product.b ? 'border-brand' : ''}" 
           data-b="${j}" aria-pressed="${j === state.product.b}">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-2 min-w-0">
               <span class="inline-block w-3 h-3 rounded-full shrink-0" style="background:${x.c}"></span>
               <span class="font-bold truncate">${x.n}</span>
             </div>
-            <span class="text-[10px] font-extrabold text-mute">${x.i}/13</span>
+            <span class="text-[10px] font-extrabold text-mute shrink-0">${x.i}/13</span>
           </div>
           <span class="block text-[10px] text-mute mt-0.5 truncate">${x.r}</span>
         </button>
@@ -5903,6 +6004,11 @@ body {
       var calc = computeBuilderTotals(sz);
       if (calc.breakdown.length === 0) return;
       var isSub = calc.isSub;
+      var notSubscribable = isSub && BLENDS.find(function(b, i) { return state.builder.q[i] > 0 && b.allowSub === false; });
+      if (notSubscribable) {
+        showToast(notSubscribable.n + ' is not available on subscription. Remove it or choose one-time purchase.');
+        return;
+      }
       var freq = state.builder.freq || ORELLI_CONFIG.defaultFreq;
 
       var item = {
@@ -6516,7 +6622,11 @@ body {
       return;
     }
 
-    var isPage = showProduct || showBuilder || showContact || showFaqs || showTerms || showPrivacy || showAccount;
+    // /blog pages are rendered by the server; the blog view is in the page only there.
+    var showBlog = !!$('blogView') && !h && /^\/blog(\/|$)/.test(location.pathname);
+    if ($('blogView')) $('blogView').hidden = !showBlog;
+
+    var isPage = showBlog || showProduct || showBuilder || showContact || showFaqs || showTerms || showPrivacy || showAccount;
     $('homeView').hidden = isPage;
     $('productView').hidden = !showProduct;
     $('builderView').hidden = !showBuilder;
@@ -6545,6 +6655,14 @@ body {
       window.scrollTo(0, 0);
     }
   }
+
+  window.copyBlogLink = function(url) {
+    if (!navigator.clipboard) { showToast(url); return; }
+    navigator.clipboard.writeText(url).then(
+      function() { showToast('Link copied'); },
+      function() { showToast(url); }
+    );
+  };
 
   // Category filter for dedicated FAQ page
   window.filterFaqCategory = function(cat) {
@@ -6697,8 +6815,12 @@ body {
   };
 
   document.addEventListener('click', function (e) {
+    // Leave "open in new tab" clicks to the browser.
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     var link = e.target.closest('a[href]');
-    if (!link) return;
+    if (!link || link.target === '_blank') return;
+    var onBlog = /^\/blog(\/|$)/.test(window.location.pathname);
+    if (onBlog && e.defaultPrevented) return;
     var href = link.getAttribute('href');
     var cleanPath = null;
     if (href === '/' || href === '#') {
@@ -6707,9 +6829,15 @@ body {
       cleanPath = href;
     } else if (href && hashToPath[href]) {
       cleanPath = hashToPath[href];
-    } else if (href && href.charAt(0) === '#' && href.length > 1 && /^\/product\//.test(window.location.pathname)) {
-      // Home-page section links clicked from a /product/<slug> page.
+    } else if (href && href.charAt(0) === '#' && href.length > 1 && (onBlog || /^\/product\//.test(window.location.pathname))) {
+      // Home-page section links clicked from a /product/<slug> or blog page.
       cleanPath = '/' + href;
+    }
+    if (cleanPath && onBlog) {
+      // Leaving the blog is a normal page load, so the new page gets its own title.
+      e.preventDefault();
+      window.location.href = cleanPath;
+      return;
     }
     if (cleanPath) {
       e.preventDefault();

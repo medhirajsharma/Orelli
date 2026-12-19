@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property bool $allow_subscription
  * @property array<int, array<string, mixed>>|null $bundle_items
  * @property array<int, array<string, mixed>>|null $sub_plans
+ * @property array<int, array<string, mixed>>|null $pack_sizes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AbandonedCartController;
 use App\Http\Controllers\Admin\BlendController;
+use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FaqController;
@@ -24,6 +25,10 @@ Route::get('/{section}', [StorefrontController::class, 'index'])
 Route::get('/product/{slug}', [StorefrontController::class, 'product'])
     ->where('slug', '[A-Za-z0-9\-_]+')
     ->name('product.show');
+Route::get('/blog', [StorefrontController::class, 'blog'])->name('blog');
+Route::get('/blog/{slug}', [StorefrontController::class, 'blogPost'])
+    ->where('slug', '[A-Za-z0-9\-]+')
+    ->name('blog.show');
 
 Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/inquiries', [StorefrontController::class, 'submitInquiry'])->name('inquiries');
@@ -87,6 +92,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('faqs', [FaqController::class, 'store'])->name('faqs.store');
         Route::put('faqs/{faq}', [FaqController::class, 'update'])->name('faqs.update');
         Route::delete('faqs/{faq}', [FaqController::class, 'destroy'])->name('faqs.destroy');
+
+        Route::get('blog', [BlogPostController::class, 'index'])->name('blog');
+        Route::get('blog/create', [BlogPostController::class, 'create'])->name('blog.create');
+        Route::post('blog', [BlogPostController::class, 'store'])->name('blog.store');
+        Route::post('blog/images', [BlogPostController::class, 'uploadImage'])->name('blog.images');
+        Route::get('blog/{post}/edit', [BlogPostController::class, 'edit'])->name('blog.edit');
+        Route::post('blog/{post}', [BlogPostController::class, 'update'])->whereNumber('post')->name('blog.update');
+        Route::delete('blog/{post}', [BlogPostController::class, 'destroy'])->name('blog.destroy');
 
         Route::get('quiz', [QuizController::class, 'index'])->name('quiz');
         Route::post('quiz', [QuizController::class, 'store'])->name('quiz.store');
