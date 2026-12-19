@@ -891,7 +891,7 @@ function hasSubscription(items: OrderItem[]): boolean {
                                     v-if="!activeOrder.state"
                                     v-model="shipState"
                                     aria-label="Delivery state"
-                                    class="h-7 rounded-md border bg-background px-2 text-xs"
+                                    class="h-7 w-full min-w-0 rounded-md border bg-background px-2 text-xs"
                                 >
                                     <option value="">Select state</option>
                                     <option
