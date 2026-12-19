@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\StorefrontController;
 use App\Models\SiteSetting;
 use App\Services\InquiryMailer;
 use Database\Seeders\OrelliDataSeeder;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -49,6 +51,11 @@ class SiteSettingController extends Controller
             'hero_slide_mobile.*.mimes' => 'Slider mobile images must be JPG, PNG or WEBP.',
             'hero_slide_mobile.*.max' => 'Each slider mobile image must be 5 MB or smaller.',
         ]);
+
+        // Checked before anything is written, so a rejected save never leaves half the settings updated.
+        $builderSizes = $validated['settings']['builder_sizes_json'] ?? null;
+        $builderSizes = is_string($builderSizes) ? json_decode($builderSizes, true) : $builderSizes;
+        $this->assertBuilderSizesAreWholeSteps(is_array($builderSizes) ? $builderSizes : []);
 
         foreach ($validated['settings'] as $key => $val) {
             $setting = SiteSetting::query()->where('key', $key)->first();
@@ -102,6 +109,23 @@ class SiteSettingController extends Controller
         $this->storeHeroSlideImages($request);
 
         return back()->with('success', 'Website settings saved successfully!');
+    }
+
+    /**
+     * Customers add custom pack capsules ten at a time, so any other box size could never be completed.
+     *
+     * @param  array<mixed>  $sizes
+     */
+    private function assertBuilderSizesAreWholeSteps(array $sizes): void
+    {
+        foreach ($sizes as $size) {
+            $capsules = is_array($size) ? (int) ($size['n'] ?? 0) : 0;
+            if ($capsules <= 0 || $capsules % StorefrontController::BUILDER_STEP !== 0) {
+                throw ValidationException::withMessages([
+                    'builder_sizes_json' => 'Custom pack sizes must be in multiples of '.StorefrontController::BUILDER_STEP.' capsules (20, 30, 40...).',
+                ]);
+            }
+        }
     }
 
     /**

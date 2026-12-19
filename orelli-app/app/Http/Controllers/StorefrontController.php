@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Origin;
 use App\Models\QuizQuestion;
 use App\Models\SiteSetting;
+use App\Models\Subscription;
 use App\Services\InquiryMailer;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Contracts\View\View;
@@ -27,6 +28,9 @@ use Throwable;
 
 class StorefrontController extends Controller
 {
+    /** Custom packs are filled in steps of this many capsules per blend. */
+    public const BUILDER_STEP = 10;
+
     /** Loyalty beans awarded for each confirmed (COD / paid) order placed by a signed-in customer. */
     public const BEANS_PER_ORDER = 10;
 
@@ -340,7 +344,7 @@ class StorefrontController extends Controller
         $subEnabled = array_key_exists('subscription_enabled', $settings) ? (bool) $settings['subscription_enabled'] : true;
         $subSinglePct = (int) ($settings['subscription_discount_percent'] ?? 10);
         $subGroupPct = (int) ($settings['subscription_group_discount_percent'] ?? $subSinglePct);
-        $subBuilderPct = (int) ($settings['subscription_builder_discount_percent'] ?? $subSinglePct);
+        $subBuilderPct = (float) ($settings['subscription_builder_discount_percent'] ?? $subSinglePct);
         $builderSizes = is_array($settings['builder_sizes_json'] ?? null) ? $settings['builder_sizes_json'] : [
             ['n' => 20, 'd' => 0.05],
             ['n' => 30, 'd' => 0.10],
@@ -350,6 +354,7 @@ class StorefrontController extends Controller
 
         // ---- 1. Validation & pricing (no side effects) ----
         $subtotal = 0;
+        $couponSubtotal = 0; // Subscription items already carry their own discount, so coupons skip them.
         foreach ($validated['items'] as $idx => $it) {
             $authPrice = $this->resolveAuthoritativeItemPrice(
                 $it,
@@ -368,6 +373,9 @@ class StorefrontController extends Controller
             }
             $validated['items'][$idx]['price'] = $authPrice;
             $subtotal += $authPrice * ((int) $it['qty']);
+            if (empty($it['isSub'])) {
+                $couponSubtotal += $authPrice * ((int) $it['qty']);
+            }
         }
 
         $payMethod = trim((string) ($validated['payment_method'] ?? '')) ?: 'UPI';
@@ -384,15 +392,15 @@ class StorefrontController extends Controller
         $coupon = null;
         $discountAmount = 0;
         $appliedCode = null;
-        if (! empty($validated['coupon_code'])) {
+        if (! empty($validated['coupon_code']) && $couponSubtotal > 0) {
             $candidate = Coupon::query()
                 ->whereRaw('UPPER(code) = ?', [strtoupper(trim($validated['coupon_code']))])
                 ->where('is_active', true)
                 ->first();
-            if ($candidate && $candidate->validationError($subtotal) === null) {
+            if ($candidate && $candidate->validationError($couponSubtotal) === null) {
                 $coupon = $candidate;
                 $appliedCode = $candidate->code;
-                $discountAmount = $candidate->calculateDiscount($subtotal);
+                $discountAmount = $candidate->calculateDiscount($couponSubtotal);
             }
         }
 
@@ -805,7 +813,7 @@ class StorefrontController extends Controller
         bool $subEnabled,
         int $subSinglePct,
         int $subGroupPct,
-        int $subBuilderPct,
+        float $subBuilderPct,
     ): ?int {
         $title = trim((string) ($item['title'] ?? ''));
         $variant = trim((string) ($item['variant'] ?? ''));
@@ -850,6 +858,9 @@ class StorefrontController extends Controller
                 $podQty = (int) $pm[1];
                 $blendName = mb_strtolower(trim($pm[2]));
                 $blend = $blendsByName->get($blendName);
+                if ($podQty % self::BUILDER_STEP !== 0) {
+                    return null;
+                }
                 if (! $blend || $podQty <= 0 || ! $blend->is_active || ! $blend->in_stock || ! $blend->allow_in_builder) {
                     return null;
                 }
@@ -869,7 +880,9 @@ class StorefrontController extends Controller
             $packPrice = (int) round($subtotal) - $packDiscount;
 
             if ($wantsSub) {
-                return max(1, $packPrice - (int) round($packPrice * ($subBuilderPct / 100)));
+                $pct = Subscription::builderDiscountPercent((string) ($item['subFreq'] ?? ''), $subBuilderPct);
+
+                return max(1, $packPrice - (int) round($packPrice * $pct / 100));
             }
 
             return max(1, $packPrice);

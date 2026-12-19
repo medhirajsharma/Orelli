@@ -874,10 +874,21 @@ class CustomerAuthController extends Controller
 
     /**
      * Recalculate a subscription's unit price when its frequency changes and the blend
-     * defines per-frequency discounts. Returns null when the price should stay as-is.
+     * (or, for custom packs, the cadence settings) defines per-frequency discounts. Returns null when the price should stay as-is.
      */
     private function repriceForFrequency(Subscription $sub, string $newFrequency): ?int
     {
+        if (preg_match('/^Custom\s+\d+-Capsule\s+Pack$/i', trim($sub->title)) === 1) {
+            $settings = SiteSetting::allMap();
+            $default = (float) ($settings['subscription_builder_discount_percent'] ?? $settings['subscription_discount_percent'] ?? 10);
+            $oldPct = Subscription::builderDiscountPercent($sub->frequency, $default);
+            $newPct = Subscription::builderDiscountPercent($newFrequency, $default);
+
+            return $oldPct === $newPct
+                ? null
+                : max(1, (int) round($sub->unit_price * (100 - $newPct) / (100 - $oldPct)));
+        }
+
         $blend = Blend::query()->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($sub->title))])->first();
         if (! $blend || ! is_array($blend->sub_plans) || $blend->sub_plans === []) {
             return null;

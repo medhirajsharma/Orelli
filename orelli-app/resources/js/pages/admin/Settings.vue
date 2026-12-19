@@ -461,14 +461,29 @@ function addSustainCard(): void {
 interface SubFreqItem {
     label: string;
     days: number;
+    // Custom pack discount for this cadence; null = use the default custom pack %.
+    builder_pct: number | null;
+}
+
+function toBuilderPct(value: unknown): number | null {
+    if (value === null || value === undefined || String(value).trim() === '') {
+        return null;
+    }
+    const pct = Number(value);
+    return Number.isFinite(pct) ? Math.max(0, Math.min(80, pct)) : null;
 }
 
 function normalizeSubFreq(item: unknown): SubFreqItem {
     if (typeof item === 'object' && item !== null && 'label' in item) {
-        const obj = item as { label?: unknown; days?: unknown };
+        const obj = item as {
+            label?: unknown;
+            days?: unknown;
+            builder_pct?: unknown;
+        };
         return {
             label: String(obj.label ?? ''),
             days: Math.max(1, Number(obj.days ?? 28) || 28),
+            builder_pct: toBuilderPct(obj.builder_pct),
         };
     }
     const label = String(item ?? '');
@@ -479,12 +494,12 @@ function normalizeSubFreq(item: unknown): SubFreqItem {
         const u = m[2].toLowerCase();
         days = u.startsWith('day') ? n : u.startsWith('week') ? n * 7 : n * 30;
     }
-    return { label, days };
+    return { label, days, builder_pct: null };
 }
 
 function updateSubFreq(
     idx: number,
-    field: 'label' | 'days',
+    field: 'label' | 'days' | 'builder_pct',
     val: string | number,
 ): void {
     const arr = asArray<unknown>('subscription_frequencies_json');
@@ -492,6 +507,8 @@ function updateSubFreq(
     arr[idx] = {
         label: field === 'label' ? String(val) : cur.label,
         days: field === 'days' ? Math.max(1, Number(val) || 1) : cur.days,
+        builder_pct:
+            field === 'builder_pct' ? toBuilderPct(val) : cur.builder_pct,
     };
 }
 
@@ -1388,8 +1405,9 @@ function saveAndSendTestEmail(): void {
                                             class="text-xs text-muted-foreground"
                                         >
                                             Set Box Capsules &amp; Tier Discount
-                                            (%). If customer subscribes, Custom
-                                            Sub % stacks on top.
+                                            (%). Capsules must be in multiples
+                                            of 10. If customer subscribes,
+                                            Custom Sub % stacks on top.
                                         </p>
                                     </div>
                                     <Button
@@ -1414,6 +1432,7 @@ function saveAndSendTestEmail(): void {
                                             v-model.number="item.n"
                                             type="number"
                                             min="10"
+                                            step="10"
                                         />
                                     </div>
                                     <div class="md:col-span-3">
@@ -1661,6 +1680,12 @@ function saveAndSendTestEmail(): void {
                                             delivery dropdown across Home
                                             Product Cards, Product Detail,
                                             Custom Pack Builder, Quiz, and Cart.
+                                            4 weeks is always pre-selected.
+                                            "Custom pack %" is the subscription
+                                            discount for custom packs at that
+                                            frequency (decimals like 12.5 are
+                                            fine); leave it blank to use the
+                                            default custom pack %.
                                         </p>
                                     </div>
                                     <Button
@@ -1677,14 +1702,14 @@ function saveAndSendTestEmail(): void {
                                         row.key,
                                     )"
                                     :key="idx"
-                                    class="flex items-center gap-2"
+                                    class="flex flex-wrap items-center gap-2"
                                 >
                                     <Input
                                         :model-value="
                                             normalizeSubFreq(freq).label
                                         "
                                         placeholder="Label (e.g. Fortnightly, Every 2 weeks)"
-                                        class="flex-1"
+                                        class="min-w-48 flex-1"
                                         @update:model-value="
                                             updateSubFreq(idx, 'label', $event)
                                         "
@@ -1708,6 +1733,37 @@ function saveAndSendTestEmail(): void {
                                         <span
                                             class="text-xs whitespace-nowrap text-muted-foreground"
                                             >days</span
+                                        >
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <Input
+                                            :model-value="
+                                                normalizeSubFreq(freq)
+                                                    .builder_pct ?? ''
+                                            "
+                                            type="number"
+                                            min="0"
+                                            max="80"
+                                            step="0.1"
+                                            class="w-20"
+                                            :aria-label="`Custom pack discount % for ${normalizeSubFreq(freq).label}`"
+                                            :placeholder="
+                                                String(
+                                                    formState.subscription_builder_discount_percent ??
+                                                        10,
+                                                )
+                                            "
+                                            @update:model-value="
+                                                updateSubFreq(
+                                                    idx,
+                                                    'builder_pct',
+                                                    $event,
+                                                )
+                                            "
+                                        />
+                                        <span
+                                            class="text-xs whitespace-nowrap text-muted-foreground"
+                                            >% custom pack</span
                                         >
                                     </div>
                                     <Button

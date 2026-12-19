@@ -13,7 +13,7 @@
   $subEnabled = $sBool('subscription_enabled', true);
   $subPct = $sNum('subscription_discount_percent', 10);
   $subGroupPct = $sNum('subscription_group_discount_percent', $subPct);
-  $subBuilderPct = $sNum('subscription_builder_discount_percent', $subPct);
+  $subBuilderFallbackPct = (float) ($settings['subscription_builder_discount_percent'] ?? $subPct);
   $subFreqs = $sArr('subscription_frequencies_json', [
     'Every 2 weeks',
     'Every 4 weeks (Most Popular)',
@@ -33,6 +33,13 @@
   if (empty($subFreqs)) {
     $subFreqs = ['Every 2 weeks', 'Every 4 weeks (Most Popular)', 'Every 8 weeks'];
   }
+  $defaultFreq = \App\Models\Subscription::defaultFrequencyLabel();
+  // Custom pack subscription discount per cadence (label => %), same source the server prices orders from.
+  $subBuilderPcts = [];
+  foreach ($subFreqs as $freqLabel) {
+    $subBuilderPcts[$freqLabel] = \App\Models\Subscription::builderDiscountPercent($freqLabel, $subBuilderFallbackPct);
+  }
+  $subBuilderPct = $subBuilderPcts[$defaultFreq] ?? $subBuilderFallbackPct;
   $sStrArr = fn (string $k): array => $toStrList($sArr($k), ['text', 'body', 'content', 'label', 'value']);
   $supportEmail = $s('support_email', 'info@ecomirai.co');
   $welcomeCoupon = $s('announcement_code', 'WELCOME10');
@@ -1129,8 +1136,8 @@ body {
         <label id="pFreqWrap" class="hidden mt-3 block text-xs font-medium text-mute">
           Deliver every:
           <select id="pFreq" onchange="window.syncProductView()" class="ml-2 rounded-lg border border-line bg-surface text-ink px-3 py-1.5 text-xs font-bold">
-            @foreach($subFreqs as $freqIdx => $freqLabel)
-            <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+            @foreach($subFreqs as $freqLabel)
+            <option value="{{ $freqLabel }}" @selected($freqLabel === $defaultFreq)>{{ $freqLabel }}</option>
             @endforeach
           </select>
         </label>
@@ -1225,7 +1232,7 @@ body {
 
   <div class="mt-8 grid lg:grid-cols-3 gap-8 items-start">
     <!-- Left Column: Step 1 & 2 -->
-    <div class="lg:col-span-2">
+    <div class="lg:col-span-2 min-w-0">
       <h2 class="font-display font-bold text-lg mb-3 text-ink">{{ $s('builder_step1_title', 'Step 1: Choose pack size') }}</h2>
       <div id="bSizes" class="grid grid-cols-3 gap-3">
         <!-- Rendered by JS -->
@@ -1235,6 +1242,7 @@ body {
         <h2 class="font-display font-bold text-lg text-ink">{{ $s('builder_step2_title', 'Step 2: Add your blend quantities') }}</h2>
         <span id="bRemainingBadge" class="text-xs font-bold bg-surface border border-line px-3 py-1 rounded-full"></span>
       </div>
+      <p class="-mt-2 mb-3 text-xs text-mute">Each tap adds or removes {{ \App\Http\Controllers\StorefrontController::BUILDER_STEP }} capsules of a blend.</p>
 
       <div id="bList" class="border-t border-line divide-y divide-line">
         <!-- Rendered by JS -->
@@ -1245,7 +1253,7 @@ body {
       <div class="mt-8 pt-6 border-t border-line">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-display font-bold text-lg text-ink">{{ $s('builder_step3_title', 'Step 3: Select delivery frequency') }}</h2>
-          <span class="text-xs font-bold bg-accent/20 text-ink border border-accent/40 px-2.5 py-0.5 rounded-full">Save Extra {{ $subBuilderPct }}%</span>
+          <span class="text-xs font-bold bg-accent/20 text-ink border border-accent/40 px-2.5 py-0.5 rounded-full">Save Extra <span class="bSubPct">{{ $subBuilderPct }}</span>%</span>
         </div>
         <div class="grid sm:grid-cols-2 gap-3">
           <button type="button" class="bBuyStepBtn opt p-3.5 rounded-2xl border text-left transition flex items-center justify-between" data-bbuy="once" aria-pressed="true">
@@ -1260,8 +1268,8 @@ body {
           <button type="button" class="bBuyStepBtn opt p-3.5 rounded-2xl border text-left transition flex items-center justify-between relative" data-bbuy="sub" aria-pressed="false">
             <div>
               <div class="flex items-center gap-1.5">
-                <p class="font-bold text-sm text-ink">{{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subBuilderPct }}%</p>
-                <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">Save {{ $subBuilderPct }}%</span>
+                <p class="font-bold text-sm text-ink">{{ $s('subscription_sub_title', 'Subscribe & Save') }} <span class="bSubPct">{{ $subBuilderPct }}</span>%</p>
+                <span class="bg-accent text-ink text-[10px] font-extrabold px-1.5 py-0.2 rounded">Save <span class="bSubPct">{{ $subBuilderPct }}</span>%</span>
               </div>
               <p class="text-xs text-mute mt-0.5">{{ $s('subscription_sub_desc', 'Auto-refill to your door • Cancel anytime') }}</p>
             </div>
@@ -1272,10 +1280,10 @@ body {
         </div>
         <div id="bStepFreqWrap" class="hidden mt-3 p-3 rounded-2xl bg-surface border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <label class="text-xs font-bold text-ink flex items-center gap-2">
-            <span>⚡ Delivery cadence:</span>
-            <select id="bStepFreq" class="rounded-lg border border-line bg-bg text-ink px-3 py-1.5 text-xs font-bold" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
-              @foreach($subFreqs as $freqIdx => $freqLabel)
-              <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+            <span class="shrink-0">⚡ Delivery cadence:</span>
+            <select id="bStepFreq" class="min-w-0 max-w-full truncate rounded-lg border border-line bg-bg text-ink px-3 py-1.5 text-xs font-bold" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
+              @foreach($subFreqs as $freqLabel)
+              <option value="{{ $freqLabel }}" @selected($freqLabel === $defaultFreq)>{{ $freqLabel }} (Save {{ $subBuilderPcts[$freqLabel] }}%)</option>
               @endforeach
             </select>
           </label>
@@ -1286,7 +1294,7 @@ body {
     </div>
 
     <!-- Right Column: Sticky Summary (Desktop) -->
-    <aside class="lg:col-span-1">
+    <aside class="min-w-0 lg:col-span-1">
       <div class="lg:sticky lg:top-24 rounded-3xl border border-line bg-surface p-6 shadow-sm">
         <h2 class="font-display font-bold text-xl text-ink">Box Summary</h2>
         
@@ -1316,17 +1324,17 @@ body {
             <button type="button" class="bBuyBtn opt p-2.5 rounded-xl border text-left text-xs transition flex flex-col justify-between" data-bbuy="sub" aria-pressed="false">
               <div class="flex items-center justify-between gap-1 w-full">
                 <span class="font-bold text-ink">{{ $s('subscription_sub_short_title', 'Subscribe') }}</span>
-                <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">Save {{ $subBuilderPct }}%</span>
+                <span class="bg-accent text-ink text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">Save <span class="bSubPct">{{ $subBuilderPct }}</span>%</span>
               </div>
               <span class="text-[10px] text-mute mt-0.5">{{ $s('subscription_sub_short_desc', 'Auto-refill') }}</span>
             </button>
           </div>
           <div id="bFreqWrap" class="hidden mt-2.5 p-2.5 rounded-xl bg-bg border border-line">
             <label class="flex items-center justify-between text-xs font-medium text-mute">
-              <span>Auto-deliver:</span>
-              <select id="bFreq" class="rounded-lg border border-line bg-surface text-ink px-2 py-1 text-xs font-bold" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
-                @foreach($subFreqs as $freqIdx => $freqLabel)
-                <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+              <span class="shrink-0 mr-2">Auto-deliver:</span>
+              <select id="bFreq" class="min-w-0 max-w-full truncate rounded-lg border border-line bg-surface text-ink px-2 py-1 text-xs font-bold" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
+                @foreach($subFreqs as $freqLabel)
+                <option value="{{ $freqLabel }}" @selected($freqLabel === $defaultFreq)>{{ $freqLabel }} (Save {{ $subBuilderPcts[$freqLabel] }}%)</option>
                 @endforeach
               </select>
             </label>
@@ -1340,7 +1348,7 @@ body {
         <dl class="mt-4 text-xs sm:text-sm space-y-2 border-t border-line pt-4">
           <div class="flex justify-between"><dt class="text-mute">Subtotal</dt><dd id="bSub" class="font-bold">₹0</dd></div>
           <div class="flex justify-between text-brand font-bold"><dt id="bDiscLbl">Pack discount (10%)</dt><dd id="bDisc">−₹0</dd></div>
-          <div id="bSubRow" class="hidden flex justify-between text-brand font-bold"><dt>Subscription discount ({{ $subBuilderPct }}%)</dt><dd id="bSubDisc">−₹0</dd></div>
+          <div id="bSubRow" class="hidden flex justify-between text-brand font-bold"><dt>Subscription discount (<span class="bSubPct">{{ $subBuilderPct }}</span>%)</dt><dd id="bSubDisc">−₹0</dd></div>
           <div class="flex justify-between text-mute"><dt>Pan India Shipping (1-2 Days)</dt><dd id="bShipFee" class="font-bold text-brand">FREE</dd></div>
           <div class="flex justify-between text-base font-bold border-t border-line pt-3 text-ink"><dt>Total Amount</dt><dd id="bTotal">₹0</dd></div>
           <div class="flex justify-between text-xs text-mute"><dt>Cost per capsule</dt><dd id="bPer" class="font-bold">—</dd></div>
@@ -1366,8 +1374,8 @@ body {
           + {{ $s('subscription_sub_title', 'Subscribe & Save') }} {{ $subBuilderPct }}%
         </button>
         <select id="bMobFreq" class="hidden rounded-lg border border-brand/40 bg-bg text-ink px-1.5 py-0.5 text-[10px] font-bold max-w-[130px]" onchange="window.syncBuilderFreq &amp;&amp; window.syncBuilderFreq(this.value)">
-          @foreach($subFreqs as $freqIdx => $freqLabel)
-          <option value="{{ $freqLabel }}" @selected($freqIdx === 1 || str_contains((string) $freqLabel, '4'))>{{ $freqLabel }}</option>
+          @foreach($subFreqs as $freqLabel)
+          <option value="{{ $freqLabel }}" @selected($freqLabel === $defaultFreq)>{{ $freqLabel }} (Save {{ $subBuilderPcts[$freqLabel] }}%)</option>
           @endforeach
         </select>
         @endif
@@ -1644,6 +1652,7 @@ body {
         <button type="button" onclick="window.applyCoupon()" class="bg-brand text-brandink px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold hover:opacity-90 transition shrink-0">Apply</button>
       </div>
       <p id="couponMsg" class="text-[11px] font-bold hidden"></p>
+      <p id="couponSubNote" class="mt-1 text-[11px] text-mute leading-snug hidden"></p>
     </div>
     @endif
 
@@ -2637,10 +2646,10 @@ body {
     subDiscountPct: {{ $subPct }},
     subGroupRate: {{ $subGroupPct / 100 }},
     subGroupPct: {{ $subGroupPct }},
-    subBuilderRate: {{ $subBuilderPct / 100 }},
-    subBuilderPct: {{ $subBuilderPct }},
+    subBuilderPct: {{ \App\Models\Subscription::clampDiscountPercent($subBuilderFallbackPct) }},
+    subBuilderPcts: @json((object) $subBuilderPcts),
     subFreqs: @json(array_values($subFreqs)),
-    defaultFreq: @json((string) ($subFreqs[1] ?? $subFreqs[0] ?? 'Every 4 weeks (Most Popular)')),
+    defaultFreq: @json($defaultFreq),
     defaultTheme: @json($defaultTheme),
     welcomeCoupon: @json($welcomeCoupon),
     quizDuoEnabled: @json($quizDuoEnabled),
@@ -2802,9 +2811,12 @@ body {
     }
   ];
 
+  // Custom packs are filled in steps of this many capsules per blend (the server enforces the same step).
+  var BUILDER_STEP = {{ \App\Http\Controllers\StorefrontController::BUILDER_STEP }};
+
   // Custom Builder sizes (Admin Managed)
   var BUILDER_SIZES = @json(array_values($builderSizes))
-    .filter(function(sz) { return sz && Number(sz.n) > 0; })
+    .filter(function(sz) { return sz && Number(sz.n) > 0 && Number(sz.n) % BUILDER_STEP === 0; })
     .map(function(sz) { return Object.assign({}, sz, { n: Number(sz.n), d: Math.max(0, Math.min(0.8, Number(sz.d) || 0)), label: sz.label || '' }); });
 
   // Blends that can be picked inside the Custom Pack Builder.
@@ -2812,28 +2824,20 @@ body {
     return !!(b && b.s && b.allowBuilder !== false && b.productType !== 'bundle');
   }
 
-  function initialBuilderQty() {
-    var eligibleSeen = 0;
-    var target = BUILDER_SIZES.length > 1 ? BUILDER_SIZES[1].n : (BUILDER_SIZES[0] ? BUILDER_SIZES[0].n : 0);
-    var used = 0;
-    var q = BLENDS.map(function(b) {
-      if (!isBuilderEligible(b)) return 0;
-      var want = eligibleSeen === 0 ? 10 : (eligibleSeen < 5 ? 5 : 0);
-      eligibleSeen++;
-      var give = Math.max(0, Math.min(want, target - used));
-      used += give;
-      return give;
-    });
-    // Fewer than 5 eligible blends (e.g. one sold out): top up round-robin so the box starts complete.
+  // Spreads a box evenly over the available blends, BUILDER_STEP capsules at a time.
+  function fillBuilderQty(target) {
+    var q = BLENDS.map(function() { return 0; });
     var eligibleIdx = [];
     BLENDS.forEach(function(b, i) { if (isBuilderEligible(b)) eligibleIdx.push(i); });
-    var ptr = 0;
-    while (eligibleIdx.length > 0 && used < target) {
-      q[eligibleIdx[ptr % eligibleIdx.length]]++;
-      used++;
-      ptr++;
+    if (eligibleIdx.length === 0) return q;
+    for (var used = 0, ptr = 0; used + BUILDER_STEP <= target; used += BUILDER_STEP, ptr++) {
+      q[eligibleIdx[ptr % eligibleIdx.length]] += BUILDER_STEP;
     }
     return q;
+  }
+
+  function initialBuilderQty() {
+    return fillBuilderQty(BUILDER_SIZES.length > 1 ? BUILDER_SIZES[1].n : (BUILDER_SIZES[0] ? BUILDER_SIZES[0].n : 0));
   }
 
   // Application State
@@ -3765,7 +3769,7 @@ body {
           id: 'custom-pack-' + sz.n + (isSub ? '-sub-' + slugifyFreq(freq) : '') + '-' + Date.now() + '-' + idx,
           title: it.title,
           variant: breakdownStr + builderVariantSuffix(isSub, freq),
-          price: builderSubPrice(packBase, isSub),
+          price: builderSubPrice(packBase, isSub, freq),
           packBase: packBase,
           qty: qty,
           color: it.color || '#154734',
@@ -3922,10 +3926,16 @@ body {
       it.qty = Math.max(1, Math.min(MAX_CART_QTY, Math.floor(Number(it.qty) || 1)));
       return it;
     });
+    // Custom packs saved before the "multiples of 10" rule can no longer be ordered.
+    var beforeCount = state.cart.length;
+    state.cart = state.cart.filter(function(it) {
+      return !isBuilderCartItem(it) || builderLinesAreWholeSteps(it.variant);
+    });
+    var droppedPacks = beforeCount - state.cart.length;
     try {
       var coupon = localStorage.getItem('orelli_coupon');
-      if (coupon && state.cart.length > 0) {
-        var subForCoupon = cartSubtotal();
+      if (coupon && couponSubtotal() > 0) {
+        var subForCoupon = couponSubtotal();
         postJson(ORELLI_CONFIG.endpoints.coupon, { code: coupon, subtotal: subForCoupon })
           .then(function(res) {
             if (isCouponResponseValid(res) && !res.data.cleared) {
@@ -3940,6 +3950,11 @@ body {
         localStorage.removeItem('orelli_coupon');
       }
     } catch(e) {}
+    if (droppedPacks > 0) {
+      saveCart();
+      showToast('Custom packs now come in multiples of ' + BUILDER_STEP + ' capsules per blend. Please build your pack again.');
+      return;
+    }
     renderCart();
   }
   window.loadCart = loadCart;
@@ -3948,6 +3963,22 @@ body {
 
   function cartSubtotal() {
     return state.cart.reduce(function(sum, it) { return sum + (Number(it.price) * Number(it.qty)); }, 0);
+  }
+
+  // Subscription items already carry their own discount, so coupons only count one-time items (same rule as the server).
+  function couponSubtotal() {
+    return state.cart.reduce(function(sum, it) { return it.isSub ? sum : sum + (Number(it.price) * Number(it.qty)); }, 0);
+  }
+
+  function cartHasSubItems() {
+    return state.cart.some(function(it) { return !!it.isSub; });
+  }
+
+  var COUPON_SUB_ONLY_MSG = 'Coupons do not apply to subscription items. They already include the subscription discount.';
+
+  function couponErrorMessage(message) {
+    message = message || '✕ Invalid coupon code.';
+    return (cartHasSubItems() && /minimum order/i.test(message)) ? message + ' Only one-time items count.' : message;
   }
 
   // Coupon endpoint returns `valid` (and, after the backend update, `ok` too).
@@ -3988,20 +4019,23 @@ body {
   function saveCart() {
     if (state.cart.length === 0) {
       clearCouponState();
+    } else if (state.discountCode && couponSubtotal() <= 0) {
+      showToast('Coupon ' + state.discountCode + ' removed. ' + COUPON_SUB_ONLY_MSG);
+      clearCouponState();
     } else if (state.discountCode) {
       // Debounced re-validation (min-order / usage limits may change with the cart).
       clearTimeout(couponRevalidateTimer);
       couponRevalidateTimer = setTimeout(function() {
         var codeAtRequest = state.discountCode;
         if (!codeAtRequest) return;
-        postJson(ORELLI_CONFIG.endpoints.coupon, { code: codeAtRequest, subtotal: cartSubtotal() })
+        postJson(ORELLI_CONFIG.endpoints.coupon, { code: codeAtRequest, subtotal: couponSubtotal() })
           .then(function(res) {
             if (state.discountCode !== codeAtRequest) return;
             if (isCouponResponseValid(res) && !res.data.cleared) {
               applyCouponState(res.data);
             } else {
               clearCouponState();
-              if (res && res.data && res.data.message) showToast(res.data.message);
+              if (res && res.data && res.data.message) showToast(couponErrorMessage(res.data.message));
             }
             renderCart();
           })
@@ -4106,12 +4140,19 @@ body {
       var pm = parts[i].match(/^(\d+)\s*[×xX]\s*(.+)$/);
       if (!pm) return null;
       var bObj = findBlendByName(pm[2]);
-      if (!bObj) return null;
+      if (!bObj || Number(pm[1]) % BUILDER_STEP !== 0) return null;
       pods += Number(pm[1]);
       subtotal += Number(pm[1]) * (bObj.p / blendPieces(bObj));
     }
     if (pods !== Number(sz.n)) return null;
     return Math.round(subtotal) - Math.round(subtotal * (Number(sz.d) || 0));
+  }
+
+  function builderLinesAreWholeSteps(variant) {
+    return stripVariantSuffix(variant).split(',').every(function(line) {
+      var m = line.trim().match(/^(\d+)\s*[×xX]/);
+      return !m || Number(m[1]) % BUILDER_STEP === 0;
+    });
   }
 
   function builderSizeForItem(item) {
@@ -4120,12 +4161,24 @@ body {
     return BUILDER_SIZES.find(function(s) { return Number(s.n) === Number(m[1]); }) || null;
   }
 
-  function builderSubPrice(packBase, isSub) {
-    return isSub ? (packBase - Math.round(packBase * ORELLI_CONFIG.subBuilderRate)) : packBase;
+  // Mirrors Subscription::builderDiscountPercent(): per-cadence discount, else the store-wide default.
+  function builderSubPct(freq) {
+    var needle = String(freq || '').trim().toLowerCase();
+    var pcts = ORELLI_CONFIG.subBuilderPcts || {};
+    var key = Object.keys(pcts).find(function(k) { return k.trim().toLowerCase() === needle; });
+    return Number(key !== undefined ? pcts[key] : ORELLI_CONFIG.subBuilderPct) || 0;
+  }
+
+  function builderSubDiscount(packBase, freq) {
+    return Math.round(packBase * builderSubPct(freq) / 100);
+  }
+
+  function builderSubPrice(packBase, isSub, freq) {
+    return isSub ? (packBase - builderSubDiscount(packBase, freq)) : packBase;
   }
 
   function getCartItemSubPct(item, freq) {
-    if (isBuilderCartItem(item)) return Number(ORELLI_CONFIG.subBuilderPct);
+    if (isBuilderCartItem(item)) return builderSubPct(freq || item.subFreq);
     var b = cartItemBlend(item);
     if (b) return getBlendSubPct(cartItemPackN(item, b), b, freq || item.subFreq);
     return Number(ORELLI_CONFIG.subDiscountPct);
@@ -4144,7 +4197,7 @@ body {
   }
 
   function builderVariantSuffix(isSub, freq) {
-    return isSub ? ' (' + freqShort(freq) + ' • ' + ORELLI_CONFIG.subBuilderPct + '% Sub Off)' : ' (One-time)';
+    return isSub ? ' (' + freqShort(freq) + ' • ' + builderSubPct(freq) + '% Sub Off)' : ' (One-time)';
   }
 
   window.removeCartItem = function(id) {
@@ -4166,7 +4219,7 @@ body {
       var packBase = Number(item.packBase) > 0 ? Number(item.packBase) : builderPackBaseFromBreakdown(breakdownStr, builderSizeForItem(item));
       if (packBase > 0) {
         item.packBase = packBase;
-        item.price = builderSubPrice(packBase, true);
+        item.price = builderSubPrice(packBase, true, newFreq);
       }
       item.variant = breakdownStr + builderVariantSuffix(true, newFreq);
     } else {
@@ -4259,7 +4312,7 @@ body {
     }
 
     var subtotal = state.cart.reduce(function(sum, it) { return sum + (it.price * it.qty); }, 0);
-    var discount = calcCartDiscount(subtotal);
+    var discount = calcCartDiscount();
     var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin || subtotal === 0) ? 0 : ORELLI_CONFIG.stdShipFee;
     var total = Math.max(0, subtotal - discount + shipping);
 
@@ -4278,10 +4331,17 @@ body {
       }
     } else {
       $('cartDiscountRow').classList.add('hidden');
-      if ($('couponMsg') && !$('couponInput').value) {
+      if ($('couponMsg') && (!$('couponInput').value || (!state.discountCode && $('couponMsg').textContent.charAt(0) === '✓'))) {
         $('couponMsg').textContent = '';
         $('couponMsg').className = 'text-[11px] font-bold hidden';
       }
+    }
+
+    if ($('couponSubNote')) {
+      $('couponSubNote').textContent = couponSubtotal() > 0
+        ? 'Coupons apply to one-time items only. Subscription items already include their discount.'
+        : COUPON_SUB_ONLY_MSG;
+      $('couponSubNote').classList.toggle('hidden', !cartHasSubItems());
     }
 
     $('cartShippingVal').textContent = shipping === 0 ? 'FREE (1-2 Days)' : inr(shipping);
@@ -4368,7 +4428,8 @@ body {
     }
   });
 
-  function calcCartDiscount(subtotal) {
+  function calcCartDiscount() {
+    var subtotal = couponSubtotal();
     if (subtotal <= 0) return 0;
     if (state.discountType === 'fixed') {
       return Math.min(subtotal, Math.max(0, Number(state.discountFixed) || 0));
@@ -4402,7 +4463,10 @@ body {
   // Server-validated coupon application; resolves to { ok, cleared, message }.
   function validateAndApplyCoupon(code) {
     code = String(code || '').trim().toUpperCase();
-    return postJson(ORELLI_CONFIG.endpoints.coupon, { code: code, subtotal: cartSubtotal() })
+    if (code && state.cart.length > 0 && couponSubtotal() <= 0) {
+      return Promise.resolve({ ok: false, cleared: false, message: '✕ Coupon not applied. Your cart has only subscription items.' });
+    }
+    return postJson(ORELLI_CONFIG.endpoints.coupon, { code: code, subtotal: couponSubtotal() })
       .then(function(res) {
         if (isCouponResponseValid(res)) {
           if (res.data.cleared || !res.data.code) {
@@ -4414,7 +4478,7 @@ body {
           saveCart();
           return { ok: true, cleared: false, message: res.data.message || '' };
         }
-        return { ok: false, cleared: false, message: (res && res.data && res.data.message) || '✕ Invalid coupon code.' };
+        return { ok: false, cleared: false, message: couponErrorMessage(res && res.data && res.data.message) };
       })
       .catch(function() {
         return { ok: false, cleared: false, message: 'Could not validate the coupon. Please check your connection and retry.' };
@@ -4433,7 +4497,7 @@ body {
       lines.push('• ' + it.qty + 'x ' + it.title + ' (' + it.variant + ') - ' + inr(it.price * it.qty));
       subtotal += it.price * it.qty;
     });
-    var discount = calcCartDiscount(subtotal);
+    var discount = calcCartDiscount();
     var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin) ? 0 : ORELLI_CONFIG.stdShipFee;
     var total = subtotal - discount + shipping;
 
@@ -4454,7 +4518,7 @@ body {
     }
     window.closeCart();
     var subtotal = cartSubtotal();
-    var discount = calcCartDiscount(subtotal);
+    var discount = calcCartDiscount();
     var shipping = (subtotal - discount >= ORELLI_CONFIG.freeShipMin || subtotal === 0) ? 0 : ORELLI_CONFIG.stdShipFee;
     var total = Math.max(0, subtotal - discount + shipping);
     window._checkoutBaseTotal = total;
@@ -4871,6 +4935,14 @@ body {
     }, 0);
   }
 
+  // 4 weeks is pre-selected whenever the product offers it (mirrors Subscription::defaultFrequencyLabel()).
+  function defaultPlanLabel(plans) {
+    var fourWeeks = plans.find(function(sp) { return /\b4\s*-?\s*weeks?\b/i.test(String(sp.label)); });
+    var sameAsStore = plans.find(function(sp) { return sp.label === ORELLI_CONFIG.defaultFreq; });
+    var pick = fourWeeks || sameAsStore || plans[0];
+    return (pick && pick.label) || ORELLI_CONFIG.defaultFreq;
+  }
+
   function getProductSubPlans(b) {
     if (b && Array.isArray(b.subPlans) && b.subPlans.length > 0) {
       var activePlans = b.subPlans.filter(function(sp) { return sp && sp.active !== false && sp.label; });
@@ -4898,8 +4970,10 @@ body {
         if (matched) return Math.max(0, Math.min(90, Number(matched.discount_percent) || 0));
         return fallbackPct;
       }
-      // No frequency chosen yet (badge display): show the first plan's discount.
-      if (plans[0]) return Math.max(0, Math.min(90, Number(plans[0].discount_percent) || 0));
+      // No frequency chosen yet (badge display): show the default plan's discount.
+      var defLabel = defaultPlanLabel(plans);
+      var defPlan = plans.find(function(sp) { return sp.label === defLabel; });
+      if (defPlan) return Math.max(0, Math.min(90, Number(defPlan.discount_percent) || 0));
     }
     return fallbackPct;
   }
@@ -4921,7 +4995,7 @@ body {
     if (freqSelect && freqSelect.value) {
       st.freq = freqSelect.value;
     } else if (!st.freq || !plans.some(function(sp) { return sp.label === st.freq; })) {
-      st.freq = (plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq;
+      st.freq = defaultPlanLabel(plans);
     }
     if (freqWrap) {
       freqWrap.classList.toggle('hidden', !isSub);
@@ -5044,7 +5118,7 @@ body {
     var plans = getProductSubPlans(b);
     var pk = { n: blendPieces(b), m: 1 };
     if (!freq || !plans.some(function(sp) { return sp.label === freq; })) {
-      freq = (plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq;
+      freq = defaultPlanLabel(plans);
     }
     var modeSubPct = getBlendSubPct(pk.n, b, freq);
     var modeSubRate = modeSubPct / 100;
@@ -5152,9 +5226,9 @@ body {
               <div id="homeFreqWrap-v3-${idx}" class="hidden mt-1.5 flex items-center justify-between gap-1.5 bg-bg border border-brand/40 rounded-lg px-2 py-1">
                 <span class="text-[10px] font-bold text-mute shrink-0">Deliver:</span>
                 <select id="homeFreq-v3-${idx}" onchange="window.updateHomeCardFreq('v3', ${idx})" class="flex-1 min-w-0 bg-transparent text-[10px] font-bold text-ink focus:outline-none cursor-pointer truncate" aria-label="Subscription delivery frequency">
-                  ${getProductSubPlans(b).map(function(sp, spIdx) {
+                  ${getProductSubPlans(b).map(function(sp, spIdx, allPlans) {
                     var safeFreq = String(sp.label).replace(/"/g, '&quot;');
-                    var isSel = (spIdx === 0);
+                    var isSel = (sp.label === defaultPlanLabel(allPlans));
                     return '<option value="' + safeFreq + '"' + (isSel ? ' selected' : '') + '>' + safeFreq + ' (' + sp.discount_percent + '% OFF)</option>';
                   }).join('')}
                 </select>
@@ -5291,13 +5365,16 @@ body {
     var pFreqEl = $('pFreq');
     if (pFreqEl) {
       var prevVal = pFreqEl.value;
-      var hasPrev = plans.some(function(sp) { return sp.label === prevVal; });
-      pFreqEl.innerHTML = plans.map(function(sp, spIdx) {
-        var sel = hasPrev ? (sp.label === prevVal) : (spIdx === 0);
+      // Keep the shopper's choice while they stay on this product; every newly opened product starts at the default.
+      var hasPrev = pFreqEl.dataset.blend === String(b.id) && plans.some(function(sp) { return sp.label === prevVal; });
+      var selLabel = hasPrev ? prevVal : defaultPlanLabel(plans);
+      pFreqEl.dataset.blend = String(b.id);
+      pFreqEl.innerHTML = plans.map(function(sp) {
+        var sel = sp.label === selLabel;
         return '<option value="' + String(sp.label).replace(/"/g, '&quot;') + '"' + (sel ? ' selected' : '') + '>' + sp.label + ' (Save ' + sp.discount_percent + '%)</option>';
       }).join('');
     }
-    var selectedFreq = pFreqEl ? pFreqEl.value : ((plans[0] && plans[0].label) || ORELLI_CONFIG.defaultFreq);
+    var selectedFreq = pFreqEl ? pFreqEl.value : defaultPlanLabel(plans);
 
     var full = activePk.p;
     var mrpUnit = Number(activePk.mrp) > activePk.p ? Number(activePk.mrp) : activePk.p;
@@ -5552,9 +5629,9 @@ body {
           </div>
           ${b.s ? `
             <div class="flex items-center border-2 border-line rounded-full bg-surface">
-              <button type="button" class="w-9 h-9 text-lg font-bold hover:text-brand disabled:opacity-30" data-i="${i}" data-d="-1" aria-label="Decrease">−</button>
+              <button type="button" class="w-9 h-9 text-lg font-bold hover:text-brand disabled:opacity-30" data-i="${i}" data-d="-1" aria-label="Remove ${BUILDER_STEP} ${b.n} capsules">−</button>
               <span class="bq w-7 text-center font-bold text-xs" data-q="${i}">0</span>
-              <button type="button" class="w-9 h-9 text-lg font-bold hover:text-brand disabled:opacity-30" data-i="${i}" data-d="1" aria-label="Increase">+</button>
+              <button type="button" class="w-9 h-9 text-lg font-bold hover:text-brand disabled:opacity-30" data-i="${i}" data-d="1" aria-label="Add ${BUILDER_STEP} ${b.n} capsules">+</button>
             </div>
           ` : `
             <span class="text-xs font-bold text-mute bg-bg border border-line px-3 py-1 rounded-full">Sold out</span>
@@ -5589,7 +5666,7 @@ body {
     var packDiscount = Math.round(subtotal * (sz ? Number(sz.d) || 0 : 0));
     var packPrice = Math.round(subtotal) - packDiscount;
     var isSub = !!(ORELLI_CONFIG.subEnabled && state.builder.buy === 'sub');
-    var subDiscount = isSub ? Math.round(packPrice * ORELLI_CONFIG.subBuilderRate) : 0;
+    var subDiscount = isSub ? builderSubDiscount(packPrice, state.builder.freq) : 0;
     return {
       subtotal: subtotal,
       breakdown: breakdown,
@@ -5646,7 +5723,7 @@ body {
     document.querySelectorAll('[data-d]').forEach(function(e) {
       var i = +e.dataset.i;
       var d = +e.dataset.d;
-      e.disabled = d > 0 ? (remaining <= 0 || !isBuilderEligible(BLENDS[i])) : (state.builder.q[i] <= 0);
+      e.disabled = d > 0 ? (remaining < BUILDER_STEP || !isBuilderEligible(BLENDS[i])) : (state.builder.q[i] <= 0);
     });
 
     var calc = computeBuilderTotals(sz);
@@ -5664,14 +5741,17 @@ body {
     $('bMobCount').textContent = current + ' of ' + target + ' selected' + (isSub ? ' • Subscribed' : '');
     $('bMobTotal').textContent = inr(total);
 
+    var builderPct = builderSubPct(state.builder.freq);
+    document.querySelectorAll('.bSubPct').forEach(function(el) { el.textContent = builderPct; });
+
     var mobSubToggle = $('bMobSubToggle');
     if (mobSubToggle) {
       if (isSub) {
         mobSubToggle.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border border-brand bg-brand/10 text-brand shadow-xs';
-        mobSubToggle.textContent = '✓ Subscribed (' + ORELLI_CONFIG.subBuilderPct + '% Off)';
+        mobSubToggle.textContent = '✓ Subscribed (' + builderPct + '% Off)';
       } else {
         mobSubToggle.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border border-line bg-bg text-mute hover:border-brand';
-        mobSubToggle.textContent = '+ Subscribe & Save ' + ORELLI_CONFIG.subBuilderPct + '%';
+        mobSubToggle.textContent = '+ Subscribe & Save ' + builderPct + '%';
       }
     }
 
@@ -5773,7 +5853,7 @@ body {
         var trimmed = false;
         for (var i = state.builder.q.length - 1; i >= 0; i--) {
           if (state.builder.q[i] > 0) {
-            state.builder.q[i]--;
+            state.builder.q[i] = Math.max(0, state.builder.q[i] - BUILDER_STEP);
             trimmed = true;
             break;
           }
@@ -5783,12 +5863,12 @@ body {
       renderBuilderView();
     } else if (t.dataset.i !== undefined) {
       var idx = +t.dataset.i;
-      var dir = +t.dataset.d;
+      var dir = +t.dataset.d * BUILDER_STEP;
       if (!currentBuilderSize()) return;
       var max = currentBuilderSize().n;
-      if (dir > 0 && (sumBuilderPods() >= max || !isBuilderEligible(BLENDS[idx]))) return;
+      if (dir > 0 && (sumBuilderPods() + dir > max || !isBuilderEligible(BLENDS[idx]))) return;
       if (dir < 0 && state.builder.q[idx] <= 0) return;
-      state.builder.q[idx] += dir;
+      state.builder.q[idx] = Math.max(0, state.builder.q[idx] + dir);
       $('bMsg').textContent = '';
       renderBuilderView();
     } else if (t.dataset.act === 'clear') {
@@ -5802,13 +5882,7 @@ body {
         $('bMsg').textContent = 'No capsules are available for custom packs right now.';
         return;
       }
-      var target = currentBuilderSize().n;
-      state.builder.q = BLENDS.map(function() { return 0; });
-      var ptr = 0;
-      while (sumBuilderPods() < target) {
-        state.builder.q[available[ptr % available.length]]++;
-        ptr++;
-      }
+      state.builder.q = fillBuilderQty(currentBuilderSize().n);
       $('bMsg').textContent = '';
       renderBuilderView();
     } else if (t.dataset.act === 'add') {
@@ -6184,6 +6258,11 @@ body {
     return parts.filter(function(p) { return !/free[^.!?]*(deliver|shipping)/i.test(p); }).join(' ').trim();
   }
 
+  function stripDiscountClaim(text) {
+    var parts = String(text || '').match(/[^.!?]+[.!?]*/g) || [];
+    return parts.filter(function(p) { return !/discount|%|coupon/i.test(p); }).join(' ').trim();
+  }
+
   window.renderQuizResults = function() {
     quizState.step = 7;
     $('quizLoadingScreen').classList.add('hidden');
@@ -6199,9 +6278,11 @@ body {
     var runner = runnerPr ? runnerPr.quiz : null;
 
     var duoSubtotal = bestPr.price + (runnerPr ? runnerPr.price : 0);
-    var duoCoupon = String(ORELLI_CONFIG.welcomeCoupon || '').trim();
+    var duoAllSub = !!(bestPr.isSub && (!runnerPr || runnerPr.isSub)); // coupons never apply to subscription items
+    var duoCoupon = duoAllSub ? '' : String(ORELLI_CONFIG.welcomeCoupon || '').trim();
     var duoQualifiesFreeShip = duoSubtotal >= ORELLI_CONFIG.freeShipMin;
     var duoSubtitle = duoQualifiesFreeShip ? ORELLI_CONFIG.quizDuoSubtitle : stripFreeDeliveryClaim(ORELLI_CONFIG.quizDuoSubtitle);
+    if (duoAllSub) duoSubtitle = stripDiscountClaim(duoSubtitle);
     var duoShipLine = duoQualifiesFreeShip
       ? '✓ Qualifies for FREE express delivery.'
       : 'Add ' + inr(ORELLI_CONFIG.freeShipMin - duoSubtotal) + ' more for free delivery.';
@@ -6367,7 +6448,7 @@ body {
 
     // Apply the promo code through the normal server-validated coupon path (never a client-side fake rate).
     var duoCoupon = String(ORELLI_CONFIG.welcomeCoupon || '').trim();
-    if (duoCoupon && !state.discountCode) {
+    if (duoCoupon && !state.discountCode && !(p1.isSub && p2.isSub)) {
       if ($('couponInput')) $('couponInput').value = duoCoupon.toUpperCase();
       window.applyCoupon().then(function(result) {
         if (result && result.message) showToast(result.message);

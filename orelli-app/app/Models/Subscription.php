@@ -98,9 +98,10 @@ class Subscription extends Model
 
     /**
      * Admin-configured delivery cadences, normalised from either plain strings
-     * ("Every 4 weeks") or objects ({label, days}).
+     * ("Every 4 weeks") or objects ({label, days, builder_pct}). `builder_pct` is the custom
+     * pack subscription discount for that cadence; null means "use the store-wide default".
      *
-     * @return array<int, array{label: string, days: int|null}>
+     * @return array<int, array{label: string, days: int|null, builder_pct: float|null}>
      */
     public static function configuredFrequencies(): array
     {
@@ -114,6 +115,7 @@ class Subscription extends Model
         foreach ($decoded as $entry) {
             $label = '';
             $days = null;
+            $builderPct = null;
             if (is_array($entry)) {
                 foreach (['label', 'text', 'value'] as $key) {
                     if (isset($entry[$key]) && is_scalar($entry[$key]) && trim((string) $entry[$key]) !== '') {
@@ -124,11 +126,14 @@ class Subscription extends Model
                 if (isset($entry['days']) && is_numeric($entry['days']) && (int) $entry['days'] > 0) {
                     $days = (int) $entry['days'];
                 }
+                if (isset($entry['builder_pct']) && is_numeric($entry['builder_pct'])) {
+                    $builderPct = self::clampDiscountPercent((float) $entry['builder_pct']);
+                }
             } elseif (is_scalar($entry)) {
                 $label = trim((string) $entry);
             }
             if ($label !== '') {
-                $out[] = ['label' => $label, 'days' => $days];
+                $out[] = ['label' => $label, 'days' => $days, 'builder_pct' => $builderPct];
             }
         }
 
@@ -141,6 +146,46 @@ class Subscription extends Model
     public static function configuredFrequencyLabels(): array
     {
         return array_map(fn (array $f): string => $f['label'], self::configuredFrequencies());
+    }
+
+    /**
+     * The cadence pre-selected everywhere on the storefront: 4 weeks whenever it is offered.
+     */
+    public static function defaultFrequencyLabel(): string
+    {
+        $frequencies = self::configuredFrequencies();
+        foreach ($frequencies as $freq) {
+            if (preg_match('/\b4\s*-?\s*weeks?\b/i', $freq['label']) === 1) {
+                return $freq['label'];
+            }
+        }
+        foreach ($frequencies as $freq) {
+            if ($freq['days'] === 28) {
+                return $freq['label'];
+            }
+        }
+
+        return $frequencies[1]['label'] ?? $frequencies[0]['label'] ?? 'Every 4 weeks (Most Popular)';
+    }
+
+    /**
+     * Custom pack subscription discount (%) for a cadence, falling back to the store-wide default.
+     */
+    public static function builderDiscountPercent(?string $frequency, float $fallbackPct): float
+    {
+        $needle = mb_strtolower(trim((string) $frequency));
+        foreach (self::configuredFrequencies() as $freq) {
+            if ($needle !== '' && mb_strtolower($freq['label']) === $needle) {
+                return $freq['builder_pct'] ?? self::clampDiscountPercent($fallbackPct);
+            }
+        }
+
+        return self::clampDiscountPercent($fallbackPct);
+    }
+
+    public static function clampDiscountPercent(float $pct): float
+    {
+        return max(0.0, min(80.0, $pct));
     }
 
     public static function parseIntervalDays(string $frequency): int
