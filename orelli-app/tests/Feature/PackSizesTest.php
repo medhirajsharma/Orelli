@@ -76,6 +76,7 @@ class PackSizesTest extends TestCase
             'customer_email' => 'pack@example.com',
             'shipping_address' => '1 Test Street',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400001',
             'payment_method' => 'COD',
             'items' => $items,

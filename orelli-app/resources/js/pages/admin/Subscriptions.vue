@@ -57,6 +57,7 @@ type SubRow = {
     customer_email: string | null;
     shipping_address: string;
     city: string;
+    state: string | null;
     pincode: string;
     title: string;
     variant: string;
@@ -104,6 +105,7 @@ const props = defineProps<{
     stats: SubStats;
     /** Server normalises to labels; tolerate legacy {label, days} objects too. */
     frequencies: Array<string | { label?: string; days?: number }>;
+    states: string[];
     filters: SubFilters;
 }>();
 
@@ -255,6 +257,7 @@ const editForm = useForm({
     next_dispatch_date: '',
     shipping_address: '',
     city: '',
+    state: '',
     pincode: '',
     notes: '',
 });
@@ -267,6 +270,7 @@ function openEdit(sub: SubRow): void {
     editForm.next_dispatch_date = sub.next_dispatch_date;
     editForm.shipping_address = sub.shipping_address;
     editForm.city = sub.city;
+    editForm.state = sub.state ?? '';
     editForm.pincode = sub.pincode;
     editForm.notes = sub.notes ?? '';
     editOpen.value = true;
@@ -671,7 +675,9 @@ function toastFirstError(errors: Record<string, string>): void {
                                         class="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground"
                                     >
                                         {{ sub.shipping_address }},
-                                        {{ sub.city }} - {{ sub.pincode }}
+                                        {{ sub.city
+                                        }}{{ sub.state ? `, ${sub.state}` : '' }}
+                                        - {{ sub.pincode }}
                                     </p>
                                 </td>
                                 <td class="max-w-xs px-3 py-3 align-top">
@@ -858,6 +864,23 @@ function toastFirstError(errors: Record<string, string>): void {
                                 v-model="editForm.pincode"
                                 class="h-9 text-xs"
                             />
+                        </div>
+                        <div class="space-y-1 sm:col-span-2">
+                            <Label for="sub-state">State</Label>
+                            <select
+                                id="sub-state"
+                                v-model="editForm.state"
+                                class="h-9 w-full rounded-md border bg-background px-3 text-xs"
+                            >
+                                <option value="">Select state</option>
+                                <option
+                                    v-for="name in states"
+                                    :key="name"
+                                    :value="name"
+                                >
+                                    {{ name }}
+                                </option>
+                            </select>
                         </div>
                         <div class="space-y-1 sm:col-span-2">
                             <Label>Dispatch / Roasting Notes</Label>

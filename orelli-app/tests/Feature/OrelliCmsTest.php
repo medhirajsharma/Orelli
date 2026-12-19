@@ -222,6 +222,7 @@ class OrelliCmsTest extends TestCase
             'customer_email' => 'aarav@example.com',
             'shipping_address' => '12 Bandra West',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400050',
             'payment_method' => 'COD',
             'coupon_code' => 'WELCOME10',
@@ -376,6 +377,7 @@ class OrelliCmsTest extends TestCase
             'email' => 'rohan@example.com',
             'shipping_address' => '42 Carter Road, Bandra',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400050',
         ])->assertOk();
 
@@ -394,6 +396,7 @@ class OrelliCmsTest extends TestCase
             'customer_email' => 'rohan@example.com',
             'shipping_address' => '42 Carter Road, Bandra',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400050',
             'payment_method' => 'UPI',
             'items' => [
@@ -556,6 +559,7 @@ class OrelliCmsTest extends TestCase
             'customer_email' => 'dhiraj@example.com',
             'shipping_address' => 'Mugalpura Markinganj',
             'city' => 'Ghazipur',
+            'state' => 'Maharashtra',
             'pincode' => '233001',
             'payment_method' => 'COD',
             'items' => [['title' => 'Lisboa Glaze', 'price' => 499, 'qty' => 1]],
@@ -569,6 +573,7 @@ class OrelliCmsTest extends TestCase
             'customer_email' => 'dhiraj@example.com',
             'shipping_address' => 'Mugalpura Markinganj',
             'city' => 'Ghazipur',
+            'state' => 'Maharashtra',
             'pincode' => '233001',
             'payment_method' => 'COD',
             'items' => [
@@ -603,6 +608,7 @@ class OrelliCmsTest extends TestCase
             'phone' => '9795164872',
             'address_line' => 'Bandra Kurla Complex',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400051',
             'is_default' => false,
         ])->assertOk()->assertJsonCount(2, 'customer.addresses');
@@ -665,6 +671,7 @@ class OrelliCmsTest extends TestCase
             'customer_email' => 'kabir@example.com',
             'shipping_address' => '22 Indiranagar',
             'city' => 'Bengaluru',
+            'state' => 'Maharashtra',
             'pincode' => '560038',
             'payment_method' => 'COD',
             'items' => [
@@ -740,6 +747,7 @@ class OrelliCmsTest extends TestCase
             'customer_email' => 'tamper@orelli.test',
             'shipping_address' => '123 Espresso Lane',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400001',
             'payment_method' => 'COD',
             'items' => [

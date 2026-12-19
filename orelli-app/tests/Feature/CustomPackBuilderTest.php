@@ -31,6 +31,7 @@ class CustomPackBuilderTest extends TestCase
             'customer_email' => 'builder@example.com',
             'shipping_address' => '1 Test Street',
             'city' => 'Pune',
+            'state' => 'Maharashtra',
             'pincode' => '411001',
             'payment_method' => 'COD',
             'items' => $items,

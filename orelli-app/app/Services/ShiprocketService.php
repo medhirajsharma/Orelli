@@ -2,10 +2,15 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\CustomerAuthController;
 use App\Models\Order;
 use App\Models\SiteSetting;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class ShiprocketService
@@ -49,6 +54,11 @@ class ShiprocketService
 
         $s = $this->settings();
 
+        $state = trim((string) $order->state) ?: trim($s['shiprocket_default_state'] ?? '');
+        if ($state === '') {
+            throw new RuntimeException('This order has no state saved. Select the state next to the Ship button and try again.');
+        }
+
         if ($this->isTestMode()) {
             $suffix = strtoupper(substr(md5($order->order_number.now()->timestamp), 0, 6));
 
@@ -63,7 +73,6 @@ class ShiprocketService
             ];
         }
 
-        $token = $this->authenticate($s['shiprocket_email'] ?? '', $s['shiprocket_password'] ?? '');
         $pickup = trim($s['shiprocket_pickup_location'] ?? '') ?: 'Primary';
         $weight = max(0.05, (float) ($s['shiprocket_weight'] ?? 0.25));
         $length = max(1, (int) ($s['shiprocket_length'] ?? 15));
@@ -74,9 +83,12 @@ class ShiprocketService
         foreach (($order->items_json ?? []) as $idx => $item) {
             $qty = max(1, (int) ($item['qty'] ?? 1));
             $price = max(1, (int) ($item['price'] ?? 0));
+            $title = (string) ($item['title'] ?? 'Orelli Coffee');
+            $variant = trim((string) ($item['variant'] ?? ''));
             $items[] = [
-                'name' => (string) ($item['title'] ?? 'Orelli Coffee'),
-                'sku' => (string) ($item['id'] ?? 'ORL-ITEM-'.($idx + 1)),
+                // The variant says which blends go in a custom pack, so the packing team needs it.
+                'name' => mb_substr($title.($variant !== '' ? ' - '.$variant : ''), 0, 190),
+                'sku' => substr(Str::slug($title), 0, 38).'-'.substr(md5($title.'|'.$variant), 0, 6).'-'.($idx + 1),
                 'units' => $qty,
                 'selling_price' => $price,
             ];
@@ -93,55 +105,43 @@ class ShiprocketService
 
         $isCod = strtoupper((string) $order->payment_method) === 'COD';
 
-        // Orders don't store a state; prefer an explicit attribute if one is ever added,
-        // then the admin-configured default, finally the city (Shiprocket requires a value).
-        $state = trim((string) ($order->getAttribute('state') ?? ''));
-        if ($state === '') {
-            $state = trim($s['shiprocket_default_state'] ?? '');
-        }
-        if ($state === '') {
-            $state = (string) $order->city;
-        }
-
-        $itemsSubtotal = (int) ($order->subtotal ?: array_sum(array_map(
-            fn (array $it): int => (int) $it['selling_price'] * (int) $it['units'],
-            $items
-        )));
-
-        $response = Http::withToken($token)
-            ->acceptJson()
+        $response = $this->send(fn (PendingRequest $http): Response => $http
             ->timeout(20)
             ->post(self::BASE_URL.'/orders/create/adhoc', [
                 'order_id' => $order->order_number,
-                'order_date' => ($order->created_at ?? now())->format('Y-m-d H:i'),
+                'order_date' => ($order->created_at ?? now())->copy()->timezone('Asia/Kolkata')->format('Y-m-d H:i'),
                 'pickup_location' => $pickup,
                 'billing_customer_name' => $order->customer_name,
                 'billing_last_name' => '',
                 'billing_address' => $order->shipping_address,
-                'billing_city' => $order->city,
+                'billing_city' => mb_substr($order->city, 0, 30),
                 'billing_pincode' => $order->pincode,
                 'billing_state' => $state,
                 'billing_country' => 'India',
-                'billing_email' => $order->customer_email ?: 'orders@orelli.co',
-                'billing_phone' => preg_replace('/\D+/', '', (string) $order->customer_phone),
+                'billing_email' => $order->customer_email ?: (string) (SiteSetting::query()->where('key', 'support_email')->value('value') ?: 'info@ecomirai.co'),
+                'billing_phone' => CustomerAuthController::phone10((string) $order->customer_phone),
                 'shipping_is_billing' => true,
                 'order_items' => $items,
                 'payment_method' => $isCod ? 'COD' : 'Prepaid',
-                'sub_total' => max(1, $itemsSubtotal),
-                'total_discount' => max(0, (int) $order->discount_amount),
-                'shipping_charges' => max(0, (int) $order->shipping_fee),
+                // Shiprocket does no maths: sub_total is the final amount after discounts, beans and
+                // shipping. For COD it is what the courier collects, so it must equal our order total.
+                'sub_total' => max(1, (int) $order->total_amount),
                 'length' => $length,
                 'breadth' => $breadth,
                 'height' => $height,
                 'weight' => $weight,
-            ]);
+            ]));
 
         if (! $response->successful()) {
-            $msg = $response->json('message') ?: $response->body();
-            throw new RuntimeException('Shiprocket API error: '.$msg);
+            throw new RuntimeException('Shiprocket API error: '.$this->errorText($response));
         }
 
         $data = $response->json() ?? [];
+
+        // Some failures (e.g. an unknown pickup location) come back as 200 with only a message.
+        if (empty($data['order_id']) || empty($data['shipment_id'])) {
+            throw new RuntimeException('Shiprocket did not create the order: '.$this->errorText($response));
+        }
 
         return [
             'order_id' => (string) ($data['order_id'] ?? ''),
@@ -178,45 +178,73 @@ class ShiprocketService
             ];
         }
 
-        $s = $this->settings();
-        $token = $this->authenticate($s['shiprocket_email'] ?? '', $s['shiprocket_password'] ?? '');
-
-        $res = Http::withToken($token)
-            ->acceptJson()
+        $res = $this->send(fn (PendingRequest $http): Response => $http
             ->timeout(15)
-            ->get(self::BASE_URL.'/courier/track/shipment/'.$order->shiprocket_shipment_id);
+            ->get(self::BASE_URL.'/courier/track/shipment/'.$order->shiprocket_shipment_id));
 
         if (! $res->successful()) {
-            throw new RuntimeException('Shiprocket tracking error: '.($res->json('message') ?: $res->body()));
+            throw new RuntimeException('Shiprocket tracking error: '.$this->errorText($res));
         }
 
         $data = $res->json('tracking_data.shipment_track.0') ?? [];
 
         return [
-            'status' => (string) ($data['current_status'] ?? $order->shiprocket_status ?? 'IN_TRANSIT'),
+            'status' => (string) (($data['current_status'] ?? '') ?: ($order->shiprocket_status ?: 'NEW')),
             'awb' => isset($data['awb_code']) && $data['awb_code'] !== '' ? (string) $data['awb_code'] : $order->shiprocket_awb,
             'courier' => isset($data['courier_name']) && $data['courier_name'] !== '' ? (string) $data['courier_name'] : $order->shiprocket_courier,
             'test_mode' => false,
         ];
     }
 
+    /**
+     * Run a request with the saved token; if Shiprocket rejects the token, log in again once.
+     *
+     * @param  callable(PendingRequest): Response  $request
+     */
+    private function send(callable $request): Response
+    {
+        $s = $this->settings();
+        $email = trim($s['shiprocket_email'] ?? '');
+        $password = $s['shiprocket_password'] ?? '';
+
+        $response = $request(Http::withToken($this->authenticate($email, $password))->acceptJson());
+        if ($response->status() === 401) {
+            Cache::forget($this->tokenCacheKey($email, $password));
+            $response = $request(Http::withToken($this->authenticate($email, $password))->acceptJson());
+        }
+
+        return $response;
+    }
+
+    private function tokenCacheKey(string $email, string $password): string
+    {
+        return 'shiprocket_token_'.hash('sha256', $email.'|'.$password);
+    }
+
+    private function errorText(Response $response): string
+    {
+        $errors = $response->json('errors');
+        $details = is_array($errors) ? implode(' ', array_filter(Arr::flatten($errors), 'is_string')) : '';
+        $message = $response->json('message');
+        $text = trim((is_string($message) ? $message : '').' '.$details);
+
+        return $text !== '' ? $text : 'HTTP '.$response->status().' '.mb_substr(strip_tags($response->body()), 0, 200);
+    }
+
     private function authenticate(string $email, string $password): string
     {
-        $email = trim($email);
         if ($email === '' || $password === '') {
             throw new RuntimeException('Shiprocket API Email and Password are required in Admin Settings.');
         }
 
-        $cacheKey = 'shiprocket_token_'.md5($email);
-
-        return Cache::remember($cacheKey, now()->addDays(8), function () use ($email, $password): string {
+        return Cache::remember($this->tokenCacheKey($email, $password), now()->addDays(8), function () use ($email, $password): string {
             $res = Http::acceptJson()->timeout(15)->post(self::BASE_URL.'/auth/login', [
                 'email' => $email,
                 'password' => $password,
             ]);
 
             if (! $res->successful() || ! $res->json('token')) {
-                throw new RuntimeException('Shiprocket authentication failed: '.($res->json('message') ?: $res->body()));
+                throw new RuntimeException('Shiprocket login failed: '.$this->errorText($res));
             }
 
             return (string) $res->json('token');

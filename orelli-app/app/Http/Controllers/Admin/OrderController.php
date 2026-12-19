@@ -7,12 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\SiteSetting;
 use App\Services\ShiprocketService;
+use App\Support\IndianAddress;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -57,6 +59,7 @@ class OrderController extends Controller
         return Inertia::render('admin/Orders', [
             'orders' => $query->paginate($perPage)->withQueryString(),
             'stats' => $stats,
+            'states' => IndianAddress::STATES,
             'filters' => [
                 'search' => $this->resolveSearch($request),
                 'status' => (string) $request->string('status', 'all'),
@@ -115,14 +118,27 @@ class OrderController extends Controller
         ]);
     }
 
-    public function pushToShiprocket(Order $order, ShiprocketService $shiprocket): RedirectResponse
+    public function pushToShiprocket(Request $request, Order $order, ShiprocketService $shiprocket): RedirectResponse
     {
+        $validated = $request->validate([
+            'state' => ['nullable', 'string', Rule::in(IndianAddress::STATES)],
+        ]);
+
         if (! in_array($order->payment_status, self::SHIPPABLE_PAYMENT_STATUSES, true)) {
             return back()->with('error', 'Order #'.$order->order_number.' cannot be shipped: payment status is "'.$order->payment_status.'". Only Paid or COD orders can be pushed to Shiprocket.');
         }
 
         if ($order->shiprocket_order_id) {
             return back()->with('error', 'Order #'.$order->order_number.' is already pushed to Shiprocket ('.$order->shiprocket_order_id.').');
+        }
+
+        if (in_array($order->status, ['Cancelled', self::RTO_STATUS], true)) {
+            return back()->with('error', 'Order #'.$order->order_number.' is '.$order->status.' and cannot be shipped.');
+        }
+
+        // Orders placed before the checkout asked for a state: the admin picks it here.
+        if (! $order->state && ! empty($validated['state'])) {
+            $order->update(['state' => $validated['state']]);
         }
 
         try {
@@ -138,7 +154,9 @@ class OrderController extends Controller
 
             $modeLabel = $res['test_mode'] ? ' (Test Mode)' : '';
 
-            return back()->with('success', 'Shiprocket shipment created'.$modeLabel.': '.$res['order_id']);
+            $next = $res['awb'] ? '' : ' Now open Shiprocket and choose a courier for it.';
+
+            return back()->with('success', 'Shiprocket order created'.$modeLabel.': '.$res['order_id'].'.'.$next);
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -177,20 +195,14 @@ class OrderController extends Controller
             return response()->json(['ok' => false, 'message' => 'Unauthorized'], 401);
         }
 
-        $orderNumber = trim((string) $request->input('order_id', ''));
-        $shipmentId = trim((string) $request->input('shipment_id', ''));
-        $srStatus = trim((string) $request->input('current_status', $request->input('shipment_status', '')));
-
-        if ($orderNumber === '' && $shipmentId === '') {
-            return response()->json(['ok' => false, 'message' => 'order_id or shipment_id is required'], 400);
-        }
-
-        $order = $orderNumber !== ''
-            ? Order::query()->where('order_number', $orderNumber)->first()
-            : Order::query()->where('shiprocket_shipment_id', $shipmentId)->first();
+        $srStatus = trim((string) ($request->input('current_status') ?: $request->input('shipment_status', '')));
+        $order = $this->findWebhookOrder($request);
 
         if (! $order) {
-            return response()->json(['ok' => false, 'message' => 'Order not found'], 404);
+            // Shiprocket only accepts a 200 reply (its "test" call uses a sample order), so report but do not fail.
+            Log::info('Shiprocket webhook ignored: no matching order.', ['order_id' => $request->input('order_id')]);
+
+            return response()->json(['ok' => false, 'message' => 'Order not found']);
         }
 
         if ($srStatus !== '') {
@@ -203,6 +215,26 @@ class OrderController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    private function findWebhookOrder(Request $request): ?Order
+    {
+        // order_id is our order number; the other three are Shiprocket's own references.
+        $lookups = [
+            'order_number' => $request->input('order_id'),
+            'shiprocket_order_id' => $request->input('sr_order_id'),
+            'shiprocket_shipment_id' => $request->input('shipment_id'),
+            'shiprocket_awb' => $request->input('awb'),
+        ];
+        foreach ($lookups as $column => $value) {
+            $value = is_scalar($value) ? trim((string) $value) : '';
+            $order = $value !== '' ? Order::query()->where($column, $value)->first() : null;
+            if ($order) {
+                return $order;
+            }
+        }
+
+        return null;
     }
 
     public static function mapShiprocketOrderStatus(string $srStatus, string $current): string
@@ -260,6 +292,7 @@ class OrderController extends Controller
                 'Phone',
                 'Email',
                 'City',
+                'State',
                 'Pincode',
                 'Address',
                 'Payment Method',
@@ -286,6 +319,7 @@ class OrderController extends Controller
                     $order->customer_phone,
                     $order->customer_email ?? '',
                     $order->city,
+                    $order->state ?? '',
                     $order->pincode,
                     $order->shipping_address,
                     strtoupper($order->payment_method),
@@ -321,6 +355,7 @@ class OrderController extends Controller
             'customer_phone',
             'customer_email',
             'city',
+            'state',
             'pincode',
             'razorpay_payment_id',
             'coupon_code',

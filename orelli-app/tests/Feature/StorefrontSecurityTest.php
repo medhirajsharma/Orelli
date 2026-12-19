@@ -62,6 +62,7 @@ class StorefrontSecurityTest extends TestCase
             'customer_email' => 'buyer@example.com',
             'shipping_address' => '1 Test Street',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400001',
             'payment_method' => 'COD',
             'items' => $items,
@@ -116,6 +117,7 @@ class StorefrontSecurityTest extends TestCase
             'email' => 'owner@example.com',
             'shipping_address' => 'Owner Home',
             'city' => 'Pune',
+            'state' => 'Maharashtra',
             'pincode' => '411001',
             'beans_balance' => 500,
         ]);

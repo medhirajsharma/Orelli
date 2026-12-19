@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $customer_email
  * @property string $shipping_address
  * @property string $city
+ * @property string|null $state
  * @property string $pincode
  * @property string $title
  * @property string $variant
@@ -46,6 +47,7 @@ class Subscription extends Model
         'customer_email',
         'shipping_address',
         'city',
+        'state',
         'pincode',
         'title',
         'variant',
@@ -279,7 +281,7 @@ class Subscription extends Model
             'next_dispatch_iso' => $this->next_dispatch_date->format('Y-m-d'),
             'days_until_next' => $this->daysUntilNext(),
             'upcoming_dates' => $this->upcomingScheduleDates(4),
-            'shipping_summary' => trim($this->shipping_address.', '.$this->city.' - '.$this->pincode, ', -'),
+            'shipping_summary' => trim(implode(', ', array_filter([$this->shipping_address, $this->city, $this->state])).' - '.$this->pincode, ', -'),
             'total_dispatches' => $this->total_dispatches,
         ];
     }

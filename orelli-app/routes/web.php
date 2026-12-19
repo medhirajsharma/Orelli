@@ -62,7 +62,11 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/auth/logout', [CustomerAuthController::class, 'logout'])->name('auth.logout');
 });
 
-// Public Shiprocket Webhook (CSRF-exempt)
+// Public Shiprocket Webhook (CSRF-exempt). Shiprocket refuses webhook URLs that contain
+// "shiprocket", "kartrocket", "sr" or "kr", so the address to give them is /webhooks/courier.
+Route::post('/webhooks/courier', [OrderController::class, 'shiprocketWebhook'])
+    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->name('webhooks.courier');
 Route::post('/webhooks/shiprocket', [OrderController::class, 'shiprocketWebhook'])
     ->withoutMiddleware([ValidateCsrfToken::class])
     ->name('webhooks.shiprocket');

@@ -26,6 +26,7 @@ class AdminPanelFixesTest extends TestCase
             'customer_phone' => '9876543210',
             'shipping_address' => '12 Test Street',
             'city' => 'Mumbai',
+            'state' => 'Maharashtra',
             'pincode' => '400050',
             'payment_method' => 'COD',
             'payment_status' => 'COD',
@@ -73,14 +74,14 @@ class AdminPanelFixesTest extends TestCase
         $this->assertSame('Delivered', $order->fresh()?->status);
     }
 
-    public function test_shiprocket_webhook_returns_400_without_order_or_shipment_id(): void
+    public function test_shiprocket_webhook_ignores_calls_without_a_known_order(): void
     {
         $this->setWebhookToken('s3cret-token');
         $order = $this->makeOrder();
 
         $this->postJson(route('webhooks.shiprocket'), [
             'current_status' => 'DELIVERED',
-        ], ['x-api-key' => 's3cret-token'])->assertStatus(400);
+        ], ['x-api-key' => 's3cret-token'])->assertOk()->assertJson(['ok' => false]);
 
         $this->assertNotSame('Delivered', $order->fresh()?->status);
     }

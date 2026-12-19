@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SiteSetting;
 use App\Models\Subscription;
+use App\Support\IndianAddress;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -217,9 +218,8 @@ class CustomerAuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:120'],
             'shipping_address' => ['required', 'string', 'max:500'],
-            'city' => ['required', 'string', 'max:100'],
-            'pincode' => ['required', 'string', 'max:20'],
-        ]);
+            ...IndianAddress::rules(),
+        ], IndianAddress::messages());
 
         $addresses = $customer->resolvedAddresses();
         if ($addresses === []) {
@@ -231,6 +231,7 @@ class CustomerAuthController extends Controller
                 'address_line' => $validated['shipping_address'],
                 'landmark' => '',
                 'city' => $validated['city'],
+                'state' => $validated['state'],
                 'pincode' => $validated['pincode'],
                 'is_default' => true,
             ]];
@@ -240,6 +241,7 @@ class CustomerAuthController extends Controller
                     $addr['name'] = $validated['name'];
                     $addr['address_line'] = $validated['shipping_address'];
                     $addr['city'] = $validated['city'];
+                    $addr['state'] = $validated['state'];
                     $addr['pincode'] = $validated['pincode'];
                     break;
                 }
@@ -269,13 +271,12 @@ class CustomerAuthController extends Controller
             'id' => ['nullable', 'string', 'max:60'],
             'label' => ['required', 'string', 'max:40'],
             'name' => ['required', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => ['required', 'string', 'max:30', IndianAddress::mobileRule()],
             'address_line' => ['required', 'string', 'max:500'],
             'landmark' => ['nullable', 'string', 'max:160'],
-            'city' => ['required', 'string', 'max:100'],
-            'pincode' => ['required', 'string', 'max:20'],
+            ...IndianAddress::rules(),
             'is_default' => ['nullable', 'boolean'],
-        ]);
+        ], IndianAddress::messages());
 
         $addresses = $customer->resolvedAddresses();
         $addrId = trim((string) ($validated['id'] ?? '')) ?: 'addr-'.Str::lower(Str::random(6));
@@ -289,6 +290,7 @@ class CustomerAuthController extends Controller
             'address_line' => trim($validated['address_line']),
             'landmark' => trim((string) ($validated['landmark'] ?? '')),
             'city' => trim($validated['city']),
+            'state' => $validated['state'],
             'pincode' => trim($validated['pincode']),
             'is_default' => $makeDefault,
         ];
@@ -315,6 +317,7 @@ class CustomerAuthController extends Controller
             'name' => (string) ($defaultAddr['name'] ?? $customer->name),
             'shipping_address' => (string) ($defaultAddr['address_line'] ?? $customer->shipping_address),
             'city' => (string) ($defaultAddr['city'] ?? $customer->city),
+            'state' => ($defaultAddr['state'] ?? '') ?: null,
             'pincode' => (string) ($defaultAddr['pincode'] ?? $customer->pincode),
         ]);
 
@@ -326,6 +329,7 @@ class CustomerAuthController extends Controller
                     'customer_name' => (string) ($defaultAddr['name'] ?? $customer->name ?? 'Customer'),
                     'shipping_address' => (string) ($defaultAddr['address_line'] ?? ''),
                     'city' => (string) ($defaultAddr['city'] ?? ''),
+                    'state' => ($defaultAddr['state'] ?? '') ?: null,
                     'pincode' => (string) ($defaultAddr['pincode'] ?? ''),
                 ]);
         }
@@ -357,6 +361,7 @@ class CustomerAuthController extends Controller
             'addresses_json' => $addresses,
             'shipping_address' => $defaultAddr ? (string) ($defaultAddr['address_line'] ?? '') : null,
             'city' => $defaultAddr ? (string) ($defaultAddr['city'] ?? '') : null,
+            'state' => ($defaultAddr['state'] ?? '') ?: null,
             'pincode' => $defaultAddr ? (string) ($defaultAddr['pincode'] ?? '') : null,
         ]);
 
@@ -465,6 +470,13 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
+        if ($order->shiprocket_order_id) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This order is already booked with our courier. Please contact support to cancel it.',
+            ], 422);
+        }
+
         $reason = mb_substr(trim((string) $request->input('reason', '')), 0, 300);
         $note = 'Cancelled by customer on '.now()->timezone('Asia/Kolkata')->format('d M Y, h:i A').' IST'.($reason !== '' ? ' — '.$reason : '');
 
@@ -473,6 +485,7 @@ class CustomerAuthController extends Controller
             $affected = Order::query()
                 ->whereKey($order->id)
                 ->where('status', 'Processing (Express 1-2 Days)')
+                ->whereNull('shiprocket_order_id')
                 ->update([
                     'status' => 'Cancelled',
                     'notes' => trim(($order->notes ? $order->notes."\n" : '').$note),
@@ -616,13 +629,14 @@ class CustomerAuthController extends Controller
             'customer_email' => $ord->customer_email,
             'shipping_address' => $ord->shipping_address,
             'city' => $ord->city,
+            'state' => $ord->state,
             'pincode' => $ord->pincode,
             'status' => $ord->status,
             'payment_method' => $ord->payment_method,
             'payment_status' => $ord->payment_status,
             'razorpay_payment_id' => $ord->razorpay_payment_id,
             'notes' => $ord->notes,
-            'can_cancel' => $ord->status === 'Processing (Express 1-2 Days)',
+            'can_cancel' => $ord->status === 'Processing (Express 1-2 Days)' && ! $ord->shiprocket_order_id,
             'invoice_url' => route('storefront.orders.invoice', ['orderNumber' => $ord->order_number]),
         ];
     }
@@ -681,6 +695,7 @@ class CustomerAuthController extends Controller
                     'email' => $ord->customer_email,
                     'address' => $ord->shipping_address,
                     'city' => $ord->city,
+                    'state' => $ord->state,
                     'pincode' => $ord->pincode,
                     'items' => $itemsOverride,
                 ];
@@ -694,6 +709,7 @@ class CustomerAuthController extends Controller
                     'email' => $customer->email,
                     'address' => $customer->shipping_address ?? '',
                     'city' => $customer->city ?? '',
+                    'state' => $customer->state,
                     'pincode' => $customer->pincode ?? '',
                     'items' => $itemsOverride,
                 ];
@@ -723,6 +739,7 @@ class CustomerAuthController extends Controller
                     'email' => $ord->customer_email,
                     'address' => $ord->shipping_address,
                     'city' => $ord->city,
+                    'state' => $ord->state,
                     'pincode' => $ord->pincode,
                     'items' => $ord->items_json,
                 ];
@@ -765,6 +782,7 @@ class CustomerAuthController extends Controller
                     'customer_email' => $entry['email'],
                     'shipping_address' => (string) $entry['address'],
                     'city' => (string) $entry['city'],
+                    'state' => $entry['state'],
                     'pincode' => (string) $entry['pincode'],
                     'title' => $title,
                     'variant' => $variant,

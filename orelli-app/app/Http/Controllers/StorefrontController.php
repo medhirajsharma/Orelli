@@ -14,6 +14,7 @@ use App\Models\QuizQuestion;
 use App\Models\SiteSetting;
 use App\Models\Subscription;
 use App\Services\InquiryMailer;
+use App\Support\IndianAddress;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -361,11 +362,10 @@ class StorefrontController extends Controller
     {
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
-            'customer_phone' => ['required', 'string', 'max:30'],
+            'customer_phone' => ['required', 'string', 'max:30', IndianAddress::mobileRule()],
             'customer_email' => ['required', 'email', 'max:120'],
             'shipping_address' => ['required', 'string', 'max:500'],
-            'city' => ['required', 'string', 'max:100'],
-            'pincode' => ['required', 'string', 'max:20'],
+            ...IndianAddress::rules(),
             'payment_method' => ['nullable', 'string', 'max:60'],
             'coupon_code' => ['nullable', 'string', 'max:40'],
             'use_beans' => ['nullable', 'boolean'],
@@ -377,7 +377,7 @@ class StorefrontController extends Controller
             'items.*.isSub' => ['nullable', 'boolean'],
             'items.*.subFreq' => ['nullable', 'string', 'max:80'],
             'items.*.color' => ['nullable', 'string', 'max:30'],
-        ]);
+        ], IndianAddress::messages());
 
         $settings = SiteSetting::allMap();
         $freeShipMin = (int) ($settings['free_shipping_threshold'] ?? 899);
@@ -556,6 +556,7 @@ class StorefrontController extends Controller
                         'email' => $validated['customer_email'],
                         'shipping_address' => $validated['shipping_address'],
                         'city' => $validated['city'],
+                        'state' => $validated['state'],
                         'pincode' => $validated['pincode'],
                     ];
                     if (! is_array($customer->addresses_json) || $customer->addresses_json === []) {
@@ -567,6 +568,7 @@ class StorefrontController extends Controller
                             'address_line' => $validated['shipping_address'],
                             'landmark' => '',
                             'city' => $validated['city'],
+                            'state' => $validated['state'],
                             'pincode' => $validated['pincode'],
                             'is_default' => true,
                         ]];
@@ -581,6 +583,7 @@ class StorefrontController extends Controller
                     'customer_email' => $validated['customer_email'],
                     'shipping_address' => $validated['shipping_address'],
                     'city' => $validated['city'],
+                    'state' => $validated['state'],
                     'pincode' => $validated['pincode'],
                     'payment_method' => $useRazorpay ? 'Razorpay ('.$payMethod.')' : $payMethod,
                     'payment_status' => $useRazorpay ? 'Awaiting Payment' : ($isCod ? 'COD' : 'Paid'),

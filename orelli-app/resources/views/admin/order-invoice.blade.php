@@ -256,7 +256,7 @@
       <div class="box-val">
         <strong>{{ $order->customer_name }}</strong><br>
         {{ $order->shipping_address }}<br>
-        {{ $order->city }} &ndash; {{ $order->pincode }}<br>
+        {{ $order->city }}{{ $order->state ? ', '.$order->state : '' }} &ndash; {{ $order->pincode }}<br>
         Phone: {{ $order->customer_phone }}
         @if($order->customer_email)
           <br>Email: {{ $order->customer_email }}

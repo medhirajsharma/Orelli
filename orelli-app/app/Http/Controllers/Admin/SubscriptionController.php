@@ -8,10 +8,12 @@ use App\Http\Controllers\CustomerAuthController;
 use App\Models\Order;
 use App\Models\SiteSetting;
 use App\Models\Subscription;
+use App\Support\IndianAddress;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -67,6 +69,7 @@ class SubscriptionController extends Controller
                 'customer_email' => $sub->customer_email,
                 'shipping_address' => $sub->shipping_address,
                 'city' => $sub->city,
+                'state' => $sub->state,
                 'pincode' => $sub->pincode,
                 'title' => $sub->title,
                 'variant' => $sub->variant,
@@ -93,6 +96,7 @@ class SubscriptionController extends Controller
             'subscriptions' => $paginator,
             'stats' => $stats,
             'frequencies' => $frequencies,
+            'states' => IndianAddress::STATES,
             'filters' => [
                 'search' => $this->resolveSearch($request),
                 'queue' => (string) $request->string('queue', 'all'),
@@ -140,6 +144,7 @@ class SubscriptionController extends Controller
             'next_dispatch_date' => ['required', 'date'],
             'shipping_address' => ['required', 'string', 'max:500'],
             'city' => ['required', 'string', 'max:100'],
+            'state' => ['nullable', 'string', Rule::in(IndianAddress::STATES)],
             'pincode' => ['required', 'string', 'max:20'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -173,6 +178,7 @@ class SubscriptionController extends Controller
             'customer_email' => $subscription->customer_email,
             'shipping_address' => $subscription->shipping_address,
             'city' => $subscription->city,
+            'state' => $subscription->state,
             'pincode' => $subscription->pincode,
             'payment_method' => 'Subscription Auto-Refill',
             'payment_status' => 'Pending',
@@ -272,6 +278,7 @@ class SubscriptionController extends Controller
                 'Customer Name',
                 'Phone',
                 'City',
+                'State',
                 'Pincode',
                 'Shipping Address',
                 'Blend / Product',
@@ -291,6 +298,7 @@ class SubscriptionController extends Controller
                     $sub->customer_name,
                     $sub->customer_phone,
                     $sub->city,
+                    $sub->state ?? '',
                     $sub->pincode,
                     $sub->shipping_address,
                     $sub->title,

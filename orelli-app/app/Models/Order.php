@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $customer_email
  * @property string $shipping_address
  * @property string $city
+ * @property string|null $state
  * @property string $pincode
  * @property string $payment_method
  * @property string $payment_status
@@ -44,6 +45,7 @@ class Order extends Model
         'customer_email',
         'shipping_address',
         'city',
+        'state',
         'pincode',
         'payment_method',
         'payment_status',

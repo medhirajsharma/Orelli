@@ -242,8 +242,8 @@ class SiteSettingController extends Controller
             ['key' => 'shiprocket_length', 'label' => 'Default Length (cm)', 'type' => 'number', 'value' => '15', 'hint' => 'Package length in cm.', 'sort_order' => 906],
             ['key' => 'shiprocket_breadth', 'label' => 'Default Breadth (cm)', 'type' => 'number', 'value' => '12', 'hint' => 'Package breadth in cm.', 'sort_order' => 907],
             ['key' => 'shiprocket_height', 'label' => 'Default Height (cm)', 'type' => 'number', 'value' => '8', 'hint' => 'Package height in cm.', 'sort_order' => 908],
-            ['key' => 'shiprocket_default_state', 'label' => 'Default Billing State', 'type' => 'text', 'value' => '', 'hint' => 'State sent to Shiprocket when the order has no state (e.g. Maharashtra). Leave empty to fall back to the order city.', 'sort_order' => 909],
-            ['key' => 'shiprocket_webhook_token', 'label' => 'Shiprocket Webhook Token', 'type' => 'text', 'value' => '', 'hint' => 'Required. Paste the same secret into Shiprocket Settings -> Webhooks (sent as the x-api-key header). Webhook calls are rejected while this is empty.', 'sort_order' => 910],
+            ['key' => 'shiprocket_default_state', 'label' => 'Default Billing State', 'type' => 'text', 'value' => '', 'hint' => 'Only used for old orders that have no state saved. Leave empty to choose the state yourself when shipping such an order.', 'sort_order' => 909],
+            ['key' => 'shiprocket_webhook_token', 'label' => 'Shiprocket Webhook Token', 'type' => 'text', 'value' => '', 'hint' => 'Required. In Shiprocket Settings -> API -> Webhooks add the URL https://YOUR-DOMAIN/webhooks/courier and paste this same secret as the security token (x-api-key).', 'sort_order' => 910],
         ];
 
         $defaultMenu = json_encode([

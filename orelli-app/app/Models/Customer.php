@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $email
  * @property string|null $shipping_address
  * @property string|null $city
+ * @property string|null $state
  * @property string|null $pincode
  * @property array<int, array<string, mixed>>|null $addresses_json
  * @property array<int, array<string, mixed>>|null $subscriptions_json
@@ -35,6 +36,7 @@ class Customer extends Model
         'email',
         'shipping_address',
         'city',
+        'state',
         'pincode',
         'addresses_json',
         'subscriptions_json',
@@ -101,6 +103,7 @@ class Customer extends Model
                 'address_line' => $this->shipping_address,
                 'landmark' => '',
                 'city' => $this->city ?? '',
+                'state' => $this->state ?? '',
                 'pincode' => $this->pincode ?? '',
                 'is_default' => true,
             ]];
@@ -122,6 +125,7 @@ class Customer extends Model
             'email' => $this->email ?? '',
             'shipping_address' => $this->shipping_address ?? '',
             'city' => $this->city ?? '',
+            'state' => $this->state ?? '',
             'pincode' => $this->pincode ?? '',
             'addresses' => $this->resolvedAddresses(),
             'subscriptions' => $this->subscriptions()

@@ -2091,7 +2091,16 @@ body {
           </div>
           <div>
             <label class="block font-bold text-mute mb-1">PIN Code</label>
-            <input type="text" id="addrPin" required placeholder="PIN Code" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+            <input type="text" id="addrPin" required placeholder="PIN Code" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" title="6-digit PIN code" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+          </div>
+          <div>
+            <label for="addrState" class="block font-bold text-mute mb-1">State</label>
+            <select id="addrState" required class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+              <option value="">Select state</option>
+              @foreach(\App\Support\IndianAddress::STATES as $stateName)
+              <option value="{{ $stateName }}">{{ $stateName }}</option>
+              @endforeach
+            </select>
           </div>
           <label class="flex items-center gap-2 py-2 font-bold text-ink cursor-pointer">
             <input type="checkbox" id="addrDefault" class="accent-brand rounded">
@@ -2140,7 +2149,16 @@ body {
             </div>
             <div>
               <label class="block font-bold text-mute mb-1">PIN Code</label>
-              <input type="text" id="profPincode" required placeholder="PIN Code" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+              <input type="text" id="profPincode" required placeholder="PIN Code" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" title="6-digit PIN code" class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+            </div>
+            <div class="col-span-2">
+              <label for="profState" class="block font-bold text-mute mb-1">State</label>
+              <select id="profState" required class="w-full rounded-lg border border-line bg-bg px-3 py-2">
+                <option value="">Select state</option>
+                @foreach(\App\Support\IndianAddress::STATES as $stateName)
+                <option value="{{ $stateName }}">{{ $stateName }}</option>
+                @endforeach
+              </select>
             </div>
           </div>
         </div>
@@ -2392,7 +2410,7 @@ body {
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold text-mute mb-1">Phone Number (WhatsApp)</label>
-          <input type="tel" required id="custPhone" placeholder="Enter 10-digit mobile number" class="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm focus:outline-none focus:border-brand">
+          <input type="tel" inputmode="tel" autocomplete="tel" required id="custPhone" placeholder="Enter 10-digit mobile number" class="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm focus:outline-none focus:border-brand">
         </div>
         <div>
           <label class="block text-xs font-bold text-mute mb-1">Email Address</label>
@@ -2405,14 +2423,23 @@ body {
         <textarea required id="custAddress" rows="2" placeholder="House/Flat No, Apartment, Street name" class="w-full rounded-xl border border-line bg-bg px-4 py-2 text-sm focus:outline-none focus:border-brand"></textarea>
       </div>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-bold text-mute mb-1">City</label>
           <input type="text" required id="custCity" placeholder="Bengaluru / Mumbai" class="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm focus:outline-none focus:border-brand">
         </div>
         <div>
           <label class="block text-xs font-bold text-mute mb-1">PIN Code</label>
-          <input type="text" required id="custPin" placeholder="560001" class="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm focus:outline-none focus:border-brand">
+          <input type="text" required id="custPin" placeholder="560001" autocomplete="postal-code" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" title="6-digit PIN code" class="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm focus:outline-none focus:border-brand">
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <label for="custState" class="block text-xs font-bold text-mute mb-1">State</label>
+          <select required id="custState" autocomplete="address-level1" class="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm focus:outline-none focus:border-brand">
+            <option value="">Select state</option>
+            @foreach(\App\Support\IndianAddress::STATES as $stateName)
+            <option value="{{ $stateName }}">{{ $stateName }}</option>
+            @endforeach
+          </select>
         </div>
       </div>
 
@@ -2426,7 +2453,9 @@ body {
       <div>
         <div class="flex items-center justify-between mb-2">
           <label class="block text-xs font-bold text-mute">Payment Method (Razorpay Secure Checkout)</label>
+          @unless($payCod)
           <span class="text-[10px] font-extrabold text-brand bg-brand/10 px-2 py-0.5 rounded-full">🔒 Prepaid Only</span>
+          @endunless
         </div>
         <div class="grid {{ $payCount === 3 ? 'grid-cols-3' : ($payCount === 2 ? 'grid-cols-2' : 'grid-cols-1') }} gap-2 text-xs">
           @if($payUpi)
@@ -3364,6 +3393,7 @@ body {
     if ($('profAddress')) $('profAddress').value = state.user.shipping_address || '';
     if ($('profCity')) $('profCity').value = state.user.city || '';
     if ($('profPincode')) $('profPincode').value = state.user.pincode || '';
+    if ($('profState')) $('profState').value = state.user.state || '';
 
     renderAccountOrders(orders);
     renderAccountSubscriptions(subs);
@@ -3560,7 +3590,7 @@ body {
             '<div class="space-y-1">' +
               '<p class="text-[10px] font-extrabold uppercase tracking-wider text-mute">Shipping Address</p>' +
               '<p class="font-bold text-ink">' + escHtml(ord.customer_name || state.user.name || '') + '</p>' +
-              '<p class="text-mute leading-snug">' + escHtml([ord.shipping_address, ord.city, ord.pincode].filter(Boolean).join(', ') || [state.user.shipping_address, state.user.city, state.user.pincode].filter(Boolean).join(', ')) + '</p>' +
+              '<p class="text-mute leading-snug">' + escHtml([ord.shipping_address, ord.city, ord.state, ord.pincode].filter(Boolean).join(', ') || [state.user.shipping_address, state.user.city, state.user.state, state.user.pincode].filter(Boolean).join(', ')) + '</p>' +
               (ord.customer_phone ? '<p class="text-mute">Phone: ' + escHtml(ord.customer_phone) + '</p>' : '') +
             '</div>' +
             '<div class="border-t border-line pt-2 space-y-1">' +
@@ -3677,7 +3707,7 @@ body {
           '</div>' +
           '<p class="font-bold text-sm text-ink pt-1">' + escHtml(addr.name) + '</p>' +
           '<p class="text-mute leading-relaxed">' + escHtml(addr.address_line) + (addr.landmark ? ', Near ' + escHtml(addr.landmark) : '') + '</p>' +
-          '<p class="text-ink font-medium">' + escHtml(addr.city) + ' &ndash; ' + escHtml(addr.pincode) + '</p>' +
+          '<p class="text-ink font-medium">' + escHtml([addr.city, addr.state].filter(Boolean).join(', ')) + ' &ndash; ' + escHtml(addr.pincode) + '</p>' +
           '<p class="text-mute">Phone: ' + escHtml(addr.phone) + '</p>' +
         '</div>' +
         '<div class="flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">' +
@@ -3707,6 +3737,7 @@ body {
     $('addrLandmark').value = existing ? (existing.landmark || '') : '';
     $('addrCity').value = existing ? (existing.city || '') : '';
     $('addrPin').value = existing ? (existing.pincode || '') : '';
+    $('addrState').value = existing ? (existing.state || '') : '';
     $('addrDefault').checked = existing ? !!existing.is_default : (!(state.user && state.user.addresses && state.user.addresses.length));
 
     form.classList.remove('hidden');
@@ -3727,6 +3758,7 @@ body {
       address_line: $('addrLine').value.trim(),
       landmark: $('addrLandmark').value.trim(),
       city: $('addrCity').value.trim(),
+      state: $('addrState').value,
       pincode: $('addrPin').value.trim(),
       is_default: $('addrDefault').checked
     }).then(function(res) {
@@ -3918,6 +3950,7 @@ body {
       email: ($('profEmail') && $('profEmail').value.trim()) || '',
       shipping_address: ($('profAddress') && $('profAddress').value.trim()) || '',
       city: ($('profCity') && $('profCity').value.trim()) || '',
+      state: ($('profState') && $('profState').value) || '',
       pincode: ($('profPincode') && $('profPincode').value.trim()) || ''
     }).then(function(res) {
       if (res.ok && res.data && res.data.customer) {
@@ -4655,6 +4688,7 @@ body {
       if ($('custAddress') && state.user.shipping_address && !$('custAddress').value) $('custAddress').value = state.user.shipping_address;
       if ($('custCity') && state.user.city && !$('custCity').value) $('custCity').value = state.user.city;
       if ($('custPin') && state.user.pincode && !$('custPin').value) $('custPin').value = state.user.pincode;
+      if ($('custState') && state.user.state && !$('custState').value) $('custState').value = state.user.state;
 
       var savedWrap = $('checkoutSavedWrap');
       var savedPills = $('checkoutSavedPills');
@@ -4681,9 +4715,10 @@ body {
     if (!a) return;
     if ($('custName') && a.name) $('custName').value = a.name;
     if ($('custPhone') && a.phone) $('custPhone').value = String(a.phone).replace('+91 ', '');
-    if ($('custAddress') && a.address_line) $('custAddress').value = a.address_line;
+    if ($('custAddress') && a.address_line) $('custAddress').value = a.address_line + (a.landmark ? ', Near ' + a.landmark : '');
     if ($('custCity') && a.city) $('custCity').value = a.city;
     if ($('custPin') && a.pincode) $('custPin').value = a.pincode;
+    if ($('custState')) $('custState').value = a.state || '';
     showToast('✓ Filled ' + (a.label || 'Saved') + ' address');
   };
 
@@ -4696,6 +4731,7 @@ body {
       state.user.shipping_address = address;
       state.user.city = city;
       state.user.pincode = pin;
+      state.user.state = $('custState').value;
       var itemsDesc = state.cart.map(function(i) { return i.qty + ' × ' + i.title; }).join(', ');
       state.user.orders = state.user.orders || [];
       var orderRecord = fullOrder || {
@@ -4761,7 +4797,7 @@ body {
       coupon: payload.coupon_code || null,
       beans: !!payload.use_beans,
       pay: payload.payment_method,
-      who: [payload.customer_name, payload.customer_phone, payload.customer_email, payload.shipping_address, payload.city, payload.pincode]
+      who: [payload.customer_name, payload.customer_phone, payload.customer_email, payload.shipping_address, payload.city, payload.state, payload.pincode]
     });
   }
 
@@ -4858,6 +4894,7 @@ body {
       customer_email: email,
       shipping_address: address,
       city: city,
+      state: $('custState').value,
       pincode: pin,
       payment_method: payMethod,
       coupon_code: state.discountCode,

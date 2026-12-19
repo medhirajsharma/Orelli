@@ -48,6 +48,7 @@ class SubscriptionRulesTest extends TestCase
             'customer_email' => 'rules@example.com',
             'shipping_address' => '1 Test Street',
             'city' => 'Pune',
+            'state' => 'Maharashtra',
             'pincode' => '411001',
             'payment_method' => 'COD',
             'coupon_code' => $coupon,

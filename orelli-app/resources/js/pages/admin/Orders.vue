@@ -56,6 +56,7 @@ type OrderRow = {
     customer_phone: string;
     shipping_address: string;
     city: string;
+    state: string | null;
     customer_email: string | null;
     pincode: string;
     payment_method: string;
@@ -102,6 +103,7 @@ type OrderStats = {
 const props = defineProps<{
     orders: PaginatedResponse<OrderRow>;
     stats: OrderStats;
+    states: string[];
     filters: OrderFilters;
 }>();
 
@@ -305,6 +307,14 @@ function saveOrderDetails(): void {
 // Shiprocket actions: after the redirect the page props hold the fresh order;
 // re-point the open dialog at it instead of blanking it.
 const shiprocketBusy = ref(false);
+// Orders placed before checkout asked for a state need one picked here.
+const shipState = ref('');
+watch(
+    () => activeOrder.value?.id,
+    () => {
+        shipState.value = '';
+    },
+);
 
 function refreshActiveOrder(orderId: number): void {
     const fresh = props.orders.data.find((o) => o.id === orderId);
@@ -318,24 +328,26 @@ function refreshActiveOrder(orderId: number): void {
     }
 }
 
-function runShiprocketAction(url: string, orderId: number): void {
+function runShiprocketAction(
+    url: string,
+    orderId: number,
+    data: Record<string, string> = {},
+): void {
     shiprocketBusy.value = true;
-    router.post(
-        url,
-        {},
-        {
+    router.post(url, data, {
             preserveScroll: true,
             onError: toastFirstError,
             onSuccess: () => refreshActiveOrder(orderId),
             onFinish: () => {
                 shiprocketBusy.value = false;
             },
-        },
-    );
+        });
 }
 
 function pushShiprocket(orderId: number): void {
-    runShiprocketAction(shiprocketRoute.url(orderId), orderId);
+    runShiprocketAction(shiprocketRoute.url(orderId), orderId, {
+        state: shipState.value,
+    });
 }
 
 function syncShiprocket(orderId: number): void {
@@ -644,7 +656,12 @@ function hasSubscription(items: OrderItem[]): boolean {
                                     </p>
                                     <p class="text-xs text-muted-foreground">
                                         {{ order.customer_phone }} &middot;
-                                        {{ order.city }} {{ order.pincode }}
+                                        {{
+                                            [order.city, order.state]
+                                                .filter(Boolean)
+                                                .join(', ')
+                                        }}
+                                        {{ order.pincode }}
                                     </p>
                                     <p
                                         v-if="order.customer_email"
@@ -807,7 +824,13 @@ function hasSubscription(items: OrderItem[]): boolean {
                             </p>
                             <p class="mt-1 text-xs">
                                 {{ activeOrder.shipping_address }},
-                                {{ activeOrder.city }} -
+                                {{ activeOrder.city
+                                }}{{
+                                    activeOrder.state
+                                        ? `, ${activeOrder.state}`
+                                        : ''
+                                }}
+                                -
                                 {{ activeOrder.pincode }}
                             </p>
                         </div>
@@ -860,16 +883,35 @@ function hasSubscription(items: OrderItem[]): boolean {
                                     Sync Tracking
                                 </Button>
                             </div>
-                            <Button
+                            <div
                                 v-else
-                                size="sm"
-                                variant="outline"
-                                class="mt-2 h-7 text-xs"
-                                :disabled="shiprocketBusy"
-                                @click="pushShiprocket(activeOrder.id)"
+                                class="mt-2 flex flex-wrap items-center gap-2"
                             >
-                                Ship with Shiprocket
-                            </Button>
+                                <select
+                                    v-if="!activeOrder.state"
+                                    v-model="shipState"
+                                    aria-label="Delivery state"
+                                    class="h-7 rounded-md border bg-background px-2 text-xs"
+                                >
+                                    <option value="">Select state</option>
+                                    <option
+                                        v-for="name in states"
+                                        :key="name"
+                                        :value="name"
+                                    >
+                                        {{ name }}
+                                    </option>
+                                </select>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="h-7 text-xs"
+                                    :disabled="shiprocketBusy"
+                                    @click="pushShiprocket(activeOrder.id)"
+                                >
+                                    Ship with Shiprocket
+                                </Button>
+                            </div>
                         </div>
                     </div>
 
