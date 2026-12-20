@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\OrderWhatsApp;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,6 +32,10 @@ use Illuminate\Support\Carbon;
  * @property int $shipping_fee
  * @property int $total_amount
  * @property string $status
+ * @property string|null $shiprocket_order_id
+ * @property string|null $shiprocket_awb
+ * @property string|null $shiprocket_courier
+ * @property string|null $shiprocket_status
  * @property array<int, array<string, mixed>> $items_json
  * @property string|null $notes
  * @property Carbon|null $created_at
@@ -86,6 +92,21 @@ class Order extends Model
             'items_json' => 'array',
             'shiprocket_payload' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Query-builder updates skip these events: call OrderWhatsApp::orderChanged() after them.
+        static::created(fn (Order $order) => OrderWhatsApp::orderChanged($order));
+        static::updated(fn (Order $order) => OrderWhatsApp::orderChanged($order, $order->getOriginal()));
+    }
+
+    /**
+     * @return HasMany<WhatsAppMessage, $this>
+     */
+    public function whatsappMessages(): HasMany
+    {
+        return $this->hasMany(WhatsAppMessage::class)->orderBy('id');
     }
 
     /**

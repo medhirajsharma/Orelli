@@ -28,6 +28,7 @@ import { settings as settingsRoute } from '@/routes/admin';
 import {
     testMail as testMailRoute,
     testWhatsapp as testWhatsAppRoute,
+    testWhatsappOrders as testWhatsAppOrdersRoute,
     update as updateSettingsRoute,
 } from '@/routes/admin/settings';
 
@@ -131,6 +132,7 @@ const groups = [
     { id: 'contact_social', label: 'Contact, Social & B2B' },
     { id: 'email', label: 'Email (SMTP)' },
     { id: 'whatsapp_otp', label: 'WhatsApp OTP (Login)' },
+    { id: 'whatsapp_orders', label: 'WhatsApp Order Messages' },
     { id: 'legal', label: 'Legal, Terms & Privacy' },
 ];
 
@@ -2099,6 +2101,37 @@ function saveAndSendTest(url: string): void {
                                 sendingTest
                                     ? 'Sending...'
                                     : 'Save & Send Test Email'
+                            }}
+                        </Button>
+                    </CardContent>
+                </Card>
+
+                <Card v-if="activeGroup === 'whatsapp_orders'">
+                    <CardContent
+                        class="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <div class="text-xs text-muted-foreground">
+                            <p class="text-sm font-semibold text-foreground">
+                                Check the templates
+                            </p>
+                            Saves these settings and sends every message that is
+                            switched on, with sample data, to the Test Mobile
+                            Number from the WhatsApp OTP tab. A template that is
+                            not approved yet is reported by name.
+                        </div>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            class="shrink-0"
+                            :disabled="saving || sendingTest"
+                            @click="
+                                saveAndSendTest(testWhatsAppOrdersRoute.url())
+                            "
+                        >
+                            {{
+                                sendingTest
+                                    ? 'Sending...'
+                                    : 'Save & Send Test Messages'
                             }}
                         </Button>
                     </CardContent>

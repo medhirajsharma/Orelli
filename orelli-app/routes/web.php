@@ -30,6 +30,11 @@ Route::get('/blog/{slug}', [StorefrontController::class, 'blogPost'])
     ->where('slug', '[A-Za-z0-9\-]+')
     ->name('blog.show');
 
+Route::get('/track/{orderNumber}', [OrderController::class, 'track'])
+    ->where('orderNumber', '[A-Za-z0-9\-]+')
+    ->middleware('throttle:30,1')
+    ->name('orders.track');
+
 Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::post('/inquiries', [StorefrontController::class, 'submitInquiry'])->name('inquiries');
     Route::post('/corporate-quotes', [StorefrontController::class, 'submitCorporateQuote'])->name('corporate');
@@ -84,6 +89,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('settings/test-whatsapp', [SiteSettingController::class, 'testWhatsApp'])
             ->middleware('throttle:5,1')
             ->name('settings.test-whatsapp');
+        Route::post('settings/test-whatsapp-orders', [SiteSettingController::class, 'testWhatsAppOrders'])
+            ->middleware('throttle:5,1')
+            ->name('settings.test-whatsapp-orders');
 
         Route::get('blends', [BlendController::class, 'index'])->name('blends');
         Route::post('blends', [BlendController::class, 'store'])->name('blends.store');

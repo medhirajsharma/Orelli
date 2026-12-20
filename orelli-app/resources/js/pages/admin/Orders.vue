@@ -76,6 +76,12 @@ type OrderRow = {
     items_json: OrderItem[];
     status: string;
     notes?: string | null;
+    whatsapp_messages?: {
+        id: number;
+        event: string;
+        status: string;
+        error: string | null;
+    }[];
     created_at: string;
 };
 
@@ -1046,6 +1052,30 @@ function hasSubscription(items: OrderItem[]): boolean {
                                 class="w-full rounded-md border bg-background px-3 py-2 text-xs"
                             />
                         </div>
+                    </div>
+
+                    <div
+                        v-if="activeOrder.whatsapp_messages?.length"
+                        class="space-y-1 rounded-lg border p-3 text-xs"
+                    >
+                        <p class="font-semibold">WhatsApp messages</p>
+                        <p
+                            v-for="message in activeOrder.whatsapp_messages"
+                            :key="message.id"
+                            :class="
+                                message.status === 'failed'
+                                    ? 'text-destructive'
+                                    : 'text-muted-foreground'
+                            "
+                        >
+                            <span class="capitalize">{{
+                                message.event.replaceAll('_', ' ')
+                            }}</span
+                            >: {{ message.status
+                            }}<template v-if="message.error">
+                                ({{ message.error }})</template
+                            >
+                        </p>
                     </div>
                 </div>
 

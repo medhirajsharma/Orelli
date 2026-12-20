@@ -14,6 +14,7 @@ use App\Models\QuizQuestion;
 use App\Models\SiteSetting;
 use App\Models\Subscription;
 use App\Services\InquiryMailer;
+use App\Services\OrderWhatsApp;
 use App\Support\IndianAddress;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Contracts\View\View;
@@ -741,6 +742,10 @@ class StorefrontController extends Controller
                 'ok' => false,
                 'message' => 'This order can no longer be paid online. If you were charged, please contact support with your payment ID.',
             ], 409);
+        }
+
+        if ($result === 'paid') {
+            OrderWhatsApp::orderChanged($order, ['payment_status' => 'Awaiting Payment', 'shiprocket_status' => $order->shiprocket_status]);
         }
 
         if ($result === 'paid' && $order->customer_id) {

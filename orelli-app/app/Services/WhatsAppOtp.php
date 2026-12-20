@@ -3,9 +3,6 @@
 namespace App\Services;
 
 use App\Models\SiteSetting;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -14,8 +11,6 @@ use RuntimeException;
  */
 class WhatsAppOtp
 {
-    private const SEND_URL = 'https://app.wbjet.com/api/send/template';
-
     /** @var array<string, mixed> */
     private array $settings;
 
@@ -69,52 +64,18 @@ class WhatsAppOtp
             throw new RuntimeException('Please fill: '.implode(', ', $missing).'.');
         }
 
-        $code = [['type' => 'text', 'text' => $otp]];
-        $components = [['type' => 'body', 'parameters' => $code]];
-        // Meta's Authentication templates have a "Copy code" button that needs the code as well.
-        if ((bool) ($this->settings['wa_otp_copy_button'] ?? true)) {
-            $components[] = ['type' => 'button', 'sub_type' => 'url', 'index' => '0', 'parameters' => $code];
-        }
-
         try {
-            $response = Http::withToken($this->setting('wbjet_api_token'))
-                ->acceptJson()
-                ->connectTimeout(5)
-                ->timeout(15)
-                ->post(self::SEND_URL, [
-                    'phone' => '+91'.$phone,
-                    'template' => [
-                        'name' => $this->setting('wa_otp_template'),
-                        'language' => ['code' => $this->setting('wa_otp_language')],
-                        'components' => $components,
-                    ],
-                ]);
-        } catch (ConnectionException) {
-            throw new RuntimeException('Could not connect to WbJet.');
+            (new WbJet($this->setting('wbjet_api_token')))->sendTemplate(
+                $phone,
+                $this->setting('wa_otp_template'),
+                $this->setting('wa_otp_language'),
+                [$otp],
+                // Meta's Authentication templates have a "Copy code" button that needs the code as well.
+                (bool) ($this->settings['wa_otp_copy_button'] ?? true) ? $otp : null,
+            );
+        } catch (RuntimeException $e) {
+            throw new RuntimeException(str_replace($otp, '****', $e->getMessage()));
         }
-
-        // WbJet can answer HTTP 200 and still report a failure inside the body.
-        if ($response->successful()
-            && (int) $response->json('statusCode', 200) < 400
-            && $response->json('success') !== false
-            && $response->json('data.success') !== false) {
-            return;
-        }
-
-        $reason = 'Unexpected reply from WbJet (HTTP '.$response->status().').';
-        foreach (['data.message', 'data.error.message', 'data.error', 'message', 'error.message', 'error'] as $path) {
-            $value = $response->json($path);
-            if (is_string($value) && $value !== '') {
-                $reason = $value;
-                break;
-            }
-        }
-        $errors = $response->json('errors');
-        if (is_array($errors) && $errors !== []) {
-            $reason .= ' '.json_encode($errors, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        }
-
-        throw new RuntimeException(Str::limit(str_replace($otp, '****', $reason), 300));
     }
 
     private function setting(string $key): string

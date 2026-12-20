@@ -57,7 +57,7 @@ class OrderController extends Controller
         ];
 
         return Inertia::render('admin/Orders', [
-            'orders' => $query->paginate($perPage)->withQueryString(),
+            'orders' => $query->with('whatsappMessages')->paginate($perPage)->withQueryString(),
             'stats' => $stats,
             'states' => IndianAddress::STATES,
             'filters' => [
@@ -98,9 +98,10 @@ class OrderController extends Controller
             'status' => ['required', 'string', 'max:80'],
         ]);
 
-        $updated = Order::query()
-            ->whereIn('id', $validated['ids'])
-            ->update(['status' => $validated['status']]);
+        // One by one, so each order sends its own WhatsApp message.
+        $orders = Order::query()->whereIn('id', $validated['ids'])->get();
+        $orders->each(fn (Order $order) => $order->update(['status' => $validated['status']]));
+        $updated = $orders->count();
 
         return back()->with('success', $updated.' order(s) updated to '.$validated['status'].'.');
     }
@@ -160,6 +161,18 @@ class OrderController extends Controller
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * "Track order" button in the WhatsApp message: opens the courier page, or My Account until there is a tracking number.
+     */
+    public function track(string $orderNumber): RedirectResponse
+    {
+        $awb = (string) Order::query()->where('order_number', $orderNumber)->value('shiprocket_awb');
+
+        return $awb !== '' && ! str_starts_with($awb, 'AWB-TEST-')
+            ? redirect()->away('https://shiprocket.co/tracking/'.rawurlencode($awb))
+            : redirect('/#account');
     }
 
     public function syncShiprocketStatus(Order $order, ShiprocketService $shiprocket): RedirectResponse

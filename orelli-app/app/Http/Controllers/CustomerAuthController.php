@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SiteSetting;
 use App\Models\Subscription;
+use App\Services\OrderWhatsApp;
 use App\Services\WhatsAppOtp;
 use App\Support\IndianAddress;
 use Illuminate\Contracts\View\View;
@@ -550,6 +551,8 @@ class CustomerAuthController extends Controller
                 'message' => 'Only orders currently in Processing can be cancelled online. Contact support for dispatched orders.',
             ], 422);
         }
+
+        OrderWhatsApp::orderChanged($order->refresh(), [...$order->getAttributes(), 'status' => 'Processing (Express 1-2 Days)']);
 
         return response()->json([
             'ok' => true,

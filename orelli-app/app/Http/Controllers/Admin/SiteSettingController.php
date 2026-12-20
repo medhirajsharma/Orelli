@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\StorefrontController;
 use App\Models\SiteSetting;
 use App\Services\InquiryMailer;
+use App\Services\OrderWhatsApp;
 use App\Services\WhatsAppOtp;
 use Database\Seeders\OrelliDataSeeder;
 use Illuminate\Http\RedirectResponse;
@@ -184,6 +185,33 @@ class SiteSettingController extends Controller
         }
 
         return back()->with('success', 'WbJet accepted the test OTP for '.$phone.'. Check WhatsApp on that phone.');
+    }
+
+    /**
+     * Sends every enabled order message with sample data, so a missing or unapproved template is easy to spot.
+     */
+    public function testWhatsAppOrders(): RedirectResponse
+    {
+        $whatsApp = new OrderWhatsApp;
+        $phone = (new WhatsAppOtp)->testPhone();
+        if (! $whatsApp->hasToken() || $phone === '') {
+            return back()->with('error', 'Please fill the WbJet API Token and Test Mobile Number in the WhatsApp OTP tab first.');
+        }
+
+        $results = $whatsApp->sendSamples($phone);
+        if ($results === []) {
+            return back()->with('error', 'Nothing to test: turn on the main switch and at least one message.');
+        }
+
+        $failed = array_filter($results, fn (?string $error): bool => $error !== null);
+        $sent = count($results) - count($failed);
+        if ($failed === []) {
+            return back()->with('success', 'WbJet accepted all '.$sent.' test messages for '.$phone.'. Check WhatsApp on that phone.');
+        }
+
+        $lines = array_map(fn (string $label, ?string $error): string => $label.': '.$error, array_keys($failed), $failed);
+
+        return back()->with('error', $sent.' of '.count($results).' messages accepted. '.implode(' | ', $lines));
     }
 
     private const MAX_HERO_SLIDES = 10;
