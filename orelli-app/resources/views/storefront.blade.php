@@ -200,7 +200,8 @@ tailwind.config = {
 @font-face {
   font-family: 'Gilden';
   /* Gilda Display itself is loaded by the Google Fonts stylesheet above; no hardcoded (stale) gstatic URL here. */
-  src: local('Gilden'), local('Gilda Display');
+  /* Gilden needs a commercial licence. Once bought, upload it as public/fonts/gilden.woff2 and it is used automatically. */
+  src: @if(is_file(public_path('fonts/gilden.woff2')))url('/fonts/gilden.woff2') format('woff2'), @endif local('Gilden'), local('Gilda Display');
   font-display: swap;
 }
 
@@ -501,7 +502,7 @@ body {
       @endif
     </a>
 
-    <!-- Desktop Navigation (Figtree) -->
+    <!-- Desktop Navigation -->
     @php
       $navItems = $sArr('header_menu_json');
       if (empty($navItems)) {
@@ -518,7 +519,7 @@ body {
         ];
       }
     @endphp
-    <nav class="hidden lg:flex items-center gap-2.5 xl:gap-5 text-xs xl:text-sm font-semibold xl:tracking-wide text-ink whitespace-nowrap">
+    <nav class="hidden lg:flex items-center gap-2.5 xl:gap-5 font-display text-[13px] xl:text-base text-ink whitespace-nowrap">
       @foreach($navItems as $nav)
         @if(filter_var($nav['visible'] ?? true, FILTER_VALIDATE_BOOLEAN))
           @if(filter_var($nav['is_quiz'] ?? false, FILTER_VALIDATE_BOOLEAN))
@@ -716,6 +717,33 @@ body {
   </section>
 
   <!-- Build Your Own Banner -->
+  @php
+    $promoDesktop = trim($s('build_promo_image_url'));
+    $promoMobile = trim($s('build_promo_image_mobile_url'));
+  @endphp
+  @if($promoDesktop !== '' || $promoMobile !== '')
+  <section id="buildPromo" class="relative w-full overflow-hidden bg-[#0D1913] my-16 aspect-[4/5] md:aspect-[1920/700]">
+    <picture>
+      @if($promoMobile !== '')
+      <source media="(max-width: 767px)" srcset="{{ $promoMobile }}">
+      @endif
+      <img src="{{ $promoDesktop !== '' ? $promoDesktop : $promoMobile }}" alt="" loading="lazy" class="absolute inset-0 w-full h-full object-cover">
+    </picture>
+    <div class="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-black/75 via-black/35 to-transparent" aria-hidden="true"></div>
+    <div class="absolute inset-0 flex items-end md:items-center">
+      <div class="max-w-6xl mx-auto w-full px-5 sm:px-8 pb-10 md:pb-0">
+        <div class="max-w-xl text-white">
+          <span class="inline-block bg-accent text-[#11221A] text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-3">{{ $s('build_promo_badge', 'Save up to 15%') }}</span>
+          <h2 class="font-display font-bold text-3xl sm:text-5xl leading-[1.08] tracking-tight drop-shadow-sm">{{ $s('build_promo_title') }}</h2>
+          <p class="mt-3 sm:mt-5 text-sm sm:text-lg leading-relaxed text-white/90">{{ $s('build_promo_subtitle') }}</p>
+          <a href="#builder" class="inline-block mt-5 sm:mt-8 bg-accent text-[#11221A] font-bold rounded-full px-7 py-3.5 shadow hover:opacity-95 transition">
+            {{ $s('build_promo_cta', 'Start Building Your Box') }} &rarr;
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+  @else
   <section id="buildPromo" class="max-w-6xl mx-auto px-5 py-16">
     <div class="rounded-3xl bg-brand text-brandink p-8 sm:p-14 grid md:grid-cols-2 gap-8 items-center shadow-md">
       <div>
@@ -735,6 +763,7 @@ body {
       </div>
     </div>
   </section>
+  @endif
 
   <!-- Why Orelli -->
   <section id="why-orelli" class="max-w-6xl mx-auto px-5 pb-16">
@@ -907,11 +936,22 @@ body {
     <!-- The Coffee Story (Founders' Story) -->
     <div class="grid lg:grid-cols-12 gap-10 items-center">
       <div class="lg:col-span-5 order-2 lg:order-1">
-        <div class="aspect-[4/5] rounded-3xl bg-brand/5 border border-brand/20 p-8 flex flex-col justify-between relative overflow-hidden shadow-md">
+        @php
+          $founderPhotos = array_values(array_filter([trim($s('founders_photo_url')), trim($s('founders_photo_2_url'))]));
+        @endphp
+        <div class="{{ $founderPhotos ? '' : 'aspect-[4/5]' }} rounded-3xl bg-brand/5 border border-brand/20 p-8 flex flex-col gap-6 justify-between relative overflow-hidden shadow-md">
           <div class="space-y-4 relative z-10">
+            @if($founderPhotos)
+            <div class="-mx-8 -mt-8 mb-6 grid {{ count($founderPhotos) > 1 ? 'grid-cols-2' : '' }} gap-0.5">
+              @foreach($founderPhotos as $photo)
+              <img src="{{ $photo }}" alt="{{ $s('founders_title', 'Founders Harsh & Sahil') }}" loading="lazy" class="w-full {{ count($founderPhotos) > 1 ? 'aspect-[3/4]' : 'aspect-square' }} object-cover object-[50%_25%]" />
+              @endforeach
+            </div>
+            @else
             <span class="w-12 h-12 rounded-2xl bg-brand text-brandink flex items-center justify-center text-2xl font-bold shadow">
               ☕
             </span>
+            @endif
             <h3 class="font-display font-bold text-2xl text-ink">{{ $s('founders_title', 'Founders Harsh & Sahil') }}</h3>
             <p class="text-xs text-mute leading-relaxed">
               {{ $s('founders_quote') }}
@@ -1575,41 +1615,32 @@ body {
 
     <!-- Navigation Links (Scrollable) -->
     <nav class="flex-1 overflow-y-auto px-4 py-3 divide-y divide-line/60 font-medium text-sm">
-      <div class="py-2 space-y-1">
-        <a href="#series" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">☕</span>
+      <div class="py-2 space-y-1 font-display text-lg leading-snug">
+        <a href="#series" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Coffee Blends</span>
         </a>
-        <a href="#builder" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">📦</span>
+        <a href="#builder" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Build Your Own Bundle</span>
         </a>
-        <a href="#origins" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">🗺️</span>
+        <a href="#origins" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Coffee Origins & Map</span>
         </a>
-        <a href="#story" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">📖</span>
+        <a href="#story" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Our Story</span>
         </a>
-        <a href="#sustainability" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">🌿</span>
+        <a href="#sustainability" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Sustainability</span>
         </a>
-        <a href="/blog" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">📝</span>
+        <a href="/blog" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Blog</span>
         </a>
-        <a href="#faqs" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">❓</span>
+        <a href="#faqs" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>FAQs</span>
         </a>
-        <a href="#contact" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
-          <span class="text-lg">✉️</span>
+        <a href="#contact" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Contact Us</span>
         </a>
-        <a href="#quiz" onclick="window.closeMobileMenu(); window.openQuizModal(); return false;" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand font-bold">
-          <span class="text-lg">✨</span>
+        <a href="#quiz" onclick="window.closeMobileMenu(); window.openQuizModal(); return false;" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand">
           <span>Find My Coffee (Quiz)</span>
         </a>
       </div>
@@ -5285,7 +5316,7 @@ body {
 
               <!-- Extraction Icons Row (Visual Bar) -->
               <div class="mt-2.5 pt-2 border-t border-line">
-                <span class="text-[10px] font-bold text-mute uppercase tracking-wider block mb-1.5">Extraction Profile:</span>
+                <span class="text-[10px] font-bold text-mute uppercase tracking-wider block mb-1.5">Serving Suggestions:</span>
                 <div class="grid grid-cols-7 gap-1">
                   ${SERVING_TYPES.map(function(s) {
                     var isRec = b.serveIcons.includes(s.key);

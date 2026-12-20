@@ -43,11 +43,19 @@ class SiteSettingController extends Controller
             'logo_light_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
             'logo_dark_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
             'favicon_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg,ico', 'max:1024'],
+            'founders_photo_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'founders_photo_2_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'build_promo_image_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'build_promo_image_mobile_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
             'hero_slide_desktop' => ['nullable', 'array', 'max:'.self::MAX_HERO_SLIDES],
             'hero_slide_desktop.*' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
             'hero_slide_mobile' => ['nullable', 'array', 'max:'.self::MAX_HERO_SLIDES],
             'hero_slide_mobile.*' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
         ], [
+            'build_promo_image*.mimes' => 'Bundle banner photos must be JPG, PNG or WEBP.',
+            'build_promo_image*.max' => 'Each bundle banner photo must be 5 MB or smaller.',
+            'founders_photo*.mimes' => 'Founder photos must be JPG, PNG or WEBP.',
+            'founders_photo*.max' => 'Each founder photo must be 5 MB or smaller.',
             'hero_slide_desktop.*.mimes' => 'Slider desktop images must be JPG, PNG or WEBP.',
             'hero_slide_desktop.*.max' => 'Each slider desktop image must be 5 MB or smaller.',
             'hero_slide_mobile.*.mimes' => 'Slider mobile images must be JPG, PNG or WEBP.',
@@ -95,6 +103,10 @@ class SiteSettingController extends Controller
             'logo_light_file' => ['dir' => 'branding', 'setting' => 'site_logo_light_url'],
             'logo_dark_file' => ['dir' => 'branding', 'setting' => 'site_logo_dark_url'],
             'favicon_file' => ['dir' => 'branding', 'setting' => 'site_favicon_url'],
+            'founders_photo_file' => ['dir' => 'story', 'setting' => 'founders_photo_url'],
+            'founders_photo_2_file' => ['dir' => 'story', 'setting' => 'founders_photo_2_url'],
+            'build_promo_image_file' => ['dir' => 'banners', 'setting' => 'build_promo_image_url'],
+            'build_promo_image_mobile_file' => ['dir' => 'banners', 'setting' => 'build_promo_image_mobile_url'],
         ];
 
         foreach ($fileUploads as $inputKey => $meta) {

@@ -181,6 +181,26 @@ const mediaUploadMap: Record<
         hint: 'Browser tab icon (32x32 PNG, SVG, or ICO)',
         isFavicon: true,
     },
+    build_promo_image_url: {
+        field: 'build_promo_image_file',
+        placeholder: '/storage/banners/... or image URL',
+        hint: 'Wide photo 1920 x 700, up to 5 MB. Keep the left side calm: the text sits there. Empty shows the green box.',
+    },
+    build_promo_image_mobile_url: {
+        field: 'build_promo_image_mobile_file',
+        placeholder: '/storage/banners/... or image URL',
+        hint: 'Tall photo 1080 x 1350, up to 5 MB. Text sits at the bottom. Empty uses the desktop photo.',
+    },
+    founders_photo_url: {
+        field: 'founders_photo_file',
+        placeholder: '/storage/story/... or image URL',
+        hint: 'Square photo works best (JPG, PNG or WEBP, up to 5 MB). Empty shows the coffee cup icon.',
+    },
+    founders_photo_2_url: {
+        field: 'founders_photo_2_file',
+        placeholder: '/storage/story/... or image URL',
+        hint: 'Only if each founder has a separate photo. Both then show side by side.',
+    },
 };
 
 const mediaFiles = reactive<Record<string, File | null>>({});
