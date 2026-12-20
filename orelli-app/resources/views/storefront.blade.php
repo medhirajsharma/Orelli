@@ -1582,7 +1582,7 @@ body {
         </a>
         <a href="#builder" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
           <span class="text-lg">📦</span>
-          <span>Build Your Own Pack</span>
+          <span>Build Your Own Bundle</span>
         </a>
         <a href="#origins" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink font-semibold">
           <span class="text-lg">🗺️</span>
