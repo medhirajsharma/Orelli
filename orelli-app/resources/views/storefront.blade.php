@@ -507,7 +507,10 @@ body {
       $navItems = $sArr('header_menu_json');
       if (empty($navItems)) {
         $navItems = [
-          ['label' => 'Coffee Blends', 'href' => '#series', 'visible' => true, 'is_quiz' => false],
+          ['label' => 'Shop', 'href' => '#series', 'visible' => true, 'is_quiz' => false, 'children' => [
+            ['label' => 'Nespresso® Compatible Capsules', 'href' => '#series', 'visible' => true],
+            ['label' => 'Coffee Beans', 'href' => '#coffee-beans', 'visible' => true],
+          ]],
           ['label' => 'Custom Pack', 'href' => '#builder', 'visible' => true, 'is_quiz' => false],
           ['label' => 'Origins', 'href' => '#origins', 'visible' => true, 'is_quiz' => false],
           ['label' => 'Our Story', 'href' => '#story', 'visible' => true, 'is_quiz' => false],
@@ -524,6 +527,22 @@ body {
         @if(filter_var($nav['visible'] ?? true, FILTER_VALIDATE_BOOLEAN))
           @if(filter_var($nav['is_quiz'] ?? false, FILTER_VALIDATE_BOOLEAN))
             <a href="{{ $nav['href'] ?? '#quiz' }}" onclick="window.openQuizModal(); return false;" class="text-brand font-bold flex items-center gap-1.5 hover:opacity-85 transition bg-brand/10 border border-brand/20 px-3 py-1.5 rounded-full text-xs whitespace-nowrap shrink-0 shadow-2xs"><span>✨</span> {{ $nav['label'] ?? 'Coffee Quiz' }}</a>
+          @elseif(!empty($nav['children']) && is_array($nav['children']))
+            <div class="relative group">
+              <a href="{{ $nav['href'] ?? '#' }}" class="hover:text-brand transition-colors whitespace-nowrap inline-flex items-center gap-1" aria-haspopup="true">
+                {{ $nav['label'] ?? '' }}
+                <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              </a>
+              <div class="absolute left-0 top-full pt-3 hidden group-hover:block group-focus-within:block z-50">
+                <div class="min-w-[260px] rounded-2xl border border-line bg-surface shadow-xl p-2">
+                  @foreach($nav['children'] as $child)
+                    @if(is_array($child) && filter_var($child['visible'] ?? true, FILTER_VALIDATE_BOOLEAN))
+                      <a href="{{ $child['href'] ?? '#' }}" class="block px-3.5 py-2.5 rounded-xl hover:bg-bg hover:text-brand transition-colors whitespace-nowrap">{{ $child['label'] ?? '' }}</a>
+                    @endif
+                  @endforeach
+                </div>
+              </div>
+            </div>
           @else
             <a href="{{ $nav['href'] ?? '#' }}" class="hover:text-brand transition-colors whitespace-nowrap">{{ $nav['label'] ?? '' }}</a>
           @endif
@@ -713,6 +732,20 @@ body {
       <div id="homeProductsGrid-v3" class="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-5 overflow-x-auto sm:overflow-visible no-scrollbar pb-3 sm:pb-0 snap-x snap-mandatory items-stretch px-1 sm:px-0">
         <!-- Rendered by JS -->
       </div>
+    </div>
+  </section>
+
+  <!-- SHOP COFFEE BEANS -->
+  <section id="coffee-beans" class="bg-bg py-16 scroll-mt-28">
+    <div class="max-w-6xl mx-auto px-5">
+      <div class="mb-8 pb-4 border-b border-line">
+        <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-ink">{{ $s('beans_title', 'Coffee Beans') }}</h2>
+        <p class="mt-1 text-xs sm:text-sm text-mute">{{ $s('beans_subtitle', 'Freshly roasted coffee in 250g, 500g and 1kg packs, ground the way you brew.') }}</p>
+      </div>
+      <div id="beansGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+        <!-- Rendered by JS -->
+      </div>
+      <p id="beansEmpty" class="hidden rounded-2xl border border-dashed border-line bg-surface px-5 py-8 text-center text-sm text-mute">Fresh coffee beans are coming soon.</p>
     </div>
   </section>
 
@@ -1113,7 +1146,7 @@ body {
   <p class="text-sm text-mute mb-6 flex items-center gap-2">
     <a href="#" class="underline hover:text-ink">Home</a>
     <span>/</span>
-    <a href="#series" class="underline hover:text-ink">Blends</a>
+    <a id="pCrumbShop" href="#series" class="underline hover:text-ink">Capsules</a>
     <span>/</span>
     <span id="pCrumb" class="text-ink font-bold">Torino Cacao</span>
   </p>
@@ -1150,7 +1183,10 @@ body {
         <span>Flavour Notes:</span>
         <span id="pNotes" class="text-ink">Dark Chocolate • Cacao Nibs • Velvety</span>
       </div>
-      <p id="pDesc" class="mt-3.5 text-mute leading-relaxed text-sm sm:text-base">Inspired by the historic espresso bars of northern Italy...</p>
+      <!-- Capsule blends show the intensity scale and serving suggestions here and the description lower down (renderProductView). -->
+      <div id="pTopSlot">
+        <p id="pDesc" class="mt-3.5 text-mute leading-relaxed text-sm sm:text-base">Inspired by the historic espresso bars of northern Italy...</p>
+      </div>
       
       <!-- Price -->
       <div class="mt-5 flex items-baseline gap-3">
@@ -1161,7 +1197,7 @@ body {
 
       <!-- Blend Selector -->
       <fieldset class="mt-6">
-        <legend class="font-bold text-sm mb-2 text-ink">Select Blend</legend>
+        <legend id="pBlendLegend" class="font-bold text-sm mb-2 text-ink">Select Blend</legend>
         <div id="pBlends" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <!-- Rendered by JS -->
         </div>
@@ -1169,10 +1205,17 @@ body {
 
       <!-- Pack Size Selector -->
       <fieldset class="mt-6">
-        <legend class="font-bold text-sm mb-2 text-ink">Pack Size</legend>
+        <legend id="pPackLegend" class="font-bold text-sm mb-2 text-ink">Pack Size</legend>
         <div id="pPacks" class="grid grid-cols-3 gap-3">
           <!-- Rendered by JS -->
         </div>
+      </fieldset>
+
+      <!-- Grind Size (coffee beans only) -->
+      <fieldset id="pGrindWrap" class="mt-6 hidden">
+        <legend class="font-bold text-sm mb-2 text-ink">Grind Size</legend>
+        <select id="pGrind" onchange="window.syncProductView()" aria-label="Grind size" class="w-full rounded-xl border-2 border-line bg-surface text-ink px-3 py-2.5 text-sm font-bold focus:border-brand focus:outline-none">
+        </select>
       </fieldset>
 
       <!-- Purchase Frequency -->
@@ -1219,8 +1262,10 @@ body {
 
       <p id="pMsg" class="mt-3 text-xs text-brand font-medium min-h-[1.25rem]" role="status"></p>
 
+      <div id="pBottomSlot">
+      <div id="pProfile">
       <!-- Coffee Intensity Scale (Scale of 13) -->
-      <div class="mt-6 border-t border-line pt-5">
+      <div id="pIntBlock" class="mt-6 border-t border-line pt-5">
         <div class="flex justify-between items-center text-sm">
           <span class="font-bold text-ink">Coffee Intensity Scale</span>
           <span id="pInt" class="text-xs font-bold text-brand bg-brand/10 border border-brand/20 px-2.5 py-0.5 rounded-full">10 / 13</span>
@@ -1237,6 +1282,8 @@ body {
         <div id="pServingIcons" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center text-xs">
           <!-- Populated dynamically by JS -->
         </div>
+      </div>
+      </div>
       </div>
 
       <!-- Dietary & Badges Strip -->
@@ -1617,8 +1664,16 @@ body {
     <nav class="flex-1 overflow-y-auto px-4 py-3 divide-y divide-line/60 font-medium text-sm">
       <div class="py-2 space-y-1 font-display text-lg leading-snug">
         <a href="#series" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
-          <span>Coffee Blends</span>
+          <span>Shop</span>
         </a>
+        <div class="ml-3 pl-3 border-l border-line space-y-0.5 text-base">
+          <a href="#series" onclick="window.closeMobileMenu()" class="flex items-center px-3 py-2 rounded-xl hover:bg-bg transition text-ink">
+            <span>Nespresso® Compatible Capsules</span>
+          </a>
+          <a href="#coffee-beans" onclick="window.closeMobileMenu()" class="flex items-center px-3 py-2 rounded-xl hover:bg-bg transition text-ink">
+            <span>Coffee Beans</span>
+          </a>
+        </div>
         <a href="#builder" onclick="window.closeMobileMenu()" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition text-ink">
           <span>Build Your Own Bundle</span>
         </a>
@@ -2735,6 +2790,7 @@ body {
     subBuilderPct: {{ \App\Models\Subscription::clampDiscountPercent($subBuilderFallbackPct) }},
     subBuilderPcts: @json((object) $subBuilderPcts),
     subFreqs: @json(array_values($subFreqs)),
+    grindSizes: @json(\App\Models\Blend::grindSizeOptions($s('grind_sizes', ''))),
     defaultFreq: @json($defaultFreq),
     defaultTheme: @json($defaultTheme),
     welcomeCoupon: @json($welcomeCoupon),
@@ -2814,6 +2870,24 @@ body {
     return Math.max(1, Number(b && b.pieces) || 10);
   }
 
+  // Coffee beans are sold by weight: their pack sizes are grams (250, 500, 1000).
+  function isBeans(b) {
+    return !!(b && b.productType === 'beans');
+  }
+
+  function packLabel(b, n) {
+    n = Number(n);
+    if (isBeans(b)) return (n >= 1000 && n % 1000 === 0) ? (n / 1000) + 'kg' : n + 'g';
+    return n + ' capsules';
+  }
+
+  // Grind of a coffee beans cart item: stored on the item, else read from "500g • Espresso (One-time)".
+  function cartItemGrind(item) {
+    if (item && item.grind) return String(item.grind);
+    var m = String((item && item.variant) || '').match(/^\s*[\d.]+\s*(?:kg|g)\s*•\s*([^(]+?)\s*(?:\(|$)/i);
+    return m ? m[1] : '';
+  }
+
   // All purchasable packs of a product (base pack first), each with its own admin-set price.
   function blendPacks(b) {
     if (b && Array.isArray(b.packs) && b.packs.length > 0) {
@@ -2832,6 +2906,8 @@ body {
     if (item && Number(item.pack) > 0) return Number(item.pack);
     var m = String((item && item.variant) || '').match(/^(\d+)\s+(?:capsules|pods|pcs)/i);
     if (m) return Number(m[1]);
+    var w = String((item && item.variant) || '').match(/^\s*(\d+(?:\.\d+)?)\s*(kg|g)\b/i);
+    if (w) return Math.round(Number(w[1]) * (w[2].toLowerCase() === 'kg' ? 1000 : 1));
     return blendPieces(b);
   }
 
@@ -2907,7 +2983,7 @@ body {
 
   // Blends that can be picked inside the Custom Pack Builder.
   function isBuilderEligible(b) {
-    return !!(b && b.s && b.allowBuilder !== false && b.productType !== 'bundle');
+    return !!(b && b.s && b.allowBuilder !== false && b.productType !== 'bundle' && b.productType !== 'beans');
   }
 
   // Spreads a box evenly over the available blends, BUILDER_STEP capsules at a time.
@@ -4288,8 +4364,12 @@ body {
     return getAvailableSubFreqs().map(function(f) { return { label: f, pct: getCartItemSubPct(item, f) }; });
   }
 
-  function buildBlendVariant(b, isSub, freq, pct, pk) {
-    return (pk ? pk.n : blendPieces(b)) + ' capsules (' + b.i + '/13 Intensity)' + (isSub ? ' (' + freqShort(freq) + ' • ' + pct + '% Off)' : ' (One-time)');
+  function buildBlendVariant(b, isSub, freq, pct, pk, grind) {
+    var suffix = isSub ? ' (' + freqShort(freq) + ' • ' + pct + '% Off)' : ' (One-time)';
+    if (isBeans(b)) {
+      return packLabel(b, pk ? pk.n : blendPieces(b)) + (grind ? ' • ' + grind : '') + suffix;
+    }
+    return (pk ? pk.n : blendPieces(b)) + ' capsules (' + b.i + '/13 Intensity)' + suffix;
   }
 
   function builderVariantSuffix(isSub, freq) {
@@ -4315,7 +4395,7 @@ body {
     if (!pk) return false;
     var pct = isSub ? getBlendSubPct(pk.n, b, item.subFreq) : 0;
     item.price = Math.round(isSub ? pk.p * (1 - pct / 100) : pk.p);
-    if (item.price !== oldPrice) item.variant = buildBlendVariant(b, isSub, item.subFreq, pct, pk);
+    if (item.price !== oldPrice) item.variant = buildBlendVariant(b, isSub, item.subFreq, pct, pk, cartItemGrind(item));
     return item.price !== oldPrice;
   }
 
@@ -4348,8 +4428,8 @@ body {
         item.blendId = b.id;
         item.pack = itemPack.n;
         item.price = Math.round(itemPack.p * (1 - pct / 100));
-        item.variant = buildBlendVariant(b, true, newFreq, pct, itemPack);
-        var nextId = getBlendCartItemId(b.id, itemPack.n, true, newFreq);
+        item.variant = buildBlendVariant(b, true, newFreq, pct, itemPack, cartItemGrind(item));
+        var nextId = getBlendCartItemId(b.id, itemPack.n, true, newFreq, cartItemGrind(item));
         var mergeTarget = state.cart.find(function(other, oIdx) { return oIdx !== idx && other.id === nextId; });
         if (mergeTarget) {
           mergeTarget.qty = Math.min(MAX_CART_QTY, mergeTarget.qty + item.qty);
@@ -5037,12 +5117,12 @@ body {
     v3: BLENDS.map(function() { return { pk: 0, sub: false, freq: ORELLI_CONFIG.defaultFreq }; })
   };
 
-  function getBlendCartItemId(blendId, packPods, isSub, freq) {
-    return 'blend-' + blendId + '-' + packPods + (isSub ? '-sub-' + slugifyFreq(freq || ORELLI_CONFIG.defaultFreq) : '');
+  function getBlendCartItemId(blendId, packPods, isSub, freq, grind) {
+    return 'blend-' + blendId + '-' + packPods + (grind ? '-g-' + slugifyFreq(grind) : '') + (isSub ? '-sub-' + slugifyFreq(freq || ORELLI_CONFIG.defaultFreq) : '');
   }
 
-  function getHomeCardItemId(b, pk, isSub, freq) {
-    return getBlendCartItemId(b.id, pk.n, isSub, freq);
+  function getHomeCardItemId(b, pk, isSub, freq, grind) {
+    return getBlendCartItemId(b.id, pk.n, isSub, freq, grind);
   }
 
   function getCartQtyForItemId(itemId) {
@@ -5269,12 +5349,52 @@ body {
   // -------------------------------------------------------------
   function renderAllHomeProductVariants() {
     renderVariantGrid('v3', $('homeProductsGrid-v3'));
+    renderBeansGrid();
+  }
+
+  // Coffee beans cards: the shopper picks weight, grind and subscription on the product page.
+  function renderBeansGrid() {
+    var grid = $('beansGrid');
+    if (!grid) return;
+    var html = BLENDS.map(function(b, idx) {
+      if (!isBeans(b)) return '';
+      var packs = blendPacks(b);
+      var base = packs[0];
+      var basePer = base.p / base.n;
+      var bestSave = packs.reduce(function(best, pk) {
+        return Math.max(best, Math.round((1 - (pk.p / pk.n) / basePer) * 100));
+      }, 0);
+      var sizes = packs.map(function(pk) { return packLabel(b, pk.n); }).join(' • ');
+      return `
+        <article class="rounded-3xl border border-line bg-surface/70 hover:bg-surface p-3.5 flex flex-col justify-between shadow-sm hover:shadow-xl hover:border-brand transition-all duration-300 group cursor-pointer" onclick="window.selectBlendAndGo(${idx})">
+          <div>
+            <div class="aspect-square rounded-2xl bg-bg relative overflow-hidden">
+              <div class="${b.bgClass} w-full h-full rounded-2xl transition-transform duration-500 group-hover:scale-108" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${escHtml(b.n)}"></div>
+              ${b.tag ? `<span class="absolute top-2.5 left-2.5 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-brand text-brandink shadow">${escHtml(b.tag)}</span>` : ''}
+              ${bestSave > 0 ? `<span class="absolute bottom-2.5 left-2.5 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-accent text-ink shadow">Save up to ${bestSave}%</span>` : ''}
+            </div>
+            <h3 class="mt-2.5 font-display font-bold text-base sm:text-lg text-ink group-hover:text-brand transition leading-tight">${escHtml(b.n)}</h3>
+            <p class="text-[11px] text-mute mt-0.5 line-clamp-1 italic">${escHtml(b.t || '')}</p>
+            <p class="mt-1.5 text-[11px] font-semibold text-ink">${escHtml(b.r || '')}</p>
+            <p class="mt-1 text-[11px] text-mute">${sizes}</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-line">
+            <p class="text-sm font-bold text-ink">From ${inr(base.p)} <span class="text-[11px] font-medium text-mute">/ ${packLabel(b, base.n)}</span></p>
+            <span class="mt-2 block w-full text-center ${b.s ? 'bg-brand text-brandink' : 'bg-mute text-white'} py-2.5 rounded-xl text-xs font-bold">${b.s ? 'Choose Options' : 'Sold Out'}</span>
+          </div>
+        </article>
+      `;
+    }).join('');
+    grid.innerHTML = html;
+    grid.classList.toggle('hidden', html.trim() === '');
+    if ($('beansEmpty')) $('beansEmpty').classList.toggle('hidden', html.trim() !== '');
   }
 
   function renderVariantGrid(variantKey, grid) {
     if (!grid) return;
 
     grid.innerHTML = BLENDS.map(function(b, idx) {
+      if (isBeans(b)) return '';
       // 13-point intensity mini bar
       var miniBar = Array.from({ length: 13 }, function(_, j) {
         return `<span class="h-1.5 flex-1 rounded-full ${j < b.i ? 'bg-brand' : 'bg-line'}"></span>`;
@@ -5442,8 +5562,30 @@ body {
 
     $('pTitle').textContent = b.n;
     $('pCrumb').textContent = b.n;
+    if ($('pCrumbShop')) {
+      $('pCrumbShop').textContent = b.productType === 'beans' ? 'Coffee Beans' : 'Capsules';
+      $('pCrumbShop').setAttribute('href', b.productType === 'beans' ? '#coffee-beans' : '#series');
+    }
     $('pNotes').textContent = b.t;
     if ($('pDesc')) $('pDesc').textContent = b.desc;
+
+    // Single capsule blends: intensity scale and serving suggestions up top, the description below the cart button.
+    // Bundles and coffee beans keep the description up top.
+    var profileFirst = !b.productType || b.productType === 'single';
+    var pTop = $('pTopSlot'), pBottom = $('pBottomSlot'), pProfile = $('pProfile'), pDescEl = $('pDesc');
+    if (pTop && pBottom && pProfile && pDescEl) {
+      if (profileFirst) {
+        pTop.appendChild(pProfile);
+        pBottom.appendChild(pDescEl);
+        pDescEl.className = 'mt-6 border-t border-line pt-5 text-mute leading-relaxed text-sm sm:text-base';
+      } else {
+        pTop.appendChild(pDescEl);
+        pBottom.appendChild(pProfile);
+        pDescEl.className = 'mt-3.5 text-mute leading-relaxed text-sm sm:text-base';
+      }
+      var intBlock = $('pIntBlock');
+      if (intBlock) intBlock.className = profileFirst ? 'mt-5' : 'mt-6 border-t border-line pt-5';
+    }
     $('pRoast').textContent = b.r;
     $('pInt').textContent = b.i + ' of 13';
 
@@ -5478,7 +5620,25 @@ body {
     }
 
     var isBundle = b.productType === 'bundle';
+    var beans = isBeans(b);
     var pieces = blendPieces(b);
+    if ($('pBlendLegend')) $('pBlendLegend').textContent = beans ? 'Select Coffee' : 'Select Blend';
+    if ($('pPackLegend')) $('pPackLegend').textContent = beans ? 'Quantity' : 'Pack Size';
+
+    // Grind size dropdown (coffee beans only); keeps the choice while the shopper stays on this product.
+    var grindSizes = Array.isArray(ORELLI_CONFIG.grindSizes) ? ORELLI_CONFIG.grindSizes : [];
+    var pGrindEl = $('pGrind');
+    var selectedGrind = '';
+    if ($('pGrindWrap')) $('pGrindWrap').classList.toggle('hidden', !(beans && grindSizes.length > 0));
+    if (pGrindEl && beans && grindSizes.length > 0) {
+      var prevGrind = pGrindEl.dataset.blend === String(b.id) ? pGrindEl.value : '';
+      var grindSel = grindSizes.indexOf(prevGrind) !== -1 ? prevGrind : grindSizes[0];
+      pGrindEl.dataset.blend = String(b.id);
+      pGrindEl.innerHTML = grindSizes.map(function(g) {
+        return '<option value="' + escHtml(g) + '"' + (g === grindSel ? ' selected' : '') + '>' + escHtml(g) + '</option>';
+      }).join('');
+      selectedGrind = pGrindEl.value;
+    }
     var productPacks = blendPacks(b);
     if (!(state.product.k >= 0 && state.product.k < productPacks.length)) state.product.k = 0;
     var activePk = productPacks[state.product.k];
@@ -5516,9 +5676,13 @@ body {
     } else {
       $('pWas').classList.add('hidden');
     }
-    $('pPer').textContent = inr(pricePerPack / activePk.n) + ' per capsule';
+    $('pPer').textContent = beans
+      ? inr(pricePerPack / activePk.n * 100) + ' per 100g'
+      : inr(pricePerPack / activePk.n) + ' per capsule';
 
+    // Coffee beans list only other coffee beans; capsule products list only capsules.
     $('pBlends').innerHTML = BLENDS.map(function(x, j) {
+      if (isBeans(x) !== beans) return '';
       return `
         <button type="button" class="opt min-w-0 text-xs ${j === state.product.b ? 'border-brand' : ''}" 
           data-b="${j}" aria-pressed="${j === state.product.b}">
@@ -5553,12 +5717,15 @@ body {
         var selected = kIdx === state.product.k;
         var mrpDisc = Number(pk.mrp) > pk.p ? Math.round(((Number(pk.mrp) - pk.p) / Number(pk.mrp)) * 100) : 0;
         var bulkSave = kIdx > 0 ? Math.round((1 - (pk.p / pk.n) / basePerCapsule) * 100) : 0;
-        var saveLabel = mrpDisc > 0 ? mrpDisc + '% OFF' : (bulkSave > 0 ? 'Save ' + bulkSave + '%' : '');
+        // Coffee beans: bigger packs show how much they save against the 250g price.
+        var saveLabel = beans
+          ? (bulkSave > 0 ? 'Save ' + bulkSave + '%' : (mrpDisc > 0 ? mrpDisc + '% OFF' : ''))
+          : (mrpDisc > 0 ? mrpDisc + '% OFF' : (bulkSave > 0 ? 'Save ' + bulkSave + '%' : ''));
         return '<button type="button" class="opt text-left text-xs ' + (selected ? 'border-brand bg-brand/5' : '') + '" data-k="' + kIdx + '" aria-pressed="' + selected + '">' +
-          '<span class="block font-bold text-ink">' + pk.n + ' capsules</span>' +
+          '<span class="block font-bold text-ink">' + packLabel(b, pk.n) + '</span>' +
           '<span class="block mt-0.5 font-bold text-ink">' + inr(pk.p) +
             (Number(pk.mrp) > pk.p ? ' <span class="font-normal text-mute line-through">' + inr(pk.mrp) + '</span>' : '') + '</span>' +
-          '<span class="block text-[10px] text-mute">' + inr(pk.p / pk.n) + ' / capsule</span>' +
+          '<span class="block text-[10px] text-mute">' + (beans ? inr(pk.p / pk.n * 100) + ' / 100g' : inr(pk.p / pk.n) + ' / capsule') + '</span>' +
           (saveLabel ? '<span class="inline-block mt-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-ink">' + saveLabel + '</span>' : '') +
           '</button>';
       }).join('');
@@ -5567,7 +5734,7 @@ body {
       $('pPacks').innerHTML = `
         <div class="col-span-3 rounded-xl border border-brand bg-brand/5 p-3 text-xs">
           <div class="flex items-center justify-between font-bold text-ink">
-            <span>☕ ${activePk.n} capsules</span>
+            <span>☕ ${packLabel(b, activePk.n)}</span>
             <span>${singleDisc > 0 ? '<span class="text-brand mr-2">' + singleDisc + '% OFF</span>' : ''}${inr(activePk.p)}</span>
           </div>
         </div>
@@ -5589,7 +5756,7 @@ body {
 
     var cta = $('pCta');
     var pdpFreq = $('pFreq') ? $('pFreq').value : ORELLI_CONFIG.defaultFreq;
-    var pdpItemId = getHomeCardItemId(b, activePk, state.product.buy === 'sub', pdpFreq);
+    var pdpItemId = getHomeCardItemId(b, activePk, state.product.buy === 'sub', pdpFreq, selectedGrind);
     var inCartQty = getCartQtyForItemId(pdpItemId);
     if (b.s) {
       cta.textContent = inCartQty > 0
@@ -5693,13 +5860,15 @@ body {
       var modeSubRate = modeSubPct / 100;
       var basePackPrice = pk.p;
       var unitPrice = Math.round(isSub ? (basePackPrice * (1 - modeSubRate)) : basePackPrice);
+      var grind = isBeans(b) && $('pGrind') && !$('pGrindWrap').classList.contains('hidden') ? $('pGrind').value : '';
 
       var item = {
-        id: getHomeCardItemId(b, pk, isSub, pdpFreq),
+        id: getHomeCardItemId(b, pk, isSub, pdpFreq, grind),
         blendId: b.id,
         title: b.n,
-        variant: buildBlendVariant(b, isSub, pdpFreq, modeSubPct, pk),
+        variant: buildBlendVariant(b, isSub, pdpFreq, modeSubPct, pk, grind),
         pack: pk.n,
+        grind: grind || undefined,
         price: unitPrice,
         qty: state.product.q,
         color: b.c,
@@ -5737,7 +5906,7 @@ body {
       return;
     }
     $('bList').innerHTML = BLENDS.map(function(b, i) {
-      if (b.allowBuilder === false || b.productType === 'bundle') return '';
+      if (b.allowBuilder === false || b.productType === 'bundle' || b.productType === 'beans') return '';
       return `
         <div class="flex items-center gap-4 py-4">
           <div class="w-14 h-14 rounded-2xl ${b.bgClass} shrink-0 border border-line bg-cover bg-center" ${b.imageUrl ? 'style="background-image:url(\'' + b.imageUrl + '\')"' : ''} role="img" aria-label="${b.n}"></div>
@@ -6589,6 +6758,25 @@ body {
   // -------------------------------------------------------------
   var lastRoutedLocation = null;
 
+  // On a direct visit to /origins, /coffee-beans etc. the page is still unstyled (Tailwind CDN) when the
+  // first scroll happens, so sections sit lower than they end up. Scroll again once the layout settles,
+  // unless the shopper has started scrolling by then.
+  var settleTimers = [];
+  function settleSectionScroll(el) {
+    settleTimers.forEach(clearTimeout);
+    settleTimers = [];
+    var userMoved = false;
+    var stop = function() { userMoved = true; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function(t) { window.addEventListener(t, stop, { once: true, passive: true }); });
+    [150, 500, 1200, 2500].forEach(function(ms) {
+      settleTimers.push(setTimeout(function() {
+        if (userMoved || !document.body.contains(el)) return;
+        var want = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+        if (Math.abs(el.getBoundingClientRect().top - want) > 8) el.scrollIntoView();
+      }, ms));
+    });
+  }
+
   function route(evt) {
     // hashchange and popstate can both fire for one Back navigation: route each location only once.
     var locKey = location.pathname + location.search + location.hash;
@@ -6597,6 +6785,7 @@ body {
 
     var pathToHash = {
       '/blends': '#series',
+      '/coffee-beans': '#coffee-beans',
       '/custom-pack': '#builder',
       '/origins': '#origins',
       '/our-story': '#story',
@@ -6672,7 +6861,10 @@ body {
       window.scrollTo(0, 0);
     } else if (h.length > 1) {
       var el = document.getElementById(h.slice(1));
-      if (el) el.scrollIntoView();
+      if (el) {
+        el.scrollIntoView();
+        settleSectionScroll(el);
+      }
     } else {
       window.scrollTo(0, 0);
     }
@@ -6817,6 +7009,7 @@ body {
   var pathToHash = {
     '/': '',
     '/blends': '#series',
+    '/coffee-beans': '#coffee-beans',
     '/custom-pack': '#builder',
     '/origins': '#origins',
     '/our-story': '#story',
@@ -6827,6 +7020,7 @@ body {
   };
   var hashToPath = {
     '#series': '/blends',
+    '#coffee-beans': '/coffee-beans',
     '#builder': '/custom-pack',
     '#origins': '/origins',
     '#story': '/our-story',

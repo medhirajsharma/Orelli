@@ -313,7 +313,10 @@ class SiteSettingController extends Controller
         ];
 
         $defaultMenu = json_encode([
-            ['label' => 'Coffee Blends', 'href' => '/blends', 'visible' => true, 'is_quiz' => false],
+            ['label' => 'Shop', 'href' => '/blends', 'visible' => true, 'is_quiz' => false, 'children' => [
+                ['label' => 'Nespresso® Compatible Capsules', 'href' => '/blends', 'visible' => true],
+                ['label' => 'Coffee Beans', 'href' => '/coffee-beans', 'visible' => true],
+            ]],
             ['label' => 'Custom Pack', 'href' => '/custom-pack', 'visible' => true, 'is_quiz' => false],
             ['label' => 'Origins', 'href' => '/origins', 'visible' => true, 'is_quiz' => false],
             ['label' => 'Our Story', 'href' => '/our-story', 'visible' => true, 'is_quiz' => false],

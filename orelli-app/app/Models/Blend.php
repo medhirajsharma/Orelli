@@ -232,4 +232,42 @@ class Blend extends Model
 
         return null;
     }
+
+    /**
+     * Coffee beans are sold by weight: pieces_count and every pack size are grams.
+     */
+    public function isBeans(): bool
+    {
+        return $this->product_type === 'beans';
+    }
+
+    /**
+     * Grind size choices for coffee beans, one per line in the "grind_sizes" setting.
+     *
+     * @return list<string>
+     */
+    public static function grindSizeOptions(?string $raw = null): array
+    {
+        $raw ??= (string) SiteSetting::query()->where('key', 'grind_sizes')->value('value');
+
+        $options = [];
+        foreach (preg_split('/\r\n|\r|\n/', $raw) ?: [] as $line) {
+            $label = self::cleanGrindLabel($line);
+            if ($label !== '' && ! in_array($label, $options, true)) {
+                $options[] = $label;
+            }
+        }
+
+        return array_slice($options, 0, 20);
+    }
+
+    /**
+     * The cart line reads "500g • <grind> (One-time)", so brackets and bullets are removed from a grind label.
+     */
+    public static function cleanGrindLabel(string $label): string
+    {
+        $clean = preg_replace('/\s+/u', ' ', str_replace(['(', ')', '•'], ' ', $label)) ?? '';
+
+        return mb_substr(trim($clean), 0, 60);
+    }
 }

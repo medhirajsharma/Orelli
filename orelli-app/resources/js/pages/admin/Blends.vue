@@ -58,7 +58,7 @@ type SingleBlendOption = {
 type BlendRow = {
     id: number;
     slug: string;
-    product_type?: 'single' | 'bundle';
+    product_type?: 'single' | 'bundle' | 'beans';
     name: string;
     color: string;
     price: number;
@@ -186,7 +186,7 @@ const defaultSubPlans = (): SubPlanRow[] => [
 
 const form = useForm<{
     slug: string;
-    product_type: 'single' | 'bundle';
+    product_type: 'single' | 'bundle' | 'beans';
     name: string;
     color: string;
     price: number;
@@ -309,6 +309,38 @@ function openEdit(blend: BlendRow): void {
     modalOpen.value = true;
 }
 
+// Coffee beans: 250g main pack plus 500g and 1kg packs (about 5% and 10% cheaper per gram).
+function selectBeans(): void {
+    const wasBeans = form.product_type === 'beans';
+    form.product_type = 'beans';
+    form.allow_in_builder = false;
+    if (wasBeans) {
+        return;
+    }
+    form.pieces_count = 250;
+    const perGram = (Number(form.price) || 0) / 250;
+    form.pack_sizes = [
+        { pieces: 500, price: Math.max(50, Math.round(perGram * 500 * 0.95)), mrp: null },
+        { pieces: 1000, price: Math.max(50, Math.round(perGram * 1000 * 0.9)), mrp: null },
+    ];
+}
+
+function selectCapsules(type: 'single' | 'bundle'): void {
+    if (form.product_type === 'beans') {
+        form.pieces_count = 10;
+        form.pack_sizes = [];
+    }
+    form.product_type = type;
+}
+
+function unitLabel(n: number | string | null | undefined): string {
+    const v = Number(n) || 0;
+    if (form.product_type !== 'beans') {
+        return `${v} capsules`;
+    }
+    return v >= 1000 && v % 1000 === 0 ? `${v / 1000}kg` : `${v}g`;
+}
+
 function addPackSize(): void {
     const used = new Set([
         Number(form.pieces_count) || 10,
@@ -343,7 +375,19 @@ function packDiscountPercent(ps: PackSizeRow): number {
 
 function packPerCapsule(ps: PackSizeRow): string {
     const pieces = Number(ps.pieces) || 0;
-    return pieces > 0 ? (Number(ps.price) / pieces).toFixed(1) : '0';
+    if (pieces <= 0) {
+        return '0';
+    }
+    return form.product_type === 'beans'
+        ? `${((Number(ps.price) / pieces) * 100).toFixed(1)} per 100g`
+        : `${(Number(ps.price) / pieces).toFixed(1)} per capsule`;
+}
+
+// Saving of a bigger pack against the main pack's price per unit (shown on the storefront as "Save x%").
+function packBulkSave(ps: PackSizeRow): number {
+    const base = (Number(form.price) || 0) / (Number(form.pieces_count) || 1);
+    const per = (Number(ps.price) || 0) / (Number(ps.pieces) || 1);
+    return base > 0 && per > 0 && per < base ? Math.round((1 - per / base) * 100) : 0;
 }
 
 function addSubPlan(): void {
@@ -664,6 +708,11 @@ function toastFirstError(errors: Record<string, string>): void {
                                                 >Bundle</Badge
                                             >
                                             <Badge
+                                                v-if="blend.product_type === 'beans'"
+                                                class="ml-1.5 text-[10px]"
+                                                >Coffee Beans</Badge
+                                            >
+                                            <Badge
                                                 variant="secondary"
                                                 class="ml-1.5 text-[10px]"
                                                 >{{ blend.tag }}</Badge
@@ -701,7 +750,7 @@ function toastFirstError(errors: Record<string, string>): void {
                                     ₹{{ blend.mrp }}
                                 </span>
                                 <span class="block text-[11px] font-normal text-muted-foreground">
-                                    {{ blend.pieces_count ?? 10 }} pcs
+                                    {{ blend.product_type === 'beans' ? `${blend.pieces_count ?? 250}g` : `${blend.pieces_count ?? 10} pcs` }}
                                     <template v-if="blend.pack_sizes && blend.pack_sizes.length">
                                         • +{{ blend.pack_sizes.length }} more size{{ blend.pack_sizes.length > 1 ? 's' : '' }}
                                     </template>
@@ -810,7 +859,7 @@ function toastFirstError(errors: Record<string, string>): void {
                                 type="button"
                                 size="sm"
                                 :variant="form.product_type === 'single' ? 'default' : 'outline'"
-                                @click="form.product_type = 'single'"
+                                @click="selectCapsules('single')"
                             >
                                 Single Product (5 Blends)
                             </Button>
@@ -818,9 +867,17 @@ function toastFirstError(errors: Record<string, string>): void {
                                 type="button"
                                 size="sm"
                                 :variant="form.product_type === 'bundle' ? 'default' : 'outline'"
-                                @click="form.product_type = 'bundle'"
+                                @click="selectCapsules('bundle')"
                             >
                                 Bundle Pack (From 5 Blends)
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                :variant="form.product_type === 'beans' ? 'default' : 'outline'"
+                                @click="selectBeans"
+                            >
+                                Coffee Beans (250g / 500g / 1kg)
                             </Button>
                         </div>
                     </div>
@@ -887,7 +944,7 @@ function toastFirstError(errors: Record<string, string>): void {
 
                     <div class="grid grid-cols-3 gap-2 sm:col-span-2">
                         <div class="space-y-1.5">
-                            <Label>Pieces (Capsules)</Label>
+                            <Label>{{ form.product_type === 'beans' ? 'Main Pack Weight (grams)' : 'Pieces (Capsules)' }}</Label>
                             <Input v-model.number="form.pieces_count" type="number" min="1" />
                         </div>
                         <div class="space-y-1.5">
@@ -925,8 +982,11 @@ function toastFirstError(errors: Record<string, string>): void {
                             <div>
                                 <Label class="text-sm font-semibold">Extra Pack Sizes</Label>
                                 <p class="text-xs text-muted-foreground">
-                                    The main pack above ({{ form.pieces_count || 10 }} capsules) is always shown first.
-                                    Add bigger packs with their own price, e.g. 30 or 50 capsules.
+                                    The main pack above ({{ unitLabel(form.pieces_count || 10) }}) is always shown first.
+                                    <template v-if="form.product_type === 'beans'">
+                                        Add bigger packs in grams with their own price, e.g. 500 and 1000 (1kg). The shop shows "Save x%" against the main pack.
+                                    </template>
+                                    <template v-else>Add bigger packs with their own price, e.g. 30 or 50 capsules.</template>
                                 </p>
                             </div>
                             <Button type="button" size="sm" variant="outline" :disabled="form.pack_sizes.length >= 10" @click="addPackSize">
@@ -942,7 +1002,7 @@ function toastFirstError(errors: Record<string, string>): void {
                             class="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2"
                         >
                             <div class="space-y-1">
-                                <Label class="text-xs">Capsules</Label>
+                                <Label class="text-xs">{{ form.product_type === 'beans' ? 'Grams' : 'Capsules' }}</Label>
                                 <Input v-model.number="ps.pieces" type="number" min="1" />
                             </div>
                             <div class="space-y-1">
@@ -967,7 +1027,8 @@ function toastFirstError(errors: Record<string, string>): void {
                                 Remove
                             </Button>
                             <p class="col-span-4 -mt-1 text-[11px] text-muted-foreground">
-                                ₹{{ packPerCapsule(ps) }} per capsule
+                                ₹{{ packPerCapsule(ps) }}
+                                <span v-if="packBulkSave(ps) > 0" class="ml-1 font-bold text-emerald-600">• Save {{ packBulkSave(ps) }}%</span>
                                 <span v-if="form.errors[`pack_sizes.${idx}.pieces`]" class="ml-2 text-destructive">{{ form.errors[`pack_sizes.${idx}.pieces`] }}</span>
                                 <span v-if="form.errors[`pack_sizes.${idx}.price`]" class="ml-2 text-destructive">{{ form.errors[`pack_sizes.${idx}.price`] }}</span>
                                 <span v-if="form.errors[`pack_sizes.${idx}.mrp`]" class="ml-2 text-destructive">{{ form.errors[`pack_sizes.${idx}.mrp`] }}</span>

@@ -949,7 +949,23 @@ class StorefrontController extends Controller
 
         $blendPieces = max(1, (int) ($blend->pieces_count ?: 10));
         $pods = $blendPieces;
-        if (preg_match('/^(\d+)\s+(?:pods|capsules|pcs)/i', $variant, $vm)) {
+        if ($blend->isBeans()) {
+            // Coffee beans: "500g • Espresso (One-time)" or "1kg • Whole Beans (Every 4 weeks • 10% Off)".
+            if (! preg_match('/^\s*(\d+(?:\.\d+)?)\s*(kg|g)\b/iu', $variant, $wm)) {
+                return null;
+            }
+            $pods = (int) round((float) $wm[1] * (strtolower($wm[2]) === 'kg' ? 1000 : 1));
+
+            $grinds = array_map('mb_strtolower', Blend::grindSizeOptions());
+            if ($grinds !== []) {
+                $grind = preg_match('/^\s*[\d.]+\s*(?:kg|g)\s*•\s*([^(]+?)\s*(?:\(|$)/iu', $variant, $gm)
+                    ? mb_strtolower(Blend::cleanGrindLabel($gm[1]))
+                    : '';
+                if (! in_array($grind, $grinds, true)) {
+                    return null;
+                }
+            }
+        } elseif (preg_match('/^(\d+)\s+(?:pods|capsules|pcs)/i', $variant, $vm)) {
             $pods = (int) $vm[1];
         }
 

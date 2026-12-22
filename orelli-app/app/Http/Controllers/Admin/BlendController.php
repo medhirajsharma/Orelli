@@ -197,14 +197,14 @@ class BlendController extends Controller
 
         $data = $request->validate([
             'slug' => ['nullable', 'string', 'max:100', $slugRule],
-            'product_type' => ['sometimes', 'string', 'in:single,bundle'],
+            'product_type' => ['sometimes', 'string', 'in:single,bundle,beans'],
             'name' => ['required', 'string', 'max:120'],
             'color' => ['required', 'string', 'max:30'],
             'price' => ['required', 'integer', 'min:50', 'max:100000'],
-            'pieces_count' => ['sometimes', 'integer', 'min:1', 'max:500'],
+            'pieces_count' => ['sometimes', 'integer', 'min:1', 'max:5000'],
             'mrp' => ['nullable', 'integer', 'min:0', 'max:100000', 'gte:price'],
             'pack_sizes' => ['nullable', 'array', 'max:10'],
-            'pack_sizes.*.pieces' => ['required', 'integer', 'min:1', 'max:1000', 'distinct'],
+            'pack_sizes.*.pieces' => ['required', 'integer', 'min:1', 'max:5000', 'distinct'],
             'pack_sizes.*.price' => ['required', 'integer', 'min:50', 'max:500000'],
             'pack_sizes.*.mrp' => ['nullable', 'integer', 'min:0', 'max:500000'],
             'intensity' => ['required', 'integer', 'min:1', 'max:13'],
@@ -246,6 +246,13 @@ class BlendController extends Controller
         if ($data['product_type'] !== 'bundle') {
             $data['bundle_items'] = null;
         }
+        if ($data['product_type'] === 'beans') {
+            // Beans are sold by weight and never go into the custom capsule pack.
+            $data['allow_in_builder'] = false;
+        } elseif ((int) $data['pieces_count'] > 500) {
+            throw ValidationException::withMessages(['pieces_count' => 'A capsule pack can have at most 500 capsules.']);
+        }
+        $unit = $data['product_type'] === 'beans' ? 'g' : ' capsules';
 
         if (array_key_exists('pack_sizes', $data)) {
             if ($data['product_type'] === 'bundle') {
@@ -258,12 +265,12 @@ class BlendController extends Controller
                     $mrp = isset($row['mrp']) && $row['mrp'] !== '' ? (int) $row['mrp'] : null;
                     if ($pieces === (int) $data['pieces_count']) {
                         throw ValidationException::withMessages([
-                            "pack_sizes.$idx.pieces" => "Pack size of $pieces capsules is already the main pack. Use a different capsule count.",
+                            "pack_sizes.$idx.pieces" => "Pack size of $pieces$unit is already the main pack. Use a different size.",
                         ]);
                     }
                     if ($mrp !== null && $mrp > 0 && $mrp < $price) {
                         throw ValidationException::withMessages([
-                            "pack_sizes.$idx.mrp" => "MRP for the $pieces-capsule pack must be at least its sale price.",
+                            "pack_sizes.$idx.mrp" => "MRP for the $pieces$unit pack must be at least its sale price.",
                         ]);
                     }
                     $packs[] = ['pieces' => $pieces, 'price' => $price, 'mrp' => $mrp ?: null];

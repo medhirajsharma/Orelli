@@ -288,6 +288,35 @@ function clearMediaSetting(settingKey: string): void {
     mediaPreviews[settingKey] = null;
 }
 
+type MenuChild = { label?: string; href?: string; visible?: boolean };
+type MenuItem = { label?: string; href?: string; visible?: boolean; is_quiz?: boolean; children?: MenuChild[] };
+
+function menuItems(): MenuItem[] {
+    const raw = formState.header_menu_json;
+    return Array.isArray(raw) ? [...(raw as MenuItem[])] : (JSON.parse(String(raw || '[]')) as MenuItem[]);
+}
+
+// Dropdown links under a header menu item (e.g. Shop > Capsules, Coffee Beans).
+function updateMenuChild(idx: number, cIdx: number, patch: MenuChild | null): void {
+    const items = menuItems();
+    const children = Array.isArray(items[idx]?.children) ? [...(items[idx].children as MenuChild[])] : [];
+    if (patch === null) {
+        children.splice(cIdx, 1);
+    } else {
+        children[cIdx] = { ...children[cIdx], ...patch };
+    }
+    items[idx] = { ...items[idx], children };
+    formState.header_menu_json = items;
+}
+
+function addMenuChild(idx: number): void {
+    const items = menuItems();
+    const children = Array.isArray(items[idx]?.children) ? [...(items[idx].children as MenuChild[])] : [];
+    children.push({ label: 'New Link', href: '#', visible: true });
+    items[idx] = { ...items[idx], children };
+    formState.header_menu_json = items;
+}
+
 function asArray<T>(key: string): T[] {
     const val = formState[key];
     return Array.isArray(val) ? (val as T[]) : [];
@@ -868,6 +897,59 @@ function saveAndSendTest(url: string): void {
                                             >
                                                 ✕
                                             </Button>
+                                        </div>
+                                        <div
+                                            v-if="!item.is_quiz"
+                                            class="w-full space-y-1.5 border-l-2 pl-3 ml-1"
+                                        >
+                                            <p
+                                                v-if="Array.isArray(item.children) && item.children.length"
+                                                class="text-[11px] font-semibold text-muted-foreground"
+                                            >
+                                                Dropdown links
+                                            </p>
+                                            <div
+                                                v-for="(child, cIdx) in (Array.isArray(item.children) ? item.children : [])"
+                                                :key="cIdx"
+                                                class="flex flex-wrap items-center gap-2"
+                                            >
+                                                <Input
+                                                    :model-value="child.label"
+                                                    placeholder="Label"
+                                                    class="h-8 w-56 text-xs"
+                                                    @update:model-value="(v) => updateMenuChild(Number(idx), Number(cIdx), { label: String(v) })"
+                                                />
+                                                <Input
+                                                    :model-value="child.href"
+                                                    placeholder="#section or /url"
+                                                    class="h-8 w-36 font-mono text-xs"
+                                                    @update:model-value="(v) => updateMenuChild(Number(idx), Number(cIdx), { href: String(v) })"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    class="h-7 rounded-full px-2.5 text-[11px] font-bold transition"
+                                                    :class="child.visible !== false ? 'bg-emerald-600 text-white' : 'bg-muted text-muted-foreground'"
+                                                    @click="updateMenuChild(Number(idx), Number(cIdx), { visible: child.visible === false })"
+                                                >
+                                                    {{ child.visible !== false ? 'ON' : 'OFF' }}
+                                                </button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    class="h-7 px-2 text-xs text-destructive"
+                                                    @click="updateMenuChild(Number(idx), Number(cIdx), null)"
+                                                >
+                                                    ✕
+                                                </Button>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                class="text-[11px] font-semibold text-primary hover:underline"
+                                                @click="addMenuChild(Number(idx))"
+                                            >
+                                                + Add dropdown link
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
